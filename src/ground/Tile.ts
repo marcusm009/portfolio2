@@ -1,4 +1,4 @@
-import * as BABYLON from '@babylonjs/core'
+import * as BABYLON from '../babylon'
 
 export interface Tile {
     x: number;

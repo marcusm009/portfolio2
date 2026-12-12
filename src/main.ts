@@ -1,8 +1,36 @@
+import { faces, parseFace } from './faces';
 import './style.css';
-import { start } from './App';
+import { transition, type State } from './loading';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
+let state: State = 'loading';
+function notify(event: Parameters<typeof transition>[1]) {
+    if (disposed) return;
+    state = transition(state, event);
+    document.body.dataset.state = state;
+    document.querySelector('main')!.inert = state !== 'ready';
+    status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
+    if (state === 'fallback') {
+        dispose();
+        const card = document.querySelector('article')!;
+        card.hidden = false;
+        card.focus();
+        const scrollToFace = () => {
+            const index = parseFace(location.hash);
+            // replaceState can change the fragment without updating CSS :target.
+            card.querySelector('[aria-current]')?.removeAttribute('aria-current');
+            if (index === undefined) return;
+            const section = document.getElementById(faces[index])!;
+            section.setAttribute('aria-current', 'location');
+            section.scrollIntoView({ block: 'center' });
+        };
+        scrollToFace();
+        window.addEventListener('hashchange', scrollToFace);
+        stop = () => window.removeEventListener('hashchange', scrollToFace);
+        window.addEventListener('pagehide', onPageHide);
+    }
+}
 let disposed = false;
 let stop: (() => void) | undefined;
 function onPageHide(event: PageTransitionEvent) {
@@ -16,10 +44,12 @@ function dispose() {
 }
 window.addEventListener('pagehide', onPageHide);
 import.meta.hot?.dispose(dispose);
-start(canvas, status).then(cleanup => {
+import('./App').then(async ({ start }) => {
+    if (disposed) return;
+    const cleanup = await start(canvas, notify);
     if (disposed) cleanup();
     else stop = cleanup;
 }).catch(error => {
     console.error(error);
-    status.textContent = 'Could not start the 3D scene. Check WebGL support and reload to retry loading physics.';
+    notify('error');
 });

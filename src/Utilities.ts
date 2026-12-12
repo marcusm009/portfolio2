@@ -1,3 +1,4 @@
+import { footprint } from './ground/footprint';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 export type Direction = 'w' | 'a' | 's' | 'd';
@@ -38,5 +39,5 @@ export function applyRoll(roll: ReturnType<typeof planRoll>, progress: number,
 
 // A settled 1 × 2 × 1 footprint spans at most two cells along a single axis.
 export function hasSupport({ x, z }: Vector3, grid: { hasTile(x: number, z: number): boolean }) {
-    return grid.hasTile(Math.floor(x), Math.floor(z)) && grid.hasTile(Math.ceil(x), Math.ceil(z));
+    return footprint({ x, z }).every(cell => grid.hasTile(cell.x, cell.z));
 }

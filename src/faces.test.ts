@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest';
+import { explore, faces, nextHash, parseFace } from './faces';
+
+it('round trips every HUD index and skips redundant replacements', () => {
+    faces.forEach((slug, index) => {
+        const hash = '#' + slug;
+        expect(nextHash(index, '#unknown')).toBe(hash);
+        expect(parseFace(hash)).toBe(index);
+        expect(nextHash(index, hash)).toBeUndefined();
+    });
+});
+
+it('ignores invalid fragments and indices', () => {
+    for (const hash of ['', '#', 'form', '#%zz', '#unknown', '#form/']) {
+        expect(parseFace(hash)).toBeUndefined();
+    }
+    expect(nextHash(-1, '')).toBeUndefined();
+});
+
+it('counts distinct front-on views, excluding oblique and rear views', () => {
+    const front = { x: 0, y: 0, z: -3 };
+    expect(explore(0, 0, { ...front, z: 3 })).toBe(0);
+    expect(explore(0, 0, { ...front, x: 2 })).toBe(0);
+    let visited = 0;
+    faces.forEach((_, i) => {
+        visited = explore(visited, i, front);
+        expect(explore(visited, i, front)).toBe(visited);
+    });
+    expect(visited).toBe(15);
+});

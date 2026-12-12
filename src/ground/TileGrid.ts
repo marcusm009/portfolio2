@@ -1,4 +1,5 @@
-import * as BABYLON from '@babylonjs/core'
+import * as BABYLON from '../babylon'
+import { footprint } from './footprint'
 import type { Tile } from './Tile'
 
 export class TileGrid {
@@ -49,6 +50,26 @@ export class TileGrid {
         });
     }
 
+    private markers?: BABYLON.AbstractMesh[];
+
+    highlight(position?: BABYLON.Vector3) {
+        if (position && !this.markers) {
+            const material = new BABYLON.StandardMaterial('footprint', this.scene);
+            material.disableLighting = true;
+            material.emissiveColor = new BABYLON.Color3(.19, .72, .65);
+            const first = BABYLON.CreateBox('active tile', { width: 1.06, depth: 1.06, height: .002 }, this.scene);
+            first.material = material;
+            this.markers = [first, first.createInstance('second active tile')];
+            this.markers.forEach(marker => marker.isPickable = false);
+        }
+        const cells = position ? footprint(position) : [];
+        this.markers?.forEach((marker, i) => {
+            const cell = cells[i];
+            marker.isVisible = !!cell;
+            if (cell) marker.position.set(cell.x, .002, cell.z);
+        });
+    }
+
     public build(): void {
         this.meshes.forEach(mesh => mesh.dispose());
         this.meshes = [];
@@ -56,7 +77,7 @@ export class TileGrid {
         this.tiles.forEach(({ x, z, height, material = this.material }, key) => {
             const name = 'tile_' + key;
             const source = sources.get(material);
-            const mesh = source?.createInstance(name) ?? BABYLON.MeshBuilder.CreateBox(name, {}, this.scene);
+            const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, {}, this.scene);
             if (!source && mesh instanceof BABYLON.Mesh) {
                 mesh.material = material;
                 sources.set(material, mesh);

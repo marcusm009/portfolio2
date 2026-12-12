@@ -4,14 +4,49 @@
   <meta charset="UTF-8">
   <link rel="icon" href="%BASE_URL%favicon.png">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Marcus | Portfolio</title>
+  <title>Marcus Mills — Software Engineer</title>
+  <meta name="description" content="Explore the interactive 3D portfolio of Marcus Mills, software engineer.">
+  <meta name="theme-color" content="#0b1926">
 </head>
-<body>
+<body data-state="loading">
+  <main inert>
   <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
-  <div role="group" aria-label="Roll prism">
-    <button id="w">W</button><button id="a">A</button><button id="s">S</button><button id="d">D</button>
-  </div>
-  <div id="status" role="status"></div>
+  <header>Marcus Mills <span>Software Engineer</span></header>
+  <div id="explored" role="status"></div>
+  <fieldset id="view" aria-label="Camera and display" disabled>
+    <select id="jump" aria-label="Focus a face">
+      <option value="" disabled selected>Faces</option>
+      <option value="0">Babylon.js</option>
+      <option value="1">New Horizons</option>
+      <option value="2">Form</option>
+      <option value="3">Video</option>
+    </select>
+    <button id="home">Reset View</button>
+    <button id="quality" aria-label="Eco mode (low power)" aria-pressed="false" title="Toggle low power / high quality">Eco</button>
+    <button id="help" aria-label="Keyboard shortcuts" aria-controls="hints" aria-expanded="false">?</button>
+    <div id="hints" hidden>W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom</div>
+  </fieldset>
+  <fieldset id="controls" aria-label="Block controls" disabled>
+    <button id="w" data-roll aria-label="Roll up (W)">↑</button>
+    <button id="a" data-roll aria-label="Roll left (A)">←</button>
+    <button id="s" data-roll aria-label="Roll down (S)">↓</button>
+    <button id="d" data-roll aria-label="Roll right (D)">→</button>
+    <button id="reset">Reset Block</button>
+  </fieldset>
+  <div id="feedback" role="status"></div>
+  </main>
+  <div id="status" role="status">Loading 3D portfolio…</div>
+  <article hidden tabindex="-1" aria-labelledby="profile">
+    <h1 id="profile">Marcus Mills</h1>
+    Software Engineer · <a href="https://github.com/marcusm009">GitHub @marcusm009</a>
+    <p>The 3D view is unavailable. Here’s what’s on the four sides of the block.</p>
+    <dl>
+      <div id="babylon-js"><dt>Front · Babylon.js</dt><dd>The Babylon.js website, embedded for browsing.</dd></div>
+      <div id="new-horizons"><dt>Left · New Horizons</dt><dd>A PDF reader displaying New Horizons.</dd></div>
+      <div id="form"><dt>Back · Sample form</dt><dd>Enter a name, choose a country and select hobbies such as reading, gaming or sports.</dd></div>
+      <div id="video"><dt>Right · Video</dt><dd>An embedded <a href="https://www.youtube.com/watch?v=zELYw2qEUjI">YouTube video</a>.</dd></div>
+    </dl>
+  </article>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -1,17 +1,24 @@
-import * as B from '@babylonjs/core';
+import { hud, resetState, shouldRecover, type Phase } from '../gameState';
+import * as B from '../babylon';
 import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
 
 export class HtmlRectangularPrism {
     readonly mesh: B.Mesh;
+    private readonly faces: B.TransformNode[] = [];
     private readonly size = new B.Vector3(1, 2, 1);
     private roll?: ReturnType<typeof planRoll>;
     private falling?: B.PhysicsAggregate;
     private elapsed = 0;
 
-    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid) {
-        const mesh = this.mesh = B.MeshBuilder.CreateBox('prism', { height: 2 }, scene);
+    private phase: Phase = 'ready';
+    private readonly onChange: (phase: Phase) => void;
+
+    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
+        onView: (index: number, camera: B.Vector3) => void) {
+        this.onChange = onChange;
+        const mesh = this.mesh = B.CreateBox('prism', { height: 2 }, scene);
         mesh.position.y = 1;
         mesh.rotationQuaternion = B.Quaternion.Identity();
         mesh.isVisible = false;
@@ -19,11 +26,11 @@ export class HtmlRectangularPrism {
         // One shared frame per physical edge, with solid end caps.
         const edge = 0.025;
         for (const sign of [-1, 1]) {
-            const cap = B.MeshBuilder.CreateBox('cap', { height: edge }, scene);
+            const cap = B.CreateBox('cap', { height: edge }, scene);
             cap.parent = mesh;
             cap.position.y = sign * (1 - edge / 2);
             for (const side of [-1, 1]) {
-                const post = B.MeshBuilder.CreateBox('post', {
+                const post = B.CreateBox('post', {
                     width: edge, height: 2 - 2 * edge, depth: edge,
                 }, scene);
                 post.parent = mesh;
@@ -32,10 +39,11 @@ export class HtmlRectangularPrism {
         }
         elements.forEach((element, index) => {
             const plane = new B.TransformNode('face', scene);
+            this.faces.push(plane);
             plane.parent = mesh;
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge);
+            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera));
         });
 
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,12 +51,7 @@ export class HtmlRectangularPrism {
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
-                if (mesh.position.y < -4 || this.elapsed >= 1500 || reduced.matches) {
-                    this.falling.dispose();
-                    this.falling = undefined;
-                    mesh.position.set(0, 1, 0);
-                    mesh.rotationQuaternion!.copyFromFloats(0, 0, 0, 1);
-                }
+                if (shouldRecover(mesh.position.y, this.elapsed, reduced.matches)) this.reset(true);
                 return;
             }
             const progress = reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
@@ -57,15 +60,41 @@ export class HtmlRectangularPrism {
             this.roll = undefined;
             // Require support under every occupied cell. Let gravity resolve a missed landing.
             if (!hasSupport(mesh.position, grid)) {
+                this.setPhase('falling');
                 this.elapsed = 0;
                 mesh.computeWorldMatrix(true);
                 this.falling = new B.PhysicsAggregate(mesh, B.PhysicsShapeType.BOX, { mass: 1 }, scene);
+            } else {
+                this.setPhase('ready');
             }
         });
     }
 
+    normal(index: number) {
+        const face = this.faces[index];
+        face.computeWorldMatrix(true);
+        return face.getDirection(new B.Vector3(0, 0, -1));
+    }
+
+    private setPhase(phase: Phase) {
+        this.phase = phase;
+        this.onChange(phase);
+    }
+
+    reset(automatic = false) {
+        this.roll = undefined;
+        this.falling?.dispose();
+        this.falling = undefined;
+        this.elapsed = 0;
+        const state = resetState(automatic);
+        this.mesh.position.set(...state.position);
+        this.mesh.rotationQuaternion!.copyFromFloats(...state.rotation);
+        this.setPhase(state.phase);
+    }
+
     move(key: Direction) {
-        if (this.roll || this.falling) return;
+        if (!hud(this.phase).canRoll) return;
+        this.setPhase('rolling');
         this.elapsed = 0;
         this.roll = planRoll(this.mesh.position, this.mesh.rotationQuaternion!, this.size, key);
     }
