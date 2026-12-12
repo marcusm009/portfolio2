@@ -1,4 +1,4 @@
-import { adjacent, initial, modeFor, net, route, unlock, visit } from './reveal-state';
+import { adjacent, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
 import { gestures } from './gestures';
 import { plainPath } from './faces';
 import type { revealCamera } from './reveal-camera';
@@ -82,7 +82,17 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         if (snap) landed(!startup);
         else pause();
     }
-    buttons.forEach((cell,i) => cell.addEventListener('click', () => select(i), options));
+    buttons.forEach((cell,i) => {
+        cell.addEventListener('click', () => select(i), options);
+        cell.addEventListener('keydown', event => {
+            if (!event.key.startsWith('Arrow') || event.metaKey || event.altKey || event.ctrlKey) return;
+            event.preventDefault();
+            buttons[neighbor(i, event.key)]?.focus();
+        }, options);
+    });
+    page.addEventListener('keydown', event => {
+        if (event.key === 'Escape') buttons[target].focus();
+    }, options);
     button.addEventListener('click', () => {
         pending = undefined;
         open();

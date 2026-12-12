@@ -5,6 +5,13 @@ export const net = [
     ['contact', 'Contact', 4, 2], ['projects', 'Projects', 1, 2],
     ['top', 'Top', 2, 1], ['bottom', 'Bottom', 2, 3],
 ] as const;
+export function neighbor(index: number, key: string) {
+    const [,,x,y] = net[index];
+    const dx = Number(key === 'ArrowRight') - Number(key === 'ArrowLeft');
+    const dy = Number(key === 'ArrowDown') - Number(key === 'ArrowUp');
+    return net.findIndex(([, , col, row]) => col === x + dx && row === y + dy);
+}
+
 export type Mode = 'camera' | 'roll';
 export function modeFor(search: string, saved: string | null, build?: string): Mode {
     for (const value of [new URLSearchParams(search).get('transition'), saved, build])

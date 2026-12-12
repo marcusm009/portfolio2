@@ -30,7 +30,9 @@ body:is([data-state=ready], [data-state=loading], [data-state=lost]) {
   height: 100dvh;
   overflow: hidden;
 }
-main { min-height: 0; }
+main { min-height: 0; position: relative; }
+body:not([data-state=ready]) .scene { visibility: hidden; }
+#renderCanvas:focus-visible { outline-offset: -4px; }
 #stage { position: absolute; inset: 0; }
 button {
   background: #202020;
@@ -45,7 +47,7 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: red; }
-button:focus-visible { position: relative; z-index: 1; box-shadow: 0 0 0 2px black; }
+button:focus-visible { position: relative; z-index: 1; outline: 3px solid white; outline-offset: -4px; }
 button:active, button[aria-current], button[aria-pressed=true], #unlock, .face button {
   background: var(--action);
   border-color: red;
@@ -82,6 +84,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #000;
+  touch-action: pan-y pinch-zoom;
   outline-offset: -4px;
 }
 #page > h2 { margin-top: .5rem; }
@@ -146,29 +149,38 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   font-size: 13px;
   text-align: center;
 }
-#status { inset: 0; z-index: 4; display: grid; place-items: center; background: black; }
+[data-state=fallback] #status { display: none; }
+#status { inset: 4rem 0 0; z-index: 4; display: grid; place-items: center; background: black; }
 #status:empty, #feedback:empty { display: none; }
 #controls, #view {
   position: absolute;
   z-index: 2;
   display: flex;
-  gap: 5px;
+  gap: 8px;
   border: none;
   padding: 0;
   margin: 0;
 }
-#view { top: 160px; right: 50%; transform: translateX(50%); }
+#view {
+  top: 160px;
+  right: 50%;
+  transform: translateX(50%);
+  width: max-content;
+  max-width: calc(100% - 12px);
+}
+#view button { overflow-wrap: normal; }
 #hints {
-  position: absolute;
-  right: 0;
-  top: 48px;
+  color: white;
+  max-height: 85dvh;
   box-sizing: border-box;
   background: #202020;
   border: 1px solid red;
-  width: min(242px, 84vw);
+  width: min(320px, 90vw);
   padding: 10px;
   font-size: 14px;
 }
+#hints::backdrop { background: #000b; }
+#dismiss { display: block; margin: 0 0 8px auto; }
 #clear { display: block; margin-top: 8px; }
 #controls {
   bottom: max(10px, env(safe-area-inset-bottom));
@@ -213,7 +225,6 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
   #view { top: 8px; right: 8px; transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
   #view button { font-size: 13px; }
-  #hints { top: 100px; max-height: calc(100dvh - 160px); overflow: auto; }
   #objective, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
   #objective { top: 155px; bottom: auto; }
   #feedback { top: 194px; }

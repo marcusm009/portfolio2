@@ -16,10 +16,16 @@ export function gestures(page: HTMLElement, step: (direction: number) => void, o
         if (!e.ctrlKey && page.contains(e.target as Node)) scroll(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? page.clientHeight : 1));
     }, { ...options, passive: true });
     let y = 0;
-    page.addEventListener('touchstart', e => { y = e.touches[0].clientY; }, options);
+    // A swipe that starts inside the article must finish scrolling it first.
+    let atTop = false, atBottom = false;
+    page.addEventListener('touchstart', e => {
+        y = e.touches[0].clientY;
+        atTop = e.touches.length === 1 && page.scrollTop <= 1;
+        atBottom = e.touches.length === 1 && page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
+    }, options);
     page.addEventListener('touchmove', e => {
         const next = e.touches[0].clientY;
-        if (e.touches.length === 1) scroll(y - next);
+        if (next < y ? atBottom : atTop) scroll(y - next);
         y = next;
     }, { ...options, passive: true });
     window.addEventListener('keydown', e => {

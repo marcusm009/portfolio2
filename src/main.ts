@@ -27,6 +27,7 @@ function notify(event: Parameters<typeof transition>[1]) {
     scene.inert = state !== 'ready';
     status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
     if (state === 'fallback') {
+        document.querySelector<HTMLDialogElement>('#hints')?.close();
         dispose();
         const card = document.getElementById('fallback')!;
         card.hidden = false;
