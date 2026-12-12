@@ -6,6 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marcus Mills — Software Engineer</title>
   <meta name="description" content="Explore the interactive 3D portfolio of Marcus Mills, software engineer.">
+  <link rel="canonical" href="https://www.mmills.io/">
+  <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png">
+  <meta property="og:title" content="Marcus Mills — Software Engineer">
+  <meta property="og:description" content="Explore the interactive 3D portfolio of Marcus Mills, software engineer.">
+  <meta property="og:image" content="https://www.mmills.io/images/headshot.jpg">
+  <meta property="og:url" content="https://www.mmills.io/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:title" content="Marcus Mills — Software Engineer">
+  <meta name="twitter:description" content="Explore the interactive 3D portfolio of Marcus Mills, software engineer.">
+  <meta name="twitter:image" content="https://www.mmills.io/images/headshot.jpg">
+  <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b1926">
   <link rel="stylesheet" href="/src/portfolio.css">
   <link rel="stylesheet" href="/src/style.css">
@@ -24,10 +35,6 @@
           <button data-face="resume">Résumé</button>
           <button data-face="contact">Contact</button>
           <button data-face="bottom">Bottom</button>
-        </div>
-        <div id="transition" role="group" aria-label="Transition">
-          <button data-mode="camera">Camera</button>
-          <button data-mode="roll">Roll</button>
         </div>
         <button id="unlock">Unlock</button>
       </div>
@@ -60,6 +67,7 @@
       </ul>
     </noscript>
     <article id="fallback" class="reading" hidden tabindex="-1" aria-label="Portfolio sections">
+      <p role="status">3D is unavailable. Read below or <a href="%BASE_URL%" onclick="location.reload(); return false">retry 3D</a>.</p>
       <dl>
         <div id="fallback-about">
           <dt><a href="%BASE_URL%about/">About</a></dt>
@@ -103,6 +111,7 @@
       document.body.dataset.state = 'fallback';
       document.getElementById('fallback').hidden = false;
     }
+    setTimeout(showDirectory, 20000);
     document.addEventListener('DOMContentLoaded', showDirectory, { once: true });
   </script>
   <script type="module" src="/src/main.ts"></script>

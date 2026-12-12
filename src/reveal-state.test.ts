@@ -27,11 +27,15 @@ it('walks both ways without wrapping or counting caps', () => {
     expect(visit(done,0)).toMatchObject({playing:false, unlocked:true, visited:15});
     expect(unlock(initial)).toMatchObject({playing:true, unlocked:true, visited:0});
 });
-it('prefers valid URL then saved mode then Camera', () => {
+it('prefers valid URL then saved mode then build then camera', () => {
     expect(modeFor('?transition=camera','roll')).toBe('camera');
     expect(modeFor('?transition=roll',null)).toBe('roll');
     expect(modeFor('?transition=bad','roll')).toBe('roll');
-    expect(modeFor('','bad')).toBe('camera');
+    expect(modeFor('', null)).toBe('camera');
+    expect(modeFor('', null, 'roll')).toBe('roll');
+    expect(modeFor('', 'camera', 'roll')).toBe('camera');
+    expect(modeFor('?transition=no', 'bad', 'roll')).toBe('roll');
+    expect(modeFor('', 'bad', 'ROLL')).toBe('camera');
 });
 it('covers both axes with the long side aligned to the viewport', () => {
     for (const aspect of [.3,.8,1,1.5,3]) for (const cap of [true,false]) {
