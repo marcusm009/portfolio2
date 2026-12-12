@@ -1,7 +1,15 @@
-import { faces, parseFace } from './faces';
-import './style.css';
+import { faces, parseFace, plainPath, syncFace } from './faces';
+
 import { transition, type State } from './loading';
 
+const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
+function updatePlain() {
+    plain.href = import.meta.env.BASE_URL + plainPath(parseFace(location.hash));
+}
+updatePlain();
+window.addEventListener('hashchange', updatePlain);
+const scene = document.querySelector<HTMLElement>('.scene')!;
+document.body.dataset.state = 'loading';
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
 let state: State = 'loading';
@@ -9,21 +17,23 @@ function notify(event: Parameters<typeof transition>[1]) {
     if (disposed) return;
     state = transition(state, event);
     document.body.dataset.state = state;
-    document.querySelector('main')!.inert = state !== 'ready';
+    scene.inert = state !== 'ready';
     status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
     if (state === 'fallback') {
         dispose();
-        const card = document.querySelector('article')!;
+        const card = document.getElementById('fallback')!;
         card.hidden = false;
         card.focus();
         const scrollToFace = () => {
             const index = parseFace(location.hash);
             // replaceState can change the fragment without updating CSS :target.
             card.querySelector('[aria-current]')?.removeAttribute('aria-current');
+            updatePlain();
             if (index === undefined) return;
-            const section = document.getElementById(faces[index])!;
+            syncFace(index);
+            const section = document.getElementById('section-' + faces[index])!;
             section.setAttribute('aria-current', 'location');
-            section.scrollIntoView({ block: 'center' });
+            section.scrollIntoView({ block: 'start' });
         };
         scrollToFace();
         window.addEventListener('hashchange', scrollToFace);
@@ -38,6 +48,7 @@ function onPageHide(event: PageTransitionEvent) {
 }
 function dispose() {
     window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('hashchange', updatePlain);
     disposed = true;
     stop?.();
     stop = undefined;

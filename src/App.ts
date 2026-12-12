@@ -1,6 +1,7 @@
-import { explore, faces, nextHash, parseFace } from './faces';
+import { createPanels, readerFor } from './reader';
+import { explore, faces, plainPath, syncFace, parseFace } from './faces';
 import { qualityPreference } from './quality';
-import { faceView, navigatorFor, home, maxBeta } from './navigation';
+import { faceSelection, faceView, navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
@@ -162,11 +163,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             refreshTiles();
         }
         const state = hud(phase);
-        jump.disabled = !state.canRoll;
         nav.cancel();
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
         feedback.textContent = state.message;
+        panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
+        selection.setMoving(!state.canRoll);
         if (phase === 'reset' || phase === 'recovered') {
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
         }
@@ -179,7 +181,16 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         progress.classList.toggle('complete', count === faces.length);
     };
     showCount();
-    const box = createHtmlBox(scene, tileGrid, update, (index, local) => {
+    const panels = createPanels();
+    const reader = readerFor(panels, reading => {
+        if (reading) {
+            camera.detachControl();
+            camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+        } else {
+            camera.attachControl(false);
+        }
+    }, options);
+    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, (index, local) => {
         const next = explore(visited, index, local);
         if (visited === next) return;
         visited = next;
@@ -194,12 +205,22 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         nav.focus(goal);
     };
+    const selection = faceSelection(index => faceView(box.normal(index), camera.alpha), () => box.reset(), focus);
+    const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
     const focusFace = (index: number) => {
-        const goal = () => faceView(box.normal(index), camera.alpha);
-        // A face underneath the block cannot be reached by orbiting.
-        if (jump.disabled || !goal()) box.reset();
-        focus(goal()!);
+        reader.close();
+        syncFace(index);
+        plain.href = import.meta.env.BASE_URL + plainPath(index);
+        selection.pick(index);
     };
+    faces.forEach((slug, index) => {
+        document.querySelector(`[data-face="${slug}"]`)!.addEventListener('click', () => focusFace(index), options);
+        panels[index].addEventListener('click', event => {
+            if (!reader.expanded && event.target instanceof Element && !event.target.closest('a,button') && !window.getSelection()?.toString()) {
+                focusFace(index);
+            }
+        }, options);
+    });
     const followHash = () => {
         const index = parseFace(location.hash);
         if (index !== undefined) focusFace(index);
@@ -210,10 +231,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         const index = Number(jump.value);
         jump.value = '';
         focusFace(index);
-        const hash = nextHash(index, location.hash);
-        if (hash) history.replaceState(history.state, '', hash);
     }, options);
-    document.getElementById('home')!.addEventListener('click', () => focus(home), options);
+    document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(home); }, options);
     const help = document.getElementById('help')!;
     const hints = document.getElementById('hints')!;
     help.addEventListener('click', () => {
@@ -226,10 +245,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         window.clearTimeout(timer);
         feedback.textContent = '';
     });
-    document.getElementById('reset')!.addEventListener('click', () => box.reset(), options);
+    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); box.reset(); }, options);
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {
+        reader.refresh();
+        if (reader.expanded) return;
         const target = camera.target;
         const position = box.mesh.position;
         const dt = scene.getEngine().getDeltaTime();
@@ -242,7 +263,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     });
 
     window.addEventListener('keydown', event => {
-        if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+        if (reader.reading || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
@@ -251,56 +272,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }, options);
     for (const key of ['w', 'a', 's', 'd'] as const) {
-        document.getElementById(key)!.addEventListener('click', () => box.move(key), options);
+        document.getElementById(key)!.addEventListener('click', () => { if (!reader.expanded) box.move(key); }, options);
     }
     return { camera, background };
-}
-
-function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void,
-    onView: (index: number, camera: BABYLON.Vector3) => void) {
-    // FRONT
-    const iframeSite = document.createElement('iframe');
-    const siteUrl = 'https://www.babylonjs.com/';
-    iframeSite.title = 'Babylon.js';
-    iframeSite.src = siteUrl;
-
-    // LEFT
-    const iframePdf = document.createElement('iframe');
-    const pdfUrl = 'https://cdn.glitch.com/3da1885b-3463-4252-8ded-723332b5de34%2FNew_Horizons.pdf#zoom=200?v=1599831745689'
-    iframePdf.title = 'New Horizons PDF';
-    iframePdf.src = pdfUrl;
-
-    // BACK
-    const div = document.createElement('div');
-    div.innerHTML = `
-        <form><h2>Sample form</h2>
-            <label for="name">Name:</label>
-            <input type="text" id="name" name="name" required>
-
-            <label for="country">Country:</label>
-            <select id="country" name="country">
-                <option value="USA">USA</option>
-                <option value="Canada">Canada</option>
-                <option value="UK">UK</option>
-                <option value="Australia">Australia</option>
-            </select>
-
-            <fieldset><legend>Hobbies</legend>
-            <input type="checkbox" id="hobby1" name="hobbies" value="Reading">
-            <label for="hobby1">Reading</label><br>
-            <input type="checkbox" id="hobby2" name="hobbies" value="Gaming">
-            <label for="hobby2">Gaming</label><br>
-            <input type="checkbox" id="hobby3" name="hobbies" value="Sports">
-            <label for="hobby3">Sports</label>
-        </fieldset></form>
-    `;
-
-    // RIGHT
-    const youtubeVideo = document.createElement('iframe');
-    const videoId = 'zELYw2qEUjI';
-    const videoUrl = [ 'https://www.youtube.com/embed/', videoId, '?rel=0&enablejsapi=1&disablekb=1&controls=0&fs=0&modestbranding=1' ].join( '' );
-    youtubeVideo.title = 'YouTube video';
-    youtubeVideo.src = videoUrl;
-
-    return new HtmlRectangularPrism(scene, [iframeSite, iframePdf, div, youtubeVideo], grid, update, onView);
 }

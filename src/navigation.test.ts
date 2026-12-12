@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { faceView, home, maxBeta, navigatorFor } from './navigation';
+import { faceSelection, faceView, home, maxBeta, navigatorFor } from './navigation';
 
 it('frames outward normals within orbit limits', () => {
     expect(faceView({x:0,y:0,z:-1}, 1)).toEqual({alpha:-Math.PI/2,beta:maxBeta,radius:3.3});
@@ -34,4 +34,29 @@ it('yields to manual orbit and snaps under reduced motion', () => {
     nav.focus(home);
     nav.advance(16, true);
     expect(view).toEqual(home);
+});
+
+it('waits for landing, focuses the latest pick and allows repeats', () => {
+    const focused: number[] = [];
+    const selection = faceSelection(i => ({ ...home, alpha: i }), () => { throw Error('unexpected reset'); },
+        view => focused.push(view.alpha));
+    selection.setMoving(true);
+    selection.pick(1);
+    selection.pick(3);
+    expect(focused).toEqual([]);
+    selection.setMoving(false);
+    selection.pick(3);
+    expect(focused).toEqual([3, 3]);
+});
+
+it('recomputes an underside once after a synchronous reset', () => {
+    let resets = 0;
+    const focused: unknown[] = [];
+    const selection = faceSelection(() => resets ? home : null, () => {
+        resets++;
+        selection.setMoving(false);
+    }, view => focused.push(view));
+    selection.pick(0);
+    expect(resets).toBe(1);
+    expect(focused).toEqual([home]);
 });

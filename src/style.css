@@ -1,16 +1,20 @@
-body {
-  background: #0b1926;
-  color: white;
-  font: 600 15px/1.4 system-ui, sans-serif;
-  overscroll-behavior: none;
-
-  margin: 0;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; display: flex; flex-direction: column; }
+main > h1 { text-align: center; font-size: 1.1rem; padding: .5rem; }
+.scene {
   position: relative;
+  flex: 1;
+  min-height: 24rem;
+  overflow: hidden;
+  font: 600 15px/1.4 system-ui, sans-serif;
 }
+[data-state=fallback] .scene { display: none; }
+#plain { position: absolute; top: .4rem; left: .5rem; z-index: 4; padding: .4rem; background: #0b1926; border-radius: .5rem; font-size: .9rem; }
+main > h1 { margin: 0; padding-left: 6rem; }
+@media (max-width: 420px) { main > h1 { font-size: .85rem; } }
 canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -22,25 +26,19 @@ canvas {
   left: 50%;
   border: 0;
   overflow: hidden;
-  background: white;
+  background: #0b1926;
 }
-header, #feedback, #status, #controls {
+#feedback, #status, #controls {
   position: absolute;
   z-index: 2;
   pointer-events: none;
 }
-header, #feedback, #status, button {
+#feedback, #status, button {
   background: rgb(11 25 38 / 90%);
   border: 1px solid #ffffff40;
   border-radius: 14px;
   box-shadow: 0 3px 14px #06132033;
 }
-header {
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-  padding: 8px 14px;
-}
-header span { display: block; color: #91eddb; font-size: 12px; }
 #feedback, #status {
   top: calc(max(12px, env(safe-area-inset-top)) + 68px);
   left: 50%;
@@ -81,8 +79,6 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
   #controls { grid-template-columns: repeat(3, 54px); }
   button { height: 54px; }
 }
-main { height: 100%; }
-[data-state=fallback] main { display: none; }
 #status, #status:empty {
   display: grid;
   place-items: center;
@@ -100,24 +96,18 @@ main { height: 100%; }
 @media (prefers-reduced-motion: reduce) {
   #status, #status:empty { transition: none; }
 }
-article {
-  position: absolute;
-  inset: 16px;
-  margin: auto;
-  height: fit-content;
-  max-height: calc(100% - 32px);
-  overflow: auto;
+#fallback {
+  margin: 1rem auto;
   max-width: 32rem;
   box-sizing: border-box;
-  padding: 24px;
+  padding: clamp(14px, 4vw, 28px);
   background: #142e41;
   border-radius: 18px;
-  font-weight: 400;
+  font: 400 1rem/1.55 system-ui, sans-serif;
 }
-h1, dd { margin: 0; }
-dt { margin-top: 1em; font-weight: 700; }
-a, dt { color: #91eddb; }
-.face { color: #0b1926; }
+#fallback dl > div { padding: .7em .85em; }
+#fallback dt { font-weight: 700; }
+#fallback dd { margin: 0; }
 #view {
   position: absolute;
   z-index: 3;
@@ -141,7 +131,7 @@ a, dt { color: #91eddb; }
   border-radius: 14px;
   padding: 6px;
 }
-#jump { width: 76px; }
+#jump { width: 96px; }
 #hints {
   position: absolute;
   top: 50px;
@@ -151,7 +141,7 @@ a, dt { color: #91eddb; }
   font-size: 13px;
 }
 @media (max-width: 620px) {
-  #view { top: calc(max(12px, env(safe-area-inset-top)) + 66px); }
+  #view { min-width: 0; }
   #feedback { top: calc(max(12px, env(safe-area-inset-top)) + 116px); }
 }
 #status { z-index: 4; }
@@ -159,9 +149,8 @@ a, dt { color: #91eddb; }
 #quality[aria-pressed=true]::after { content: ' ✓'; }
 @media (max-width: 350px) {
   #view button { padding-inline: 4px; font-size: 12px; }
-  #jump { width: 66px; }
+  #jump { width: 86px; }
 }
-dl > div[aria-current] { background: #20485b; outline: 2px solid #91eddb; }
 #explored {
   position: absolute;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -174,34 +163,48 @@ dl > div[aria-current] { background: #20485b; outline: 2px solid #91eddb; }
 }
 #explored.complete { color: #91eddb; box-shadow: inset 0 0 0 1px currentColor; }
 #explored.complete::after { content: ' ✓'; }
-article { padding: clamp(14px, 4vw, 28px); font: 400 1rem/1.55 system-ui, sans-serif; }
-dl > div { padding: .7em .85em; border-radius: 10px; scroll-margin: 8px; }
-dt { margin: 0 0 .2em; }
-.face form {
+.face:not([hidden]) { display: flex; flex-direction: column; }
+.face {
   box-sizing: border-box;
-  height: 100%;
-  background: #effaf8;
-  padding: 36px;
-  font: 600 30px/1.5 system-ui, sans-serif;
-  color: #102839;
-  accent-color: #116455;
+  padding: 16px;
+  font: 400 26px/1.45 system-ui, sans-serif;
+  border: 2px solid #335467;
 }
-.face h2 { font-size: 42px; margin: 0 0 1em; color: #116455; }
-.face input[type=text], .face select, .face fieldset {
-  display: block;
-  box-sizing: border-box;
+.face button {
+  flex: none;
+  align-self: end;
+  padding-inline: 1em;
+  background: #91eddb;
+  color: #0b1926;
+}
+.face .reading {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  margin: 8px 0 32px;
-  padding: 12px;
-  font: inherit;
-  color: inherit;
-  background: white;
-  border: 2px solid #547578;
-  border-radius: 12px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: .5em;
+  margin: .4em auto 0;
 }
-.face input[type=checkbox] { width: 30px; height: 30px; vertical-align: middle; }
-.face fieldset label { line-height: 2; }
+.face .reading > h2:first-child { margin-top: 0; }
+.face :is(figcaption, .skills) { font-size: .92em; }
+.face:not(.expanded) :is(.portrait, .logo) { float: none; margin: 0; }
+.face.expanded {
+  z-index: 4;
+  transform: translate(-50%, -50%) !important;
+  width: min(48rem, 92%) !important;
+  height: 84% !important;
+  border-radius: 1rem;
+  box-shadow: 0 12px 50px #0009;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+.scene:has(.expanded) :is(#view, #controls, #shortcuts) { visibility: hidden; }
 @media (orientation: portrait) {
-  .face form { padding: 24px; font-size: 34px; }
   #explored { font-size: 12px; padding: 6px; max-width: calc(100vw - 226px); }
 }
+#shortcuts { position: absolute; top: 12px; left: 12px; display: flex; gap: 4px; }
+#shortcuts button { font-size: 13px; height: 44px; }
+@media (max-width: 640px) { #shortcuts { display: none; } }
+#fallback section[aria-current] { border-top: 3px solid #91eddb; }
