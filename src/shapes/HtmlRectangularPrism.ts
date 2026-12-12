@@ -1,5 +1,5 @@
 import * as B from '@babylonjs/core';
-import { applyRoll, planRoll, type Direction } from '../Utilities';
+import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
 
@@ -55,9 +55,8 @@ export class HtmlRectangularPrism {
             applyRoll(this.roll!, progress, mesh.position, mesh.rotationQuaternion!);
             if (progress < 1) return;
             this.roll = undefined;
-            const { x, z } = mesh.position;
             // Require support under every occupied cell. Let gravity resolve a missed landing.
-            if (!grid.hasTile(Math.floor(x), Math.floor(z)) || !grid.hasTile(Math.ceil(x), Math.ceil(z))) {
+            if (!hasSupport(mesh.position, grid)) {
                 this.elapsed = 0;
                 mesh.computeWorldMatrix(true);
                 this.falling = new B.PhysicsAggregate(mesh, B.PhysicsShapeType.BOX, { mass: 1 }, scene);

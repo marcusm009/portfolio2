@@ -35,3 +35,8 @@ export function applyRoll(roll: ReturnType<typeof planRoll>, progress: number,
             Math.round(position.z * 2) / 2);
     }
 }
+
+// A settled 1 × 2 × 1 footprint spans at most two cells along a single axis.
+export function hasSupport({ x, z }: Vector3, grid: { hasTile(x: number, z: number): boolean }) {
+    return grid.hasTile(Math.floor(x), Math.floor(z)) && grid.hasTile(Math.ceil(x), Math.ceil(z));
+}
