@@ -41,6 +41,13 @@ export class HtmlRectangularPrism {
             const plane = new B.TransformNode('face', scene);
             this.faces.push(plane);
             plane.parent = mesh;
+            if (index >= 4) {
+                const sign = index === 4 ? 1 : -1;
+                plane.rotation.x = sign * Math.PI / 2;
+                plane.position.y = sign * 1.001;
+                attachHtmlFace(plane, element, .95, .95, () => {});
+                return;
+            }
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
             attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera));
