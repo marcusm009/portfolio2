@@ -1,0 +1,21 @@
+// Register scene physics and mesh instancing without importing the full engine barrel.
+import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
+import '@babylonjs/core/Meshes/instancedMesh';
+export { Engine } from '@babylonjs/core/Engines/engine';
+export { Scene } from '@babylonjs/core/scene';
+export { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+export { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+export { Camera } from '@babylonjs/core/Cameras/camera';
+export { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+export { PhotoDome } from '@babylonjs/core/Helpers/photoDome';
+export { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+export { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
+export { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
+export { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
+export { Mesh } from '@babylonjs/core/Meshes/mesh';
+export { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+export { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+export type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+export type { Material } from '@babylonjs/core/Materials/material';
+export { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+export { Texture } from '@babylonjs/core/Materials/Textures/texture';

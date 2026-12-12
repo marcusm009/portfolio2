@@ -1,4 +1,4 @@
-import * as BABYLON from '@babylonjs/core';
+import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
 import { TileGrid } from './ground/TileGrid';

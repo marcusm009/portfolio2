@@ -1,5 +1,5 @@
 import './style.css';
-import { start } from './App';
+
 
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
@@ -16,7 +16,9 @@ function dispose() {
 }
 window.addEventListener('pagehide', onPageHide);
 import.meta.hot?.dispose(dispose);
-start(canvas, status).then(cleanup => {
+import('./App').then(async ({ start }) => {
+    if (disposed) return;
+    const cleanup = await start(canvas, status);
     if (disposed) cleanup();
     else stop = cleanup;
 }).catch(error => {

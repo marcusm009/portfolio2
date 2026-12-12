@@ -1,4 +1,4 @@
-import * as B from '@babylonjs/core';
+import * as B from '../babylon';
 import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
@@ -11,7 +11,7 @@ export class HtmlRectangularPrism {
     private elapsed = 0;
 
     constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid) {
-        const mesh = this.mesh = B.MeshBuilder.CreateBox('prism', { height: 2 }, scene);
+        const mesh = this.mesh = B.CreateBox('prism', { height: 2 }, scene);
         mesh.position.y = 1;
         mesh.rotationQuaternion = B.Quaternion.Identity();
         mesh.isVisible = false;
@@ -19,11 +19,11 @@ export class HtmlRectangularPrism {
         // One shared frame per physical edge, with solid end caps.
         const edge = 0.025;
         for (const sign of [-1, 1]) {
-            const cap = B.MeshBuilder.CreateBox('cap', { height: edge }, scene);
+            const cap = B.CreateBox('cap', { height: edge }, scene);
             cap.parent = mesh;
             cap.position.y = sign * (1 - edge / 2);
             for (const side of [-1, 1]) {
-                const post = B.MeshBuilder.CreateBox('post', {
+                const post = B.CreateBox('post', {
                     width: edge, height: 2 - 2 * edge, depth: edge,
                 }, scene);
                 post.parent = mesh;

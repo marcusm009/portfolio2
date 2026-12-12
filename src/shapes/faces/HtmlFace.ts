@@ -1,4 +1,5 @@
-import { Matrix, Vector3, type TransformNode } from '@babylonjs/core';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 
 // Babylon clip space -> CSS pixels relative to viewport center. Preserve homogeneous
 // w for perspective. Local DOM y points down, and clip y points up.

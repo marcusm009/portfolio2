@@ -1,4 +1,4 @@
-import * as BABYLON from '@babylonjs/core'
+import * as BABYLON from '../babylon'
 import type { Tile } from './Tile'
 
 export class TileGrid {
@@ -56,7 +56,7 @@ export class TileGrid {
         this.tiles.forEach(({ x, z, height, material = this.material }, key) => {
             const name = 'tile_' + key;
             const source = sources.get(material);
-            const mesh = source?.createInstance(name) ?? BABYLON.MeshBuilder.CreateBox(name, {}, this.scene);
+            const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, {}, this.scene);
             if (!source && mesh instanceof BABYLON.Mesh) {
                 mesh.material = material;
                 sources.set(material, mesh);
