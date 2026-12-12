@@ -19,7 +19,7 @@ it('cancels an unfinished roll and accepts a new move after reset', () => {
     const scene = new Scene(engine);
     try {
         const change = vi.fn();
-        const block = new HtmlRectangularPrism(scene, [], new TileGrid(scene), change);
+        const block = new HtmlRectangularPrism(scene, [], new TileGrid(scene), change, vi.fn());
         vi.spyOn(engine, 'getDeltaTime').mockReturnValue(50);
         block.move('w');
         scene.onBeforeAnimationsObservable.notifyObservers(scene);

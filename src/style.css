@@ -162,3 +162,46 @@ a, dt { color: #91eddb; }
   #jump { width: 66px; }
 }
 dl > div:target { background: #20485b; outline: 2px solid #91eddb; }
+#explored {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(10px, env(safe-area-inset-left));
+  background: #102839;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  pointer-events: none;
+}
+#explored.complete { color: #91eddb; box-shadow: inset 0 0 0 1px currentColor; }
+#explored.complete::after { content: ' ✓'; }
+article { padding: clamp(14px, 4vw, 28px); font: 400 1rem/1.55 system-ui, sans-serif; }
+dl > div { padding: .7em .85em; border-radius: 10px; scroll-margin: 8px; }
+dt { margin: 0 0 .2em; }
+.face form {
+  box-sizing: border-box;
+  height: 100%;
+  background: #effaf8;
+  padding: 36px;
+  font: 600 30px/1.5 system-ui, sans-serif;
+  color: #102839;
+  accent-color: #116455;
+}
+.face h2 { font-size: 42px; margin: 0 0 1em; color: #116455; }
+.face input[type=text], .face select, .face fieldset {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0 32px;
+  padding: 12px;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 2px solid #547578;
+  border-radius: 12px;
+}
+.face input[type=checkbox] { width: 30px; height: 30px; vertical-align: middle; }
+.face fieldset label { line-height: 2; }
+@media (orientation: portrait) {
+  .face form { padding: 24px; font-size: 34px; }
+  #explored { font-size: 12px; padding: 6px; max-width: calc(100vw - 226px); }
+}

@@ -1,4 +1,4 @@
-import { nextHash, parseFace } from './faces';
+import { explore, faces, nextHash, parseFace } from './faces';
 import { qualityPreference } from './quality';
 import { faceView, navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
@@ -113,6 +113,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     scene.clearColor = new BABYLON.Color4(.04, .1, .15, 1);
     let dome: BABYLON.PhotoDome | undefined;
     function background(enabled: boolean) {
+        highlights = enabled;
+        refreshTiles();
         if (enabled && !dome) {
             dome = new BABYLON.PhotoDome(
                 "world",
@@ -151,7 +153,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const jump = document.querySelector<HTMLSelectElement>('#jump')!;
     const nav = navigatorFor(camera);
     let timer: number | undefined;
+    let highlights = false;
+    let settled: BABYLON.Vector3 | undefined = new BABYLON.Vector3(0, 1, 0);
+    const refreshTiles = () => tileGrid.highlight(highlights ? settled : undefined);
     const update = (phase: Phase) => {
+        if (phase !== 'rolling') {
+            settled = phase === "falling" ? undefined : box.mesh.position.clone();
+            refreshTiles();
+        }
         const state = hud(phase);
         jump.disabled = !state.canRoll;
         nav.cancel();
@@ -162,7 +171,20 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
         }
     };
-    const box = createHtmlBox(scene, tileGrid, update);
+    const progress = document.getElementById('explored')!;
+    let visited = 0;
+    const showCount = () => {
+        const count = faces.filter((_, i) => visited & (1 << i)).length;
+        progress.textContent = `Faces explored: ${count}/${faces.length}`;
+        progress.classList.toggle('complete', count === faces.length);
+    };
+    showCount();
+    const box = createHtmlBox(scene, tileGrid, update, (index, local) => {
+        const next = explore(visited, index, local);
+        if (visited === next) return;
+        visited = next;
+        showCount();
+    });
     const canvas = scene.getEngine().getRenderingCanvas()!;
     for (const event of ['pointerdown', 'wheel']) canvas.addEventListener(event, nav.cancel, options);
     canvas.addEventListener('keydown', event => {
@@ -234,7 +256,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     return { camera, background };
 }
 
-function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void) {
+function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void,
+    onView: (index: number, camera: BABYLON.Vector3) => void) {
     // FRONT
     const iframeSite = document.createElement('iframe');
     const siteUrl = 'https://www.babylonjs.com/';
@@ -250,9 +273,9 @@ function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Pha
     // BACK
     const div = document.createElement('div');
     div.innerHTML = `
-        <form style="padding: 10px; font-size: 24px;">
+        <form><h2>Sample form</h2>
             <label for="name">Name:</label>
-            <input type="text" id="name" name="name" required><br><br>
+            <input type="text" id="name" name="name" required>
 
             <label for="country">Country:</label>
             <select id="country" name="country">
@@ -260,16 +283,16 @@ function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Pha
                 <option value="Canada">Canada</option>
                 <option value="UK">UK</option>
                 <option value="Australia">Australia</option>
-            </select><br><br>
+            </select>
 
-            <label for="hobbies">Hobbies:</label><br>
+            <fieldset><legend>Hobbies</legend>
             <input type="checkbox" id="hobby1" name="hobbies" value="Reading">
             <label for="hobby1">Reading</label><br>
             <input type="checkbox" id="hobby2" name="hobbies" value="Gaming">
             <label for="hobby2">Gaming</label><br>
             <input type="checkbox" id="hobby3" name="hobbies" value="Sports">
-            <label for="hobby3">Sports</label><br><br>
-        </form>
+            <label for="hobby3">Sports</label>
+        </fieldset></form>
     `;
 
     // RIGHT
@@ -279,5 +302,5 @@ function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Pha
     youtubeVideo.title = 'YouTube video';
     youtubeVideo.src = videoUrl;
 
-    return new HtmlRectangularPrism(scene, [iframeSite, iframePdf, div, youtubeVideo], grid, update);
+    return new HtmlRectangularPrism(scene, [iframeSite, iframePdf, div, youtubeVideo], grid, update, onView);
 }

@@ -1,4 +1,5 @@
 import * as BABYLON from '../babylon'
+import { footprint } from './footprint'
 import type { Tile } from './Tile'
 
 export class TileGrid {
@@ -46,6 +47,26 @@ export class TileGrid {
                     this.setTile(startX + x, startZ + z, height);
                 }
             });
+        });
+    }
+
+    private markers?: BABYLON.AbstractMesh[];
+
+    highlight(position?: BABYLON.Vector3) {
+        if (position && !this.markers) {
+            const material = new BABYLON.StandardMaterial('footprint', this.scene);
+            material.disableLighting = true;
+            material.emissiveColor = new BABYLON.Color3(.19, .72, .65);
+            const first = BABYLON.CreateBox('active tile', { width: 1.06, depth: 1.06, height: .002 }, this.scene);
+            first.material = material;
+            this.markers = [first, first.createInstance('second active tile')];
+            this.markers.forEach(marker => marker.isPickable = false);
+        }
+        const cells = position ? footprint(position) : [];
+        this.markers?.forEach((marker, i) => {
+            const cell = cells[i];
+            marker.isVisible = !!cell;
+            if (cell) marker.position.set(cell.x, .002, cell.z);
         });
     }
 

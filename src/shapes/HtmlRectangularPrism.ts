@@ -15,7 +15,8 @@ export class HtmlRectangularPrism {
     private phase: Phase = 'ready';
     private readonly onChange: (phase: Phase) => void;
 
-    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void) {
+    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
+        onView: (index: number, camera: B.Vector3) => void) {
         this.onChange = onChange;
         const mesh = this.mesh = B.CreateBox('prism', { height: 2 }, scene);
         mesh.position.y = 1;
@@ -42,7 +43,7 @@ export class HtmlRectangularPrism {
             plane.parent = mesh;
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge);
+            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera));
         });
 
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
