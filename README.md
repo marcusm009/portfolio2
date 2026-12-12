@@ -18,3 +18,5 @@ Run `npm ci` and `npm run dev` with a current Node.js LTS release. The scene use
 - `npm test` runs Vitest, including guided state, input thresholds and Babylon camera math using NullEngine.
 - `npm run build` checks types and builds the site into `dist/` with Vite.
 - `node scripts/check-site.mjs` checks built markup, IDs, navigation and local references. For subdirectory hosting run `VITE_BASE=/portfolio-phase1/ npm run build` followed by `VITE_BASE=/portfolio-phase1/ node scripts/check-site.mjs`.
+
+All four documents use production www canonicals and share images. Non-root `VITE_BASE` builds automatically emit noindex. For a root preview set `VITE_NOINDEX=1` (or `true`) in the build environment. Leave it unset for public production.

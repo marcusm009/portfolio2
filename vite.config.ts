@@ -8,6 +8,9 @@ export default defineConfig({
         transformIndexHtml: {
             order: 'pre',
             handler(html) {
+                if ((process.env.VITE_BASE || "/") !== "/" || /^(1|true)$/i.test(process.env.VITE_NOINDEX || "")) {
+                    html = html.replace("</head>", '  <meta name="robots" content="noindex">\n</head>');
+                }
                 return html
                     .replace('<!-- header -->', () => readFileSync('header.html', 'utf8'))
                     .replace(/<!-- content:(about|resume|contact|projects) -->/g,
