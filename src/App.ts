@@ -1,3 +1,4 @@
+import { nextHash, parseFace } from './faces';
 import { qualityPreference } from './quality';
 import { faceView, navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
@@ -171,13 +172,24 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         nav.focus(goal);
     };
+    const focusFace = (index: number) => {
+        const goal = () => faceView(box.normal(index), camera.alpha);
+        // A face underneath the block cannot be reached by orbiting.
+        if (jump.disabled || !goal()) box.reset();
+        focus(goal()!);
+    };
+    const followHash = () => {
+        const index = parseFace(location.hash);
+        if (index !== undefined) focusFace(index);
+    };
+    window.addEventListener('hashchange', followHash, options);
+    followHash();
     jump.addEventListener('change', () => {
         const index = Number(jump.value);
         jump.value = '';
-        const goal = () => faceView(box.normal(index), camera.alpha);
-        // A face underneath the block cannot be reached by orbiting.
-        if (!goal()) box.reset();
-        focus(goal()!);
+        focusFace(index);
+        const hash = nextHash(index, location.hash);
+        if (hash) history.replaceState(history.state, '', hash);
     }, options);
     document.getElementById('home')!.addEventListener('click', () => focus(home), options);
     const help = document.getElementById('help')!;

@@ -161,3 +161,4 @@ a, dt { color: #91eddb; }
   #view button { padding-inline: 4px; font-size: 12px; }
   #jump { width: 66px; }
 }
+dl > div:target { background: #20485b; outline: 2px solid #91eddb; }

@@ -1,3 +1,4 @@
+import { faces, parseFace } from './faces';
 import './style.css';
 import { transition, type State } from './loading';
 
@@ -15,6 +16,14 @@ function notify(event: Parameters<typeof transition>[1]) {
         const card = document.querySelector('article')!;
         card.hidden = false;
         card.focus();
+        const scrollToFace = () => {
+            const index = parseFace(location.hash);
+            if (index !== undefined) document.getElementById(faces[index])?.scrollIntoView({ block: 'center' });
+        };
+        scrollToFace();
+        window.addEventListener('hashchange', scrollToFace);
+        stop = () => window.removeEventListener('hashchange', scrollToFace);
+        window.addEventListener('pagehide', onPageHide);
     }
 }
 let disposed = false;
