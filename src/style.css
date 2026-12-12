@@ -154,3 +154,10 @@ a, dt { color: #91eddb; }
   #view { top: calc(max(12px, env(safe-area-inset-top)) + 66px); }
   #feedback { top: calc(max(12px, env(safe-area-inset-top)) + 116px); }
 }
+#status { z-index: 4; }
+#quality[aria-pressed=true] { background: #91eddb; color: #0b1926; }
+#quality[aria-pressed=true]::after { content: ' ✓'; }
+@media (max-width: 350px) {
+  #view button { padding-inline: 4px; font-size: 12px; }
+  #jump { width: 66px; }
+}

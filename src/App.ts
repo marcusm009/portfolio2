@@ -1,3 +1,4 @@
+import { qualityPreference } from './quality';
 import { faceView, navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
@@ -23,9 +24,24 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     };
     try {
         scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.HavokPlugin(true, havok));
-        const camera = createScene(scene, options);
+        const { camera, background } = createScene(scene, options);
+        const preference = qualityPreference(() => window.localStorage);
+        let low = preference.lowPower();
+        const quality = document.getElementById('quality')!;
+        const applyQuality = () => {
+            quality.setAttribute('aria-pressed', String(low));
+            scene.shadowsEnabled = scene.postProcessesEnabled = !low;
+            background(!low);
+        };
+        applyQuality();
+        quality.addEventListener('click', () => {
+            low = !low;
+            preference.save(low);
+            applyQuality();
+            resize();
+        }, options);
         const resize = () => {
-            const scale = hardwareScale(window.devicePixelRatio);
+            const scale = hardwareScale(window.devicePixelRatio, low);
             if (engine.getHardwareScalingLevel() !== scale) engine.setHardwareScalingLevel(scale);
             else engine.resize();
             const framing = frame(engine.getAspectRatio(camera));
@@ -41,7 +57,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
         let awaitingFrame = true;
         const render = () => {
             try {
-                if (engine.getHardwareScalingLevel() !== hardwareScale(window.devicePixelRatio)) resize();
+                if (engine.getHardwareScalingLevel() !== hardwareScale(window.devicePixelRatio, low)) resize();
                 scene.render();
                 if (awaitingFrame && !lost) {
                     awaitingFrame = false;
@@ -94,16 +110,19 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     scene.onDisposeObservable.addOnce(() => camera.detachControl());
 
     scene.clearColor = new BABYLON.Color4(.04, .1, .15, 1);
-    const dome = new BABYLON.PhotoDome(
-        "world",
-        "https://s3.us-east-1.amazonaws.com/mmills.io-resources/3840px-World_elevation_map.png",
-        {
-            resolution: 32,
-            size: 1000
-        },
-        scene
-    );
-    dome.material.primaryColor = new BABYLON.Color3(.63, .75, .86);
+    let dome: BABYLON.PhotoDome | undefined;
+    function background(enabled: boolean) {
+        if (enabled && !dome) {
+            dome = new BABYLON.PhotoDome(
+                "world",
+                "https://s3.us-east-1.amazonaws.com/mmills.io-resources/3840px-World_elevation_map.png",
+                { resolution: 32, size: 1000 },
+                scene
+            );
+            dome.material.primaryColor = new BABYLON.Color3(.63, .75, .86);
+        }
+        dome?.setEnabled(enabled);
+    }
     const light = new BABYLON.HemisphericLight("light",
         new BABYLON.Vector3(.4, 1, -.3),
         scene
@@ -200,7 +219,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     for (const key of ['w', 'a', 's', 'd'] as const) {
         document.getElementById(key)!.addEventListener('click', () => box.move(key), options);
     }
-    return camera;
+    return { camera, background };
 }
 
 function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void) {

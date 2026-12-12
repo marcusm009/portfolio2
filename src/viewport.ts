@@ -1,5 +1,5 @@
-export function hardwareScale(dpr: number) {
-    return 1 / Math.min(2, Math.max(1, dpr));
+export function hardwareScale(dpr: number, lowPower = false) {
+    return 1 / Math.min(lowPower ? 1 : 2, Math.max(1, dpr));
 }
 
 // Keep the board in view during a fall and frame the shorter viewport axis.
