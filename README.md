@@ -23,6 +23,33 @@ Run `npm ci` and `npm run dev` with a current Node.js LTS release. The scene use
 
 All four documents use production www canonicals and share images. Non-root `VITE_BASE` builds automatically emit noindex. For a root preview set `VITE_NOINDEX=1` (or `true`) in the build environment. Leave it unset for public production.
 
+## Live-site E2E tests
+
+After `npm ci`, install Chromium once. Both the desktop and Pixel 7 projects use Chromium. The suite targets https://new.mmills.io by default.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+npm run test:e2e:desktop
+npm run test:e2e:mobile
+SITE_URL=https://clanks-mac-mini.tailee67e6.ts.net/portfolio-phase1/ npm run test:e2e
+npx playwright show-report playwright-report
+```
+
+For a local build, run `npm run build && npx vite preview --port 4173` in one terminal and `SITE_URL=http://localhost:4173/ npm run test:e2e` in another. Vite serves the homepage for unknown HTML routes, so the local check requests the raw missing-path status and verifies `404.html` separately.
+
+The startup checks accept a readable fallback. The face navigation test requires working WebGL and exercises the automatic board reveal. Use trusted deployments because Chromium runs with software WebGL enabled.
+
+### Videos and GitHub Actions
+
+Playwright records every test in both projects at `test-results/<test>/video.webm`. Open a WebM in Chrome or run `npx playwright show-report playwright-report` and select a test to watch its video. For a full walkthrough, look for **navigate the face net and return from the board**. Save any recordings you want to keep before the next run. Traces and screenshots are kept only for failures.
+
+The [Portfolio E2E workflow](.github/workflows/e2e.yml) runs on pull requests targeting `main`. It builds the PR at the root path and tests a Vite preview at `http://localhost:4173/`. A single PR comment updates with desktop and mobile results and links to the run and both artifacts. If a fork's token cannot comment, open the run in Actions.
+
+- To test a trusted deployment, choose **Actions → Portfolio E2E → Run workflow** and set `site_url` (default `https://new.mmills.io`).
+- The daily run tests `https://new.mmills.io` at 12:00 UTC.
+- Runs upload **e2e-videos** and **playwright-report** even after test failures. Both expire after 14 days. Extract the downloaded archive before opening videos or serving the report with `npx playwright show-report <extracted-report-directory>`.
+
 ## Release checklist for Marcus
 
 - [ ] Confirm roles, dates, project order, résumé PDF currency, public email and media rights. Review mobile startup, keyboard and screen reader access, reduced motion, zoom and touch behavior.

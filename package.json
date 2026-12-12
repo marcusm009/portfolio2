@@ -8,7 +8,10 @@
     "build": "tsc && vite build",
     "preview": "tsc && vite build && vite preview --host --open",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "test:e2e:desktop": "playwright test --project=desktop",
+    "test:e2e:mobile": "playwright test --project=mobile"
   },
   "typeRoots": [
     "node_modules/@types",
@@ -17,6 +20,8 @@
   "devDependencies": {
     "@babylonjs/addons": "^8.11.0",
     "@babylonjs/core": "^8.11.0",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
     "typescript": "^5.3.3",
     "vite": "^6.3.5",
     "vitest": "^4.1.12"
