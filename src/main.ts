@@ -18,7 +18,12 @@ function notify(event: Parameters<typeof transition>[1]) {
         card.focus();
         const scrollToFace = () => {
             const index = parseFace(location.hash);
-            if (index !== undefined) document.getElementById(faces[index])?.scrollIntoView({ block: 'center' });
+            // replaceState can change the fragment without updating CSS :target.
+            card.querySelector('[aria-current]')?.removeAttribute('aria-current');
+            if (index === undefined) return;
+            const section = document.getElementById(faces[index])!;
+            section.setAttribute('aria-current', 'location');
+            section.scrollIntoView({ block: 'center' });
         };
         scrollToFace();
         window.addEventListener('hashchange', scrollToFace);
