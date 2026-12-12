@@ -1,4 +1,4 @@
-import { adjacent, initial, modeFor, net, route, unlock, visit, type Mode } from './reveal-state';
+import { adjacent, initial, modeFor, net, route, unlock, visit } from './reveal-state';
 import { gestures } from './gestures';
 import { plainPath } from './faces';
 import type { revealCamera } from './reveal-camera';
@@ -9,7 +9,6 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     const page = document.getElementById('page')!;
     const button = document.getElementById('unlock')!;
     const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
-    const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
     const buttons = net.map(([slug,,x,y]) => {
         const cell = document.querySelector<HTMLButtonElement>(`[data-face="${slug}"]`)!;
         cell.style.gridArea = `${y} / ${x}`;
@@ -18,14 +17,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     const key = 'portfolio-transition';
     let saved = null;
     try { saved = localStorage.getItem(key); } catch { /* Storage may be disabled. */ }
-    let mode = modeFor(location.search, saved);
-    function setMode(value: Mode) {
-        mode = value;
-        modes.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.mode === value)));
-        try { localStorage.setItem(key, mode); } catch { /* Session only. */ }
-    }
-    setMode(mode);
-    modes.forEach(el => el.addEventListener('click', () => setMode(el.dataset.mode as Mode), options));
+    const mode = modeFor(location.search, saved, import.meta.env.VITE_TRANSITION_MODE);
 
     let state = initial;
     let target = 0;

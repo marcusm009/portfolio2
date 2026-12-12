@@ -6,8 +6,8 @@ export const net = [
     ['top', 'Top', 2, 1], ['bottom', 'Bottom', 2, 3],
 ] as const;
 export type Mode = 'camera' | 'roll';
-export function modeFor(search: string, saved: string | null): Mode {
-    for (const value of [new URLSearchParams(search).get('transition'), saved])
+export function modeFor(search: string, saved: string | null, build?: string): Mode {
+    for (const value of [new URLSearchParams(search).get('transition'), saved, build])
         if (value === 'roll' || value === 'camera') return value;
     return 'camera';
 }

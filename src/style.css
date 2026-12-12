@@ -237,7 +237,7 @@ main { min-height: 0; }
 }
 #toolbar button:hover { border-color: #91eddb; }
 #toolbar [aria-current] { background: #91eddb; color: #0b1926; }
-#toolbar [aria-pressed=true], #toolbar #unlock { color: #91eddb; border-color: #447d80; }
+#toolbar #unlock { color: #91eddb; border-color: #447d80; }
 #page {
   flex: 1;
   min-height: 0;

@@ -32,10 +32,7 @@ for (const path of pages) {
         contains(visible, 'id="jump"');
         contains(visible, 'id="page"');
         contains(visible, '<button id="unlock">Unlock</button>');
-        contains(visible, 'id="transition"');
-        for (const label of ['Camera', 'Roll']) {
-            contains(visible, '<button data-mode="' + label.toLowerCase() + '">' + label + '</button>');
-        }
+        assert.doesNotMatch(html, /data-mode|id="transition"|>\s*(Camera|Roll)\s*<\/button>/i);
         const net = visible.match(/<div id="jump"[^>]*>([\s\S]*?)<\/div>/)?.[1];
         assert.ok(net);
         assert.equal(net.match(/<button /g)?.length, 6);
