@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectReading, openHome } from './helpers';
+import { expectReading, expectUpright, openHome } from './helpers';
 
 async function activate(button: Locator, mobile: boolean) {
     await expect(button).toBeVisible();
@@ -109,6 +109,11 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     }
     await reload(page);
     await caps(2);
+    for (const cap of [top, bottom]) {
+        await activate(cap, isMobile);
+        await expect(page.locator('.scene')).toHaveAttribute('data-view', 'page');
+        await expectUpright(page, cap === top ? 'Top' : 'Bottom');
+    }
     await activate(page.locator('#unlock'), isMobile);
     await activate(page.locator('#help'), isMobile);
     await activate(page.locator('#clear'), isMobile);
