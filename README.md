@@ -21,6 +21,57 @@ Run `npm ci` and `npm run dev` with a current Node.js LTS release. The scene use
 
 All four documents use production www canonicals and share images. Non-root `VITE_BASE` builds automatically emit noindex. For a root preview set `VITE_NOINDEX=1` (or `true`) in the build environment. Leave it unset for public production.
 
+## Live-site E2E tests
+
+After `npm ci`, install Chromium once. Both the desktop and Pixel 7 projects use Chromium. The suite targets https://new.mmills.io by default.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+npm run test:e2e:desktop
+npm run test:e2e:mobile
+SITE_URL=https://clanks-mac-mini.tailee67e6.ts.net/portfolio-phase1/ npm run test:e2e
+npx playwright show-report playwright-report
+```
+
+For a local build, run `npm run build && npx vite preview --port 4173` in one terminal and `SITE_URL=http://localhost:4173/ npm run test:e2e` in another. Vite serves the homepage for unknown HTML routes, so the local check requests the raw missing-path status and verifies `404.html` separately.
+
+The startup checks accept a readable fallback. The face navigation test requires working WebGL and exercises the automatic board reveal. Use trusted deployments because Chromium runs with software WebGL enabled.
+
+### Optional GitHub Actions workflow
+
+This example runs manually or daily at 06:15 UTC and saves the HTML report even on failure.
+
+```yaml
+name: Live portfolio E2E
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 6 * * *'
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_URL: https://new.mmills.io
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+```
+
 ## Release checklist for Marcus
 
 - [ ] Confirm roles, dates, project order, résumé PDF currency, public email and media rights. Review mobile startup, keyboard and screen reader access, reduced motion, zoom and touch behavior.

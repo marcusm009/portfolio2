@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
     base: process.env.VITE_BASE || '/',
@@ -26,7 +26,7 @@ export default defineConfig({
             },
         },
     }],
-    test: { setupFiles: ['./src/testSetup.ts'] },
+    test: { exclude: [...configDefaults.exclude, 'e2e/**'], setupFiles: ['./src/testSetup.ts'] },
     // Preserve the relative WASM URL in development.
     optimizeDeps: { exclude: ['@babylonjs/havok'] },
     build: {
