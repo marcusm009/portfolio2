@@ -28,12 +28,12 @@ function notify(event: Parameters<typeof transition>[1]) {
             const index = parseFace(location.hash);
             // replaceState can change the fragment without updating CSS :target.
             card.querySelector('[aria-current]')?.removeAttribute('aria-current');
+            updatePlain();
             if (index === undefined) return;
             syncFace(index);
-            updatePlain();
             const section = document.getElementById('section-' + faces[index])!;
             section.setAttribute('aria-current', 'location');
-            section.scrollIntoView({ block: 'center' });
+            section.scrollIntoView({ block: 'start' });
         };
         scrollToFace();
         window.addEventListener('hashchange', scrollToFace);

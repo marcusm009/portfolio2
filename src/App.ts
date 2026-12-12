@@ -1,3 +1,4 @@
+import { createPanels, readerFor } from './reader';
 import { explore, faces, plainPath, syncFace, parseFace } from './faces';
 import { qualityPreference } from './quality';
 import { faceSelection, faceView, navigatorFor, home, maxBeta } from './navigation';
@@ -166,6 +167,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
         feedback.textContent = state.message;
+        panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
         selection.setMoving(!state.canRoll);
         if (phase === 'reset' || phase === 'recovered') {
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
@@ -180,6 +182,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     };
     showCount();
     const panels = createPanels();
+    const reader = readerFor(panels, reading => {
+        if (reading) {
+            camera.detachControl();
+            camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+        } else {
+            camera.attachControl(false);
+        }
+    }, options);
     const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, (index, local) => {
         const next = explore(visited, index, local);
         if (visited === next) return;
@@ -198,6 +208,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const selection = faceSelection(index => faceView(box.normal(index), camera.alpha), () => box.reset(), focus);
     const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
     const focusFace = (index: number) => {
+        reader.close();
         syncFace(index);
         plain.href = import.meta.env.BASE_URL + plainPath(index);
         selection.pick(index);
@@ -205,7 +216,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     faces.forEach((slug, index) => {
         document.querySelector(`[data-face="${slug}"]`)!.addEventListener('click', () => focusFace(index), options);
         panels[index].addEventListener('click', event => {
-            if (event.target instanceof Element && !event.target.closest('a,button') && !window.getSelection()?.toString()) {
+            if (!reader.expanded && event.target instanceof Element && !event.target.closest('a,button') && !window.getSelection()?.toString()) {
                 focusFace(index);
             }
         }, options);
@@ -221,7 +232,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         jump.value = '';
         focusFace(index);
     }, options);
-    document.getElementById('home')!.addEventListener('click', () => focus(home), options);
+    document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(home); }, options);
     const help = document.getElementById('help')!;
     const hints = document.getElementById('hints')!;
     help.addEventListener('click', () => {
@@ -234,10 +245,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         window.clearTimeout(timer);
         feedback.textContent = '';
     });
-    document.getElementById('reset')!.addEventListener('click', () => box.reset(), options);
+    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); box.reset(); }, options);
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {
+        reader.refresh();
+        if (reader.expanded) return;
         const target = camera.target;
         const position = box.mesh.position;
         const dt = scene.getEngine().getDeltaTime();
@@ -250,7 +263,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     });
 
     window.addEventListener('keydown', event => {
-        if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+        if (reader.reading || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
@@ -259,16 +272,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }, options);
     for (const key of ['w', 'a', 's', 'd'] as const) {
-        document.getElementById(key)!.addEventListener('click', () => box.move(key), options);
+        document.getElementById(key)!.addEventListener('click', () => { if (!reader.expanded) box.move(key); }, options);
     }
     return { camera, background };
-}
-
-function createPanels() {
-    return faces.map(slug => {
-        const panel = document.createElement('section');
-        const section = document.getElementById('section-' + slug)!;
-        panel.append(...Array.from(section.children, child => child.cloneNode(true)));
-        return panel;
-    });
 }

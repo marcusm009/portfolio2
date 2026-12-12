@@ -26,7 +26,7 @@ canvas {
   left: 50%;
   border: 0;
   overflow: hidden;
-  background: white;
+  background: #0b1926;
 }
 #feedback, #status, #controls {
   position: absolute;
@@ -100,15 +100,14 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
   margin: 1rem auto;
   max-width: 32rem;
   box-sizing: border-box;
-  padding: 24px;
+  padding: clamp(14px, 4vw, 28px);
   background: #142e41;
   border-radius: 18px;
-  font-weight: 400;
+  font: 400 1rem/1.55 system-ui, sans-serif;
 }
-h1, dd { margin: 0; }
-dt { margin-top: 1em; font-weight: 700; }
-a, dt { color: #91eddb; }
-.face { color: #0b1926; }
+#fallback dl > div { padding: .7em .85em; }
+#fallback dt { font-weight: 700; }
+#fallback dd { margin: 0; }
 #view {
   position: absolute;
   z-index: 3;
@@ -152,7 +151,6 @@ a, dt { color: #91eddb; }
   #view button { padding-inline: 4px; font-size: 12px; }
   #jump { width: 86px; }
 }
-dl > div[aria-current] { background: #20485b; outline: 2px solid #91eddb; }
 #explored {
   position: absolute;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -165,17 +163,44 @@ dl > div[aria-current] { background: #20485b; outline: 2px solid #91eddb; }
 }
 #explored.complete { color: #91eddb; box-shadow: inset 0 0 0 1px currentColor; }
 #explored.complete::after { content: ' ✓'; }
-#fallback { padding: clamp(14px, 4vw, 28px); font: 400 1rem/1.55 system-ui, sans-serif; }
-dl > div { padding: .7em .85em; border-radius: 10px; scroll-margin: 8px; }
-dt { margin: 0 0 .2em; }
+.face:not([hidden]) { display: flex; flex-direction: column; }
 .face {
-  margin: 0;
   box-sizing: border-box;
-  padding: 3rem 1rem;
-  font-size: 34px;
+  padding: 16px;
+  font: 400 26px/1.45 system-ui, sans-serif;
+  border: 2px solid #335467;
 }
-.face a { display: inline-block; color: #116455; font-size: 52px; margin-bottom: 1rem; }
-.face a:focus-visible { outline-color: #0b1926; }
+.face button {
+  flex: none;
+  align-self: end;
+  padding-inline: 1em;
+  background: #91eddb;
+  color: #0b1926;
+}
+.face .reading {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: .5em;
+  margin: .4em auto 0;
+}
+.face .reading > h2:first-child { margin-top: 0; }
+.face :is(figcaption, .skills) { font-size: .92em; }
+.face:not(.expanded) :is(.portrait, .logo) { float: none; margin: 0; }
+.face.expanded {
+  z-index: 4;
+  transform: translate(-50%, -50%) !important;
+  width: min(48rem, 92%) !important;
+  height: 84% !important;
+  border-radius: 1rem;
+  box-shadow: 0 12px 50px #0009;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+.scene:has(.expanded) :is(#view, #controls, #shortcuts) { visibility: hidden; }
 @media (orientation: portrait) {
   #explored { font-size: 12px; padding: 6px; max-width: calc(100vw - 226px); }
 }

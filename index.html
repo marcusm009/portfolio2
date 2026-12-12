@@ -100,7 +100,7 @@
       document.body.dataset.state = 'fallback';
       document.getElementById('fallback').hidden = false;
     }
-    window.addEventListener('load', showDirectory, { once: true });
+    document.addEventListener('DOMContentLoaded', showDirectory, { once: true });
   </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
