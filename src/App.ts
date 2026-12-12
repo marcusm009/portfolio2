@@ -258,49 +258,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
 
 function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void,
     onView: (index: number, camera: BABYLON.Vector3) => void) {
-    // FRONT
-    const iframeSite = document.createElement('iframe');
-    const siteUrl = 'https://www.babylonjs.com/';
-    iframeSite.title = 'Babylon.js';
-    iframeSite.src = siteUrl;
-
-    // LEFT
-    const iframePdf = document.createElement('iframe');
-    const pdfUrl = 'https://cdn.glitch.com/3da1885b-3463-4252-8ded-723332b5de34%2FNew_Horizons.pdf#zoom=200?v=1599831745689'
-    iframePdf.title = 'New Horizons PDF';
-    iframePdf.src = pdfUrl;
-
-    // BACK
-    const div = document.createElement('div');
-    div.innerHTML = `
-        <form><h2>Sample form</h2>
-            <label for="name">Name:</label>
-            <input type="text" id="name" name="name" required>
-
-            <label for="country">Country:</label>
-            <select id="country" name="country">
-                <option value="USA">USA</option>
-                <option value="Canada">Canada</option>
-                <option value="UK">UK</option>
-                <option value="Australia">Australia</option>
-            </select>
-
-            <fieldset><legend>Hobbies</legend>
-            <input type="checkbox" id="hobby1" name="hobbies" value="Reading">
-            <label for="hobby1">Reading</label><br>
-            <input type="checkbox" id="hobby2" name="hobbies" value="Gaming">
-            <label for="hobby2">Gaming</label><br>
-            <input type="checkbox" id="hobby3" name="hobbies" value="Sports">
-            <label for="hobby3">Sports</label>
-        </fieldset></form>
-    `;
-
-    // RIGHT
-    const youtubeVideo = document.createElement('iframe');
-    const videoId = 'zELYw2qEUjI';
-    const videoUrl = [ 'https://www.youtube.com/embed/', videoId, '?rel=0&enablejsapi=1&disablekb=1&controls=0&fs=0&modestbranding=1' ].join( '' );
-    youtubeVideo.title = 'YouTube video';
-    youtubeVideo.src = videoUrl;
-
-    return new HtmlRectangularPrism(scene, [iframeSite, iframePdf, div, youtubeVideo], grid, update, onView);
+    // Reuse the static directory so every face has the same copy and destination.
+    const panels = faces.map(slug => {
+        const panel = document.createElement('dl');
+        const section = document.getElementById(slug)!.cloneNode(true) as HTMLElement;
+        section.removeAttribute('id');
+        panel.append(section);
+        return panel;
+    });
+    return new HtmlRectangularPrism(scene, panels, grid, update, onView);
 }

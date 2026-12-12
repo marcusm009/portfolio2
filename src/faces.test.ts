@@ -28,3 +28,15 @@ it('counts distinct front-on views, excluding oblique and rear views', () => {
     });
     expect(visited).toBe(15);
 });
+
+it.each([
+    ['#babylon-js', 'about'],
+    ['#new-horizons', 'resume'],
+    ['#form', 'contact'],
+    ['#video', 'projects'],
+])('keeps %s pointing to %s', (legacy, slug) => {
+    const index = parseFace(legacy)!;
+    expect(faces[index]).toBe(slug);
+    expect(nextHash(index, '')).toBe('#' + slug);
+    expect(parseFace(slug)).toBeUndefined();
+});

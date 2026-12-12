@@ -1,16 +1,18 @@
-body {
-  background: #0b1926;
-  color: white;
-  font: 600 15px/1.4 system-ui, sans-serif;
-  overscroll-behavior: none;
-
-  margin: 0;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; display: flex; flex-direction: column; }
+main > h1 { text-align: center; font-size: 1.1rem; padding: .5rem; }
+.scene {
   position: relative;
+  flex: 1;
+  min-height: 24rem;
+  overflow: hidden;
+  font: 600 15px/1.4 system-ui, sans-serif;
 }
+body:not([data-state]) .scene, [data-state=fallback] .scene,
+body:is([data-state=loading], [data-state=ready], [data-state=lost]) article { display: none; }
 canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -24,23 +26,17 @@ canvas {
   overflow: hidden;
   background: white;
 }
-header, #feedback, #status, #controls {
+#feedback, #status, #controls {
   position: absolute;
   z-index: 2;
   pointer-events: none;
 }
-header, #feedback, #status, button {
+#feedback, #status, button {
   background: rgb(11 25 38 / 90%);
   border: 1px solid #ffffff40;
   border-radius: 14px;
   box-shadow: 0 3px 14px #06132033;
 }
-header {
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-  padding: 8px 14px;
-}
-header span { display: block; color: #91eddb; font-size: 12px; }
 #feedback, #status {
   top: calc(max(12px, env(safe-area-inset-top)) + 68px);
   left: 50%;
@@ -81,8 +77,6 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
   #controls { grid-template-columns: repeat(3, 54px); }
   button { height: 54px; }
 }
-main { height: 100%; }
-[data-state=fallback] main { display: none; }
 #status, #status:empty {
   display: grid;
   place-items: center;
@@ -101,12 +95,7 @@ main { height: 100%; }
   #status, #status:empty { transition: none; }
 }
 article {
-  position: absolute;
-  inset: 16px;
-  margin: auto;
-  height: fit-content;
-  max-height: calc(100% - 32px);
-  overflow: auto;
+  margin: 1rem auto;
   max-width: 32rem;
   box-sizing: border-box;
   padding: 24px;
@@ -141,7 +130,7 @@ a, dt { color: #91eddb; }
   border-radius: 14px;
   padding: 6px;
 }
-#jump { width: 76px; }
+#jump { width: 96px; }
 #hints {
   position: absolute;
   top: 50px;
@@ -151,7 +140,7 @@ a, dt { color: #91eddb; }
   font-size: 13px;
 }
 @media (max-width: 620px) {
-  #view { top: calc(max(12px, env(safe-area-inset-top)) + 66px); }
+  #view { min-width: 0; }
   #feedback { top: calc(max(12px, env(safe-area-inset-top)) + 116px); }
 }
 #status { z-index: 4; }
@@ -159,7 +148,7 @@ a, dt { color: #91eddb; }
 #quality[aria-pressed=true]::after { content: ' ✓'; }
 @media (max-width: 350px) {
   #view button { padding-inline: 4px; font-size: 12px; }
-  #jump { width: 66px; }
+  #jump { width: 86px; }
 }
 dl > div[aria-current] { background: #20485b; outline: 2px solid #91eddb; }
 #explored {
@@ -177,31 +166,14 @@ dl > div[aria-current] { background: #20485b; outline: 2px solid #91eddb; }
 article { padding: clamp(14px, 4vw, 28px); font: 400 1rem/1.55 system-ui, sans-serif; }
 dl > div { padding: .7em .85em; border-radius: 10px; scroll-margin: 8px; }
 dt { margin: 0 0 .2em; }
-.face form {
+.face {
+  margin: 0;
   box-sizing: border-box;
-  height: 100%;
-  background: #effaf8;
-  padding: 36px;
-  font: 600 30px/1.5 system-ui, sans-serif;
-  color: #102839;
-  accent-color: #116455;
+  padding: 3rem 1rem;
+  font-size: 34px;
 }
-.face h2 { font-size: 42px; margin: 0 0 1em; color: #116455; }
-.face input[type=text], .face select, .face fieldset {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  margin: 8px 0 32px;
-  padding: 12px;
-  font: inherit;
-  color: inherit;
-  background: white;
-  border: 2px solid #547578;
-  border-radius: 12px;
-}
-.face input[type=checkbox] { width: 30px; height: 30px; vertical-align: middle; }
-.face fieldset label { line-height: 2; }
+.face a { display: inline-block; color: #116455; font-size: 52px; margin-bottom: 1rem; }
+.face a:focus-visible { outline-color: #0b1926; }
 @media (orientation: portrait) {
-  .face form { padding: 24px; font-size: 34px; }
   #explored { font-size: 12px; padding: 6px; max-width: calc(100vw - 226px); }
 }

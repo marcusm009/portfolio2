@@ -1,7 +1,14 @@
-export const faces = ['babylon-js', 'new-horizons', 'form', 'video'] as const;
+export const faces = ['about', 'resume', 'contact', 'projects'] as const;
+const aliases = new Map<string, typeof faces[number]>([
+    ['#babylon-js', 'about'],
+    ['#new-horizons', 'resume'],
+    ['#form', 'contact'],
+    ['#video', 'projects'],
+]);
 
 export function parseFace(hash: string) {
-    const index = faces.findIndex(slug => hash === '#' + slug);
+    const target = aliases.get(hash) ?? (hash.startsWith('#') ? hash.slice(1) : undefined);
+    const index = faces.findIndex(slug => slug === target);
     return index < 0 ? undefined : index;
 }
 

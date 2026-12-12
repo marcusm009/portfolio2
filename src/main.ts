@@ -1,7 +1,9 @@
 import { faces, parseFace } from './faces';
-import './style.css';
+
 import { transition, type State } from './loading';
 
+const scene = document.querySelector<HTMLElement>('.scene')!;
+document.body.dataset.state = 'loading';
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
 let state: State = 'loading';
@@ -9,12 +11,11 @@ function notify(event: Parameters<typeof transition>[1]) {
     if (disposed) return;
     state = transition(state, event);
     document.body.dataset.state = state;
-    document.querySelector('main')!.inert = state !== 'ready';
+    scene.inert = state !== 'ready';
     status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
     if (state === 'fallback') {
         dispose();
         const card = document.querySelector('article')!;
-        card.hidden = false;
         card.focus();
         const scrollToFace = () => {
             const index = parseFace(location.hash);
