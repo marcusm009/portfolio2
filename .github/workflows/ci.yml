@@ -21,3 +21,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: scripts/check-site.sh
+      - run: npm run build && scripts/check-site.sh
+        env:
+          VITE_BASE: /portfolio-phase1/
