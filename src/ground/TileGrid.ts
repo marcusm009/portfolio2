@@ -1,53 +1,27 @@
 import * as BABYLON from '../babylon'
 import { footprint } from './footprint'
-import type { Tile } from './Tile'
+import type { levels } from '../levels'
 
 export class TileGrid {
-    private tiles: Map<string, Tile> = new Map();
-    private scene: BABYLON.Scene;
-    private tileSize: number = 1;
     private meshes: BABYLON.AbstractMesh[] = [];
-    private material: BABYLON.StandardMaterial;
+    private readonly materials: Record<string, BABYLON.StandardMaterial>;
+
+    private readonly scene: BABYLON.Scene;
+    private level?: typeof levels[number];
+
+    hasTile(x: number, z: number) {
+        return this.level?.hasTile(x, z) ?? false;
+    }
 
     constructor(scene: BABYLON.Scene) {
         this.scene = scene;
-        this.material = new BABYLON.StandardMaterial('tiles', scene);
-        this.material.diffuseColor = BABYLON.Color3.Teal();
-        this.material.bumpTexture = new BABYLON.Texture(import.meta.env.BASE_URL + 'normal.jpg', scene);
-    }
-
-    private getTileKey(x: number, z: number): string {
-        return `${x},${z}`;
-    }
-
-    public setTile(x: number, z: number, height: number = 0.1, material?: BABYLON.Material): void {
-        const key = this.getTileKey(x, z);
-        this.tiles.set(key, { x, z, height, material });
-    }
-
-    public removeTile(x: number, z: number): void {
-        const key = this.getTileKey(x, z);
-        this.tiles.delete(key);
-    }
-
-    public hasTile(x: number, z: number): boolean {
-        const key = this.getTileKey(x, z);
-        return this.tiles.has(key);
-    }
-
-    public getTile(x: number, z: number): Tile | undefined {
-        const key = this.getTileKey(x, z);
-        return this.tiles.get(key);
-    }
-
-    public createPattern(pattern: (number | null)[][], startX: number = 0, startZ: number = 0): void {
-        pattern.forEach((row, z) => {
-            row.forEach((height, x) => {
-                if (height !== null) {
-                    this.setTile(startX + x, startZ + z, height);
-                }
-            });
-        });
+        const tile = (name: string, shade: number) => {
+            const material = new BABYLON.StandardMaterial(name, scene);
+            material.diffuseColor = new BABYLON.Color3(shade, shade, shade);
+            return material;
+        };
+        this.materials = { '#': tile('stone', .95), S: tile('spawn', .6), G: tile('goal', 0) };
+        this.materials.G.emissiveColor = BABYLON.Color3.Red();
     }
 
     private markers?: BABYLON.AbstractMesh[];
@@ -56,7 +30,7 @@ export class TileGrid {
         if (position && !this.markers) {
             const material = new BABYLON.StandardMaterial('footprint', this.scene);
             material.disableLighting = true;
-            material.emissiveColor = new BABYLON.Color3(.19, .72, .65);
+            material.emissiveColor = BABYLON.Color3.Red();
             const first = BABYLON.CreateBox('active tile', { width: 1.06, depth: 1.06, height: .002 }, this.scene);
             first.material = material;
             this.markers = [first, first.createInstance('second active tile')];
@@ -70,23 +44,32 @@ export class TileGrid {
         });
     }
 
-    public build(): void {
-        this.meshes.forEach(mesh => mesh.dispose());
+    build(level: typeof levels[number]) {
+        this.level = level;
+        this.meshes.reverse().forEach(mesh => mesh.dispose());
         this.meshes = [];
         const sources = new Map<BABYLON.Material, BABYLON.Mesh>();
-        this.tiles.forEach(({ x, z, height, material = this.material }, key) => {
-            const name = 'tile_' + key;
+        for (const { x, z, tile } of level.cells) {
+            const material = this.materials[tile];
+            const name = 'tile_' + x + ',' + z;
             const source = sources.get(material);
             const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, {}, this.scene);
-            if (!source && mesh instanceof BABYLON.Mesh) {
+            if (mesh instanceof BABYLON.Mesh) {
                 mesh.material = material;
                 sources.set(material, mesh);
             }
-            mesh.scaling.set(this.tileSize, height, this.tileSize);
-            mesh.position.set(x * this.tileSize, -height / 2, z * this.tileSize);
+            mesh.scaling.set(.96, .14, .96);
+            mesh.position.set(x, -.07, z);
             mesh.isPickable = false;
             this.meshes.push(mesh);
             new BABYLON.PhysicsAggregate(mesh, BABYLON.PhysicsShapeType.BOX, { mass: 0 }, this.scene);
-        });
+            if (tile === 'G') {
+                const inset = BABYLON.CreateBox('goal inset', { width: .65, depth: .65, height: .004 }, this.scene);
+                inset.position.set(x, 0, z);
+                inset.material = this.materials['#'];
+                inset.isPickable = false;
+                this.meshes.push(inset);
+            }
+        }
     }
 }

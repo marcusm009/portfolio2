@@ -1,6 +1,7 @@
 import { hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
 import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
+
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
 
@@ -24,15 +25,20 @@ export class HtmlRectangularPrism {
         mesh.isVisible = false;
 
         // One shared frame per physical edge, with solid end caps.
+        const red = new B.StandardMaterial('scarlet', scene);
+        red.emissiveColor = B.Color3.Red();
+        red.diffuseColor = B.Color3.Black();
         const edge = 0.025;
         for (const sign of [-1, 1]) {
             const cap = B.CreateBox('cap', { height: edge }, scene);
+            cap.material = red;
             cap.parent = mesh;
             cap.position.y = sign * (1 - edge / 2);
             for (const side of [-1, 1]) {
                 const post = B.CreateBox('post', {
                     width: edge, height: 2 - 2 * edge, depth: edge,
                 }, scene);
+                post.material = red;
                 post.parent = mesh;
                 post.position.set(sign * (1 - edge) / 2, 0, side * (1 - edge) / 2);
             }

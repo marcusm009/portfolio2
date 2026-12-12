@@ -1,4 +1,4 @@
-export const home = { alpha: 1, beta: 1, radius: 4 };
+export const home = { alpha: Math.PI, beta: .48, radius: 8 };
 type View = typeof home;
 export const maxBeta = Math.PI / 2 - .05;
 
