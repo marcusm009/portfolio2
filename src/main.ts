@@ -1,7 +1,22 @@
 import './style.css';
+import { transition, type State } from './loading';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
+let state: State = 'loading';
+function notify(event: Parameters<typeof transition>[1]) {
+    if (disposed) return;
+    state = transition(state, event);
+    document.body.dataset.state = state;
+    document.querySelector('main')!.inert = state !== 'ready';
+    status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
+    if (state === 'fallback') {
+        dispose();
+        const card = document.querySelector('article')!;
+        card.hidden = false;
+        card.focus();
+    }
+}
 let disposed = false;
 let stop: (() => void) | undefined;
 function onPageHide(event: PageTransitionEvent) {
@@ -17,10 +32,10 @@ window.addEventListener('pagehide', onPageHide);
 import.meta.hot?.dispose(dispose);
 import('./App').then(async ({ start }) => {
     if (disposed) return;
-    const cleanup = await start(canvas, status);
+    const cleanup = await start(canvas, notify);
     if (disposed) cleanup();
     else stop = cleanup;
 }).catch(error => {
     console.error(error);
-    status.textContent = 'Could not start the 3D scene. Check WebGL support and reload to retry loading physics.';
+    notify('error');
 });

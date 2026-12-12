@@ -81,3 +81,40 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
   #controls { grid-template-columns: repeat(3, 54px); }
   button { height: 54px; }
 }
+main { height: 100%; }
+[data-state=fallback] main { display: none; }
+#status, #status:empty {
+  display: grid;
+  place-items: center;
+  inset: 0;
+  transform: none;
+  width: auto;
+  max-width: none;
+  background: #0b1926;
+  color: #91eddb;
+  border: none;
+  border-radius: 0;
+  transition: opacity 260ms ease;
+}
+#status:empty { opacity: 0; visibility: hidden; transition: opacity 260ms, visibility 0s 260ms; }
+@media (prefers-reduced-motion: reduce) {
+  #status, #status:empty { transition: none; }
+}
+article {
+  position: absolute;
+  inset: 16px;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  max-width: 32rem;
+  box-sizing: border-box;
+  padding: 24px;
+  background: #142e41;
+  border-radius: 18px;
+  font-weight: 400;
+}
+h1, dd { margin: 0; }
+dt { margin-top: 1em; font-weight: 700; }
+a, dt { color: #91eddb; }
+.face { color: #0b1926; }

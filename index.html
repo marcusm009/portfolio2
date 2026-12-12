@@ -8,7 +8,8 @@
   <meta name="description" content="Explore the interactive 3D portfolio of Marcus Mills, software engineer.">
   <meta name="theme-color" content="#0b1926">
 </head>
-<body>
+<body data-state="loading">
+  <main inert>
   <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
   <header>Marcus Mills <span>Software Engineer</span></header>
   <fieldset id="controls" aria-label="Block controls" disabled>
@@ -19,7 +20,19 @@
     <button id="reset">Reset Block</button>
   </fieldset>
   <div id="feedback" role="status"></div>
-  <div id="status" role="status">Loading scene…</div>
+  </main>
+  <div id="status" role="status">Loading 3D portfolio…</div>
+  <article hidden tabindex="-1" aria-labelledby="profile">
+    <h1 id="profile">Marcus Mills</h1>
+    Software Engineer · <a href="https://github.com/marcusm009">GitHub @marcusm009</a>
+    <p>The 3D view is unavailable. Here’s what’s on the four sides of the block.</p>
+    <dl>
+      <dt>Front · Babylon.js</dt><dd>The Babylon.js website, embedded for browsing.</dd>
+      <dt>Left · New Horizons</dt><dd>A PDF reader displaying New Horizons.</dd>
+      <dt>Back · Sample form</dt><dd>Enter a name, choose a country and select hobbies such as reading, gaming or sports.</dd>
+      <dt>Right · Video</dt><dd>An embedded <a href="https://www.youtube.com/watch?v=zELYw2qEUjI">YouTube video</a>.</dd>
+    </dl>
+  </article>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

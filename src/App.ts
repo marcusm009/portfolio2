@@ -5,14 +5,16 @@ import { TileGrid } from './ground/TileGrid';
 import { hud, type Phase } from './gameState';
 import { frame, follow, hardwareScale } from './viewport';
 
-export async function start(canvas: HTMLCanvasElement, status: HTMLElement) {
+export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' | 'lost' | 'timeout' | 'error') => void) {
     if (!BABYLON.Engine.isSupported()) throw new Error('WebGL is unavailable');
     const havok = await HavokPhysics();
     const engine = new BABYLON.Engine(canvas, true);
     const events = new AbortController();
     const options = { signal: events.signal };
     const scene = new BABYLON.Scene(engine);
+    let recovery: number | undefined;
     const dispose = () => {
+        clearTimeout(recovery);
         events.abort();
         engine.stopRenderLoop();
         scene.dispose();
@@ -34,11 +36,21 @@ export async function start(canvas: HTMLCanvasElement, status: HTMLElement) {
         observer.observe(canvas);
         scene.onDisposeObservable.addOnce(() => observer.disconnect());
         window.addEventListener('resize', resize, options);
-        const render = () => {
-            if (engine.getHardwareScalingLevel() !== hardwareScale(window.devicePixelRatio)) resize();
-            scene.render();
-        };
         let lost = false;
+        let awaitingFrame = true;
+        const render = () => {
+            try {
+                if (engine.getHardwareScalingLevel() !== hardwareScale(window.devicePixelRatio)) resize();
+                scene.render();
+                if (awaitingFrame && !lost) {
+                    awaitingFrame = false;
+                    notify('frame');
+                }
+            } catch (error) {
+                console.error(error);
+                notify('error');
+            }
+        };
         const resume = () => {
             if (lost || document.hidden) engine.stopRenderLoop(render);
             else {
@@ -49,15 +61,17 @@ export async function start(canvas: HTMLCanvasElement, status: HTMLElement) {
         document.addEventListener('visibilitychange', resume, options);
         engine.onContextLostObservable.add(() => {
             lost = true;
-            status.textContent = 'Graphics interrupted. Waiting for WebGL to recover…';
+            awaitingFrame = true;
+            notify('lost');
+            clearTimeout(recovery);
+            recovery = window.setTimeout(() => notify('timeout'), 10000);
             resume();
         });
         engine.onContextRestoredObservable.add(() => {
             lost = false;
-            status.textContent = '';
+            clearTimeout(recovery);
             resume();
         });
-        status.textContent = '';
         resume();
         return dispose;
     } catch (error) {
