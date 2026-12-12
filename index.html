@@ -11,9 +11,10 @@
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-  <!-- header -->
+  <a class="skip" href="#content">Skip to content</a>
+  <a id="plain" href="%BASE_URL%about/">Plain view</a>
   <main id="content" tabindex="-1">
-    <h1>Explore my portfolio</h1>
+    <h1>Marcus Mills · Software Engineer</h1>
     <div class="scene" inert>
       <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
       <div id="explored" role="status"></div>
@@ -40,27 +41,45 @@
       <div id="feedback" role="status"></div>
       <div id="status" role="status">Loading 3D portfolio…</div>
     </div>
-    <article tabindex="-1" aria-label="Portfolio sections">
+    <noscript>
+      <style>.scene { display: none }</style>
+      <ul>
+        <li id="about"><a href="%BASE_URL%about/">About</a></li>
+        <li id="resume"><a href="%BASE_URL%about/#resume">Résumé</a></li>
+        <li id="contact"><a href="%BASE_URL%contact/">Contact</a></li>
+        <li id="projects"><a href="%BASE_URL%projects/">Projects</a></li>
+      </ul>
+    </noscript>
+    <article id="fallback" hidden tabindex="-1" aria-label="Portfolio sections">
       <dl>
-        <div id="about">
+        <div id="fallback-about">
           <dt><a href="%BASE_URL%about/">About</a></dt>
           <dd>From computer science at the University of Florida to software engineering at Motorola Solutions and Charles Schwab.</dd>
         </div>
-        <div id="resume">
+        <div id="fallback-resume">
           <dt><a href="%BASE_URL%resume.pdf">Résumé</a></dt>
           <dd>Open my résumé as a PDF for my experience, education and technical skills.</dd>
         </div>
-        <div id="contact">
+        <div id="fallback-contact">
           <dt><a href="%BASE_URL%contact/">Contact</a></dt>
           <dd>Get in touch by email or find me on GitHub and LinkedIn.</dd>
         </div>
-        <div id="projects">
+        <div id="fallback-projects">
           <dt><a href="%BASE_URL%projects/">Projects</a></dt>
           <dd>Explore the Political Bias Detector and my earlier Bloxorz-inspired portfolio.</dd>
         </div>
       </dl>
     </article>
   </main>
+  <script>
+    // A failed entry module cannot run its own recovery handler.
+    function showDirectory() {
+      if (document.body.dataset.state) return;
+      document.body.dataset.state = 'fallback';
+      document.getElementById('fallback').hidden = false;
+    }
+    window.addEventListener('load', showDirectory, { once: true });
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

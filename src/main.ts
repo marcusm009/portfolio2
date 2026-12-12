@@ -15,14 +15,15 @@ function notify(event: Parameters<typeof transition>[1]) {
     status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
     if (state === 'fallback') {
         dispose();
-        const card = document.querySelector('article')!;
+        const card = document.getElementById('fallback')!;
+        card.hidden = false;
         card.focus();
         const scrollToFace = () => {
             const index = parseFace(location.hash);
             // replaceState can change the fragment without updating CSS :target.
             card.querySelector('[aria-current]')?.removeAttribute('aria-current');
             if (index === undefined) return;
-            const section = document.getElementById(faces[index])!;
+            const section = document.getElementById('fallback-' + faces[index])!;
             section.setAttribute('aria-current', 'location');
             section.scrollIntoView({ block: 'center' });
         };

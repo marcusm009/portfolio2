@@ -261,7 +261,7 @@ function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Pha
     // Reuse the static directory so every face has the same copy and destination.
     const panels = faces.map(slug => {
         const panel = document.createElement('dl');
-        const section = document.getElementById(slug)!.cloneNode(true) as HTMLElement;
+        const section = document.getElementById('fallback-' + slug)!.cloneNode(true) as HTMLElement;
         section.removeAttribute('id');
         panel.append(section);
         return panel;
