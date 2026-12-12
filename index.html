@@ -1,44 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8" />
-  <!-- files in public folder are served as root. Here the favicon is taken from the public folder. -->
-  <link rel="icon" type="image/png" href="favicon.png">
-  <meta name="viewport" content="width=device-width, initial-scale=1,maximum-scale=1.0, minimum-scale=1.0">
-  <title>(Babylon.js + vite) boilerplate</title>
-  <style>
-    body {
-      margin: 0px;
-      overflow: hidden;
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      transform-style: preserve-3d;
-    }
-
-    #renderCanvas {
-      width: 100%;
-      height: 100%;
-    }
-  </style>
+  <meta charset="UTF-8">
+  <link rel="icon" href="%BASE_URL%favicon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marcus | Portfolio</title>
 </head>
-
-<style>
-
-#mainPage {
-    position: absolute;
-    background-color: white;
-    z-index: 1;
-    pointer-events: none;
-    transform-style: preserve-3d;
-}
-
-</style>
-
 <body>
-  <canvas id="renderCanvas"></canvas>
+  <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
+  <div role="group" aria-label="Roll prism">
+    <button id="w">W</button><button id="a">A</button><button id="s">S</button><button id="d">D</button>
+  </div>
+  <div id="status" role="status"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
-
 </html>
