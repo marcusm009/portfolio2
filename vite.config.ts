@@ -1,10 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     base: process.env.VITE_BASE || '/',
     plugins: [{
         name: 'portfolio-content',
+        writeBundle({ dir }) {
+            // Public files bypass Vite's HTML path rewriting.
+            const base = process.env.VITE_BASE || '/';
+            if (base !== '/') {
+                const page = readFileSync('public/404.html', 'utf8');
+                writeFileSync(`${dir}/404.html`, page.replaceAll('href="/', `href="${base}`));
+            }
+        },
         transformIndexHtml: {
             order: 'pre',
             handler(html) {

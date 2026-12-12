@@ -1,6 +1,10 @@
+import { legacyTarget } from './legacy';
 import { faces, parseFace, plainPath, syncFace } from './faces';
 
 import { transition, type State } from './loading';
+
+const legacy = legacyTarget(location.search);
+if (legacy) history.replaceState(history.state, '', import.meta.env.BASE_URL + legacy);
 
 const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
 function updatePlain() {
