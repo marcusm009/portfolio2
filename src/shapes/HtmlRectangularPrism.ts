@@ -1,242 +1,72 @@
-import * as BABYLON from '@babylonjs/core'
-import * as ADDONS from '@babylonjs/addons'
-import { Utilities, Axis, Orientation, Face } from '../Utilities';
-import type { IFace } from './faces/IFace';
-import { HtmlFace } from './faces/HtmlFace';
-import { PlaneFace } from './faces/PlaneFace';
+import * as B from '@babylonjs/core';
+import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
+import type { TileGrid } from '../ground/TileGrid';
+import { attachHtmlFace } from './faces/HtmlFace';
 
 export class HtmlRectangularPrism {
-    mesh:  BABYLON.Mesh;
-    edgeThickness:  number;
-    faces: IFace[] = [];
-    canMove: boolean = true;
-    width: number;
-    height: number;
-    depth: number;
-    
-    constructor(scene: BABYLON.Scene,
-        htmlElements: HTMLElement[],
-        width: number,
-        height: number,
-        depth: number,
-        edgeThickness: number = 0.1,
-        position: BABYLON.Vector3 = BABYLON.Vector3.Zero(),
-        rotation: BABYLON.Vector3 = BABYLON.Vector3.Zero(),
-        id: string = crypto.randomUUID().toString()
-    ) {
-        const htmlMeshRenderer = new ADDONS.HtmlMeshRenderer(scene);
+    readonly mesh: B.Mesh;
+    private readonly size = new B.Vector3(1, 2, 1);
+    private roll?: ReturnType<typeof planRoll>;
+    private falling?: B.PhysicsAggregate;
+    private elapsed = 0;
 
-        scene.onDisposeObservable.addOnce(() => {
-            console.log("Scene disposed");
-            htmlMeshRenderer.dispose();
+    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid) {
+        const mesh = this.mesh = B.MeshBuilder.CreateBox('prism', { height: 2 }, scene);
+        mesh.position.y = 1;
+        mesh.rotationQuaternion = B.Quaternion.Identity();
+        mesh.isVisible = false;
+
+        // One shared frame per physical edge, with solid end caps.
+        const edge = 0.025;
+        for (const sign of [-1, 1]) {
+            const cap = B.MeshBuilder.CreateBox('cap', { height: edge }, scene);
+            cap.parent = mesh;
+            cap.position.y = sign * (1 - edge / 2);
+            for (const side of [-1, 1]) {
+                const post = B.MeshBuilder.CreateBox('post', {
+                    width: edge, height: 2 - 2 * edge, depth: edge,
+                }, scene);
+                post.parent = mesh;
+                post.position.set(sign * (1 - edge) / 2, 0, side * (1 - edge) / 2);
+            }
+        }
+        elements.forEach((element, index) => {
+            const plane = new B.TransformNode('face', scene);
+            plane.parent = mesh;
+            plane.rotation.y = -index * Math.PI / 2;
+            plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
+            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge);
         });
 
-        this.mesh = BABYLON.MeshBuilder.CreateBox(id, {
-            width: width,
-            height: height,
-            depth: depth,
-        }, scene);
-        this.mesh.position = position;
-        this.mesh.rotation = rotation;
-        this.mesh.isVisible = false;
-
-        this.edgeThickness = edgeThickness;
-
-        this.assignFace(scene,
-            'front',
-            htmlElements.pop(),
-            width,
-            height,
-            new BABYLON.Vector3(0, 0, (-depth / 2)+this.edgeThickness),
-            BABYLON.Vector3.Zero()
-        );
-
-        this.assignFace(scene,
-            'left',
-            htmlElements.pop(),
-            depth,
-            height,
-            new BABYLON.Vector3((width / 2)-this.edgeThickness, 0, 0),
-            new BABYLON.Vector3(0, -Math.PI / 2, 0),
-        );
-
-        this.assignFace(scene,
-            'back',
-            htmlElements.pop(),
-            width,
-            height,
-            new BABYLON.Vector3(0, 0, (depth / 2)-this.edgeThickness),
-            new BABYLON.Vector3(0, Math.PI, 0),
-        );
-
-        this.assignFace(scene,
-            'right',
-            htmlElements.pop(),
-            depth,
-            height,
-            new BABYLON.Vector3((-width / 2)+this.edgeThickness, 0, 0),
-            new BABYLON.Vector3(0, Math.PI / 2, 0),
-        );
-
-        this.assignFace(scene,
-            'top',
-            htmlElements.pop(),
-            width,
-            depth,
-            new BABYLON.Vector3(0, (height / 2)-this.edgeThickness, 0),
-            new BABYLON.Vector3(Math.PI / 2, 0, 0),
-        );
-
-        this.assignFace(scene,
-            'bottom',
-            htmlElements.pop(),
-            width,
-            depth,
-            new BABYLON.Vector3(0, (-height / 2)+this.edgeThickness, 0),
-            new BABYLON.Vector3(-Math.PI / 2, 0, 0),
-        );
-
-        this.width = width;
-        this.height = height;
-        this.depth = depth;
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        scene.onBeforeAnimationsObservable.add(() => {
+            if (!this.roll && !this.falling) return;
+            this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
+            if (this.falling) {
+                if (mesh.position.y < -4 || this.elapsed >= 1500 || reduced.matches) {
+                    this.falling.dispose();
+                    this.falling = undefined;
+                    mesh.position.set(0, 1, 0);
+                    mesh.rotationQuaternion!.copyFromFloats(0, 0, 0, 1);
+                }
+                return;
+            }
+            const progress = reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
+            applyRoll(this.roll!, progress, mesh.position, mesh.rotationQuaternion!);
+            if (progress < 1) return;
+            this.roll = undefined;
+            // Require support under every occupied cell. Let gravity resolve a missed landing.
+            if (!hasSupport(mesh.position, grid)) {
+                this.elapsed = 0;
+                mesh.computeWorldMatrix(true);
+                this.falling = new B.PhysicsAggregate(mesh, B.PhysicsShapeType.BOX, { mass: 1 }, scene);
+            }
+        });
     }
 
-    public async moveXPos(): Promise<BABYLON.Vector3>
-    {
-        return this.move(Axis.X, true);
-    }
-
-    public async moveXNeg(): Promise<BABYLON.Vector3>
-    {
-        return this.move(Axis.X, false);
-    }
-
-    public async moveZPos(): Promise<BABYLON.Vector3>
-    {
-        return this.move(Axis.Z, true);
-    }
-
-    public async moveZNeg(): Promise<BABYLON.Vector3>
-    {
-        return this.move(Axis.Z, false);
-    }
-
-    public async move(axis: Axis,
-        isPositiveDirection: boolean,
-        steps: number = 20,
-        stepDurationInMs: number = 10): Promise<BABYLON.Vector3>
-    {
-        // todo: replace with move buffer
-        if (!this.canMove)
-            return BABYLON.Vector3.Zero();
-        this.canMove = false;
-
-        const initialPosition = this.mesh.position.clone();
-
-        const sign = Utilities.toSign(isPositiveDirection);
-        const transformedSign = sign * Utilities.getRotationSign(axis);
-        
-        let relativeRotationPoint = BABYLON.Vector3.Zero();
-
-        if (axis == Axis.X)
-            relativeRotationPoint.x = sign * this.getBottomFaceDimensions().x / 2;
-
-        if (axis == Axis.Z)
-            relativeRotationPoint.z = sign * this.getBottomFaceDimensions().y / 2;
-
-        const rotationPoint = this.mesh.position.add(relativeRotationPoint);
-        rotationPoint.y = 0;
-
-        for(let i = 0; i < steps; i++)
-        {
-            await Utilities.sleep(stepDurationInMs);
-            this.mesh.rotateAround(rotationPoint,
-                Utilities.getRotationVector(axis),
-                (transformedSign * Math.PI) / (2 * steps));
-        }
-
-        this.roundPosition();
-
-        this.canMove = true;
-
-        return this.mesh.position.subtract(initialPosition);
-    }
-
-    private assignFace(scene: BABYLON.Scene,
-        name : string,
-        htmlElement: HTMLElement | undefined,
-        width: number,
-        height: number,
-        position: BABYLON.Vector3,
-        rotation: BABYLON.Vector3
-    )
-    {
-        const face = htmlElement
-            ? new HtmlFace(scene,
-                htmlElement,
-                width - this.edgeThickness,
-                height - this.edgeThickness,
-                this.edgeThickness,
-                position,
-                rotation,
-                this.mesh,
-                `${this.mesh.id}-${name}`
-            )
-            : new PlaneFace(scene,
-                width - this.edgeThickness,
-                height - this.edgeThickness,
-                this.edgeThickness,
-                position,
-                rotation,
-                this.mesh,
-                `${this.mesh.id}-${name}`
-            );
-
-        this.faces.push(face);
-    }
-
-    private async roundPosition()
-    {
-        this.mesh.position.x = Math.round(this.mesh.position.x * 10) / 10;
-        this.mesh.position.y = Math.round(this.mesh.position.y * 10) / 10;
-        this.mesh.position.z = Math.round(this.mesh.position.z * 10) / 10;
-    }
-
-    private getOrientation() : Orientation
-    {
-        return Utilities.quaternionToOrientation(this.mesh.rotationQuaternion);
-    }
-
-    private getBottomFaceDimensions() : BABYLON.Vector2
-    {
-        const ortn = this.getOrientation();
-        let dim: BABYLON.Vector2;
-
-        switch (ortn.faceOnFloor)
-        {
-            case (Face.BOTTOM):
-            case (Face.TOP):
-                dim = new BABYLON.Vector2(this.width, this.depth);
-                break;
-            case (Face.RIGHT):
-            case (Face.LEFT):
-                dim = new BABYLON.Vector2(this.width, this.height);
-                break;
-            case (Face.FRONT):
-            case (Face.BOTTOM):
-            default:
-                dim = new BABYLON.Vector2(this.height, this.depth);
-                break;
-        }
-
-        if (Math.abs(ortn.rotation) % Math.PI != 0)
-        {
-            const temp = dim.x;
-            dim.x = dim.y;
-            dim.y = temp;
-        }
-
-        // todo: rotate
-        return dim;
+    move(key: Direction) {
+        if (this.roll || this.falling) return;
+        this.elapsed = 0;
+        this.roll = planRoll(this.mesh.position, this.mesh.rotationQuaternion!, this.size, key);
     }
 }

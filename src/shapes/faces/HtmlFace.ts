@@ -1,82 +1,54 @@
-import * as BABYLON from '@babylonjs/core'
-import * as ADDONS from '@babylonjs/addons'
-import type { IFace } from './IFace';
+import { Matrix, Vector3, type TransformNode } from '@babylonjs/core';
 
-export class HtmlFace implements IFace {
-    mesh: BABYLON.Mesh;
-    face: ADDONS.HtmlMesh;
-    edges: BABYLON.Mesh[] = [];
-    edgeThickness: number;
-    
-    constructor(scene: BABYLON.Scene,
-        htmlElement: HTMLElement,
-        width: number,
-        height: number,
-        depth: number = 0.1, // edgeThickness
-        position: BABYLON.Vector3 = BABYLON.Vector3.Zero(),
-        rotation: BABYLON.Vector3 = BABYLON.Vector3.Zero(),
-        parent?: BABYLON.Mesh,
-        id: string = crypto.randomUUID().toString()
-    ) {
-        this.mesh = BABYLON.MeshBuilder.CreateBox(id, {
-            width: width,
-            height: height,
-            depth: depth
-        }, scene);
-        this.mesh.position = position;
-        this.mesh.rotation = rotation;
-        this.mesh.isVisible = false;
-        
-        this.face = new ADDONS.HtmlMesh(scene, id, {
-            captureOnPointerEnter: true,
-            isCanvasOverlay: false
-        })
-        this.face.setContent(htmlElement, width - depth, height - depth);
-        this.face.parent = this.mesh;
-
-        const topEdge = BABYLON.MeshBuilder.CreateBox(`${id}-top`,
-        {
-            width:  width,
-            height: depth,
-            depth:  depth,
-        });
-        topEdge.parent = this.mesh;
-        topEdge.position = new BABYLON.Vector3(0, height/2, 0);
-        this.edges.push(topEdge);
-
-        const bottomEdge = BABYLON.MeshBuilder.CreateBox(`${id}-bottom`,
-        {
-            width:  width,
-            height: depth,
-            depth:  depth,
-        });
-        bottomEdge.parent = this.mesh;
-        bottomEdge.position = new BABYLON.Vector3(0, -height/2, 0);
-        this.edges.push(bottomEdge);
-
-        const leftEdge = BABYLON.MeshBuilder.CreateBox(`${id}-left`,
-        {
-            width:  depth,
-            height: height,
-            depth:  depth,
-        });
-        leftEdge.parent = this.mesh;
-        leftEdge.position = new BABYLON.Vector3(width/2, 0, 0);
-        this.edges.push(leftEdge);
-
-        const rightEdge = BABYLON.MeshBuilder.CreateBox(`${id}-right`,
-        {
-            width:  depth,
-            height: height,
-            depth:  depth,
-        });
-        rightEdge.parent = this.mesh;
-        rightEdge.position = new BABYLON.Vector3(-width/2, 0, 0);
-        this.edges.push(rightEdge);
-
-        this.edgeThickness = depth;
-
-        if (parent != undefined)
-            this.mesh.parent = parent;
+// Babylon clip space -> CSS pixels relative to viewport center. Preserve homogeneous
+// w for perspective. Local DOM y points down, and clip y points up.
+export function cssMatrix(clip: Matrix, pixelScale: number, width: number, height: number) {
+    const m = clip.m;
+    const values = [];
+    for (let i = 0; i < 16; i += 4) {
+        const scale = i === 12 ? 1 : i === 4 ? -pixelScale : pixelScale;
+        values.push(m[i] * scale * width / 2, -m[i + 1] * scale * height / 2,
+            -m[i + 2] * scale, m[i + 3] * scale);
     }
+    return 'translate(-50%, -50%) matrix3d(' + values.join(',') + ')';
+}
+
+export function attachHtmlFace(node: TransformNode, element: HTMLElement, width: number, height: number) {
+    const scene = node.getScene();
+    const canvas = scene.getEngine().getRenderingCanvas()!;
+    const scale = width / 480;
+    element.classList.add('face');
+    element.style.width = '480px';
+    element.style.height = height / scale + 'px';
+    element.hidden = true;
+    canvas.after(element);
+
+    const clip = Matrix.Zero();
+    const previous = Matrix.Zero();
+    const localCamera = Vector3.Zero();
+    const inverse = Matrix.Identity();
+    let dirty = true;
+    let w = 0, h = 0;
+    const observer = new ResizeObserver(([entry]) => {
+        w = entry.contentRect.width;
+        h = entry.contentRect.height;
+        dirty = true;
+    });
+    observer.observe(canvas);
+    scene.onAfterCameraRenderObservable.add(camera => {
+        const world = node.computeWorldMatrix();
+        world.multiplyToRef(scene.getTransformMatrix(), clip);
+        if (!dirty && previous.equals(clip)) return;
+        previous.copyFrom(clip);
+        dirty = false;
+        world.invertToRef(inverse);
+        Vector3.TransformCoordinatesToRef(camera.globalPosition, inverse, localCamera);
+        // The prism is convex. Only outward (-Z) faces can be seen or hit.
+        element.hidden = !w || !h || localCamera.z >= 0 || node.absolutePosition.y < 0;
+        if (!element.hidden) element.style.transform = cssMatrix(clip, scale, w, h);
+    });
+    scene.onDisposeObservable.addOnce(() => {
+        observer.disconnect();
+        element.remove();
+    });
 }

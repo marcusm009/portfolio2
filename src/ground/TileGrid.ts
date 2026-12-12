@@ -1,14 +1,18 @@
 import * as BABYLON from '@babylonjs/core'
-import type { Tile } from './tile'
+import type { Tile } from './Tile'
 
 export class TileGrid {
     private tiles: Map<string, Tile> = new Map();
     private scene: BABYLON.Scene;
     private tileSize: number = 1;
-    private tileHeight: number = 0.1;
+    private meshes: BABYLON.AbstractMesh[] = [];
+    private material: BABYLON.StandardMaterial;
 
     constructor(scene: BABYLON.Scene) {
         this.scene = scene;
+        this.material = new BABYLON.StandardMaterial('tiles', scene);
+        this.material.diffuseColor = BABYLON.Color3.Teal();
+        this.material.bumpTexture = new BABYLON.Texture(import.meta.env.BASE_URL + 'normal.jpg', scene);
     }
 
     private getTileKey(x: number, z: number): string {
@@ -46,37 +50,22 @@ export class TileGrid {
     }
 
     public build(): void {
-        // Clear existing tiles
-        this.tiles.forEach((tile, key) => {
-            const mesh = this.scene.getMeshByName(`tile_${key}`);
-            if (mesh) {
-                mesh.dispose();
-            }
-        });
-
-        // Create new tiles
-        this.tiles.forEach((tile, key) => {
-            const mesh = BABYLON.MeshBuilder.CreateBox(`tile_${key}`, {
-                width: this.tileSize,
-                height: tile.height,
-                depth: this.tileSize
-            }, this.scene);
-
-            mesh.position = new BABYLON.Vector3(
-                tile.x * this.tileSize,
-                -tile.height / 2,
-                tile.z * this.tileSize
-            );
-
-            if (tile.material) {
-                mesh.material = tile.material;
-            } else {
-                // Default material
-                const material = new BABYLON.StandardMaterial(`tileMaterial_${key}`, this.scene);
-                material.diffuseColor = BABYLON.Color3.Teal();
-                material.bumpTexture = new BABYLON.Texture("./normal.jpg", this.scene);
+        this.meshes.forEach(mesh => mesh.dispose());
+        this.meshes = [];
+        const sources = new Map<BABYLON.Material, BABYLON.Mesh>();
+        this.tiles.forEach(({ x, z, height, material = this.material }, key) => {
+            const name = 'tile_' + key;
+            const source = sources.get(material);
+            const mesh = source?.createInstance(name) ?? BABYLON.MeshBuilder.CreateBox(name, {}, this.scene);
+            if (!source && mesh instanceof BABYLON.Mesh) {
                 mesh.material = material;
+                sources.set(material, mesh);
             }
+            mesh.scaling.set(this.tileSize, height, this.tileSize);
+            mesh.position.set(x * this.tileSize, -height / 2, z * this.tileSize);
+            mesh.isPickable = false;
+            this.meshes.push(mesh);
+            new BABYLON.PhysicsAggregate(mesh, BABYLON.PhysicsShapeType.BOX, { mass: 0 }, this.scene);
         });
     }
 }
