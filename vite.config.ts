@@ -1,6 +1,7 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+    test: { setupFiles: ['./src/testSetup.ts'] },
     // Preserve the relative WASM URL in development.
     optimizeDeps: { exclude: ['@babylonjs/havok'] },
     build: {
