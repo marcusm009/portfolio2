@@ -1,0 +1,9 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_BASE: ${VITE_BASE:-/}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8097:80"
