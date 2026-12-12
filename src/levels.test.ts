@@ -4,8 +4,7 @@ import { applyRoll, hasSupport, planRoll, type Direction } from './Utilities';
 import { levels, won, complete } from './levels';
 import { preferences } from './preferences';
 
-it.each(['dwd', 'dwwdwwdd'])('can solve the board with %s', moves => {
-    const level = moves === 'dwd' ? 0 : 1;
+it.each([[0, 'dwd'], [1, 'dwwdwwdd']] as const)('can solve board %i with %s', (level, moves) => {
     const grid = levels[level];
     const position = Vector3.Up(), rotation = Quaternion.Identity();
     expect(grid.hasTile(0, 0)).toBe(true);

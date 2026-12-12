@@ -2,17 +2,19 @@
 
 An interactive 3D portfolio by [Marcus Mills](https://github.com/marcusm009), software engineer.
 
-Home opens on **About** or a requested hash such as `#projects`. Use the six-button net to jump anywhere. Top and Bottom are end caps. The long side runs horizontally in landscape and vertically in portrait. Resize reframes the current page and keeps progress.
+Home opens on **About** or a requested hash such as `#projects`. Use the six-button net to read any of the four portfolio pages. Top and Bottom contain bonus notes. The long side runs horizontally in landscape and vertically in portrait. Resize reframes the current page and keeps progress.
 
 Read **About → Projects → Résumé → Contact**. Continue scrolling or swiping at the bottom, or press PageDown or Space. Reverse at the top with PageUp or Shift+Space. **Camera** (default) orbits the prism. **Roll** moves the prism under a fixed camera. The first valid value wins in this order — URL (`?transition=roll#about` or `?transition=camera`), developer override (`localStorage.setItem("portfolio-transition", "roll")` then reload), build flag (`VITE_TRANSITION_MODE=roll npm run build`), then `camera`. Only `camera` and `roll` are valid. Clear the override with `localStorage.removeItem("portfolio-transition")`. URLs never write storage. Reduced motion skips animation.
 
-The fourth distinct portfolio visit opens the board automatically. **Unlock** skips ahead. Roll with WASD or the on-screen arrows, drag to orbit and pinch or scroll to zoom. Unsupported landings reset the block. **Expand** and Escape read a panel in place. Selecting a face from play resets the block and restores full-page reading. Choose **Play** to return to the board.
+The fourth distinct portfolio visit opens the board automatically. **Play** skips ahead. Roll with WASD or the on-screen arrows, drag to orbit and pinch or scroll to zoom. Unsupported landings reset the block. **Expand** and Escape read a panel in place. Selecting a face from play resets the block and restores full-page reading. Choose **Play** to return to the board.
+
+Stand upright on the red ring to finish a level. Level 1 opens **Top** (the original board format) and **Play L2**. Level 2 opens **Bottom** (how the prism works). Locked hashes show instructions. **Reset Block** restarts the current puzzle. Use **? → Reset level progress** to relock both caps. **Sound off** toggles optional Web Audio cues. The browser stores completed levels and sound separately in `portfolio-levels-v1` and `portfolio-sound-v1` when storage is available.
 
 **Plain view** works during startup and opens the matching document (About by default). Without JavaScript, home lists all sections. A failed entry module or graphics startup reveals the fallback directory and articles. The plain pages share `header.html`, link back via **View in 3D** and include the HTML résumé at `/about/#resume` and PDF at `/resume.pdf`. Vite inserts `content/*.html` into both surfaces.
 
 ## Development
 
-Run `npm ci` and `npm run dev` with a current Node.js LTS release. The scene uses Babylon.js 8, Havok WebAssembly and WebGL. The map loads from an external host.
+Run `npm ci` and `npm run dev` with a current Node.js LTS release. The scene uses Babylon.js 8, Havok WebAssembly and WebGL. The static horizon uses CSS gradients. Fonts resolve locally.
 
 - `npm run typecheck` checks TypeScript.
 - `npm test` runs Vitest, including guided state, input thresholds and Babylon camera math using NullEngine.

@@ -295,8 +295,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     });
 
     window.addEventListener('keydown', event => {
-        if (!tour.playing || reader.reading || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
-            (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))) return;
+        if (!tour.playing || reader.expanded || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+            (event.target instanceof HTMLElement && event.target.closest('.face,input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
             event.preventDefault();
