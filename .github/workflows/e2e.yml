@@ -1,0 +1,117 @@
+name: Portfolio E2E
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: Trusted portfolio URL
+        type: string
+        default: https://new.mmills.io
+  schedule:
+    - cron: '0 12 * * *'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  walkthroughs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE_URL: ${{ github.event_name == 'pull_request' && 'http://localhost:4173/' || inputs.site_url || 'https://new.mmills.io' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Build and preview the PR
+        if: github.event_name == 'pull_request'
+        env:
+          VITE_BASE: /
+        run: |
+          npm run build
+          npx vite preview --port 4173 --strictPort &
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused "$SITE_URL" -o /dev/null
+
+      - name: Run Playwright
+        id: tests
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+        run: npx playwright test --reporter=list,html,json
+
+      - uses: actions/upload-artifact@v4
+        id: videos
+        if: always()
+        with:
+          name: e2e-videos
+          path: test-results/**/*.webm
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        id: report
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Update walkthrough comment
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          VIDEOS: ${{ steps.videos.outputs.artifact-url }}
+          REPORT: ${{ steps.report.outputs.artifact-url }}
+          OUTCOME: ${{ steps.tests.outcome }}
+        with:
+          script: |
+            const marker = '<!-- e2e-videos -->'
+            const lines = [marker, '### Portfolio E2E · ' + process.env.OUTCOME]
+            const fs = require('node:fs')
+            if (fs.existsSync('results.json')) {
+              const results = JSON.parse(fs.readFileSync('results.json', 'utf8'))
+              const counts = new Map(results.config.projects.map(p =>
+                [p.name, { expected: 0, unexpected: 0, flaky: 0, skipped: 0 }]))
+              function visit(suite) {
+                for (const spec of suite.specs ?? []) {
+                  for (const test of spec.tests) counts.get(test.projectName)[test.status]++
+                }
+                for (const child of suite.suites ?? []) visit(child)
+              }
+              visit(results)
+              for (const [name, c] of counts) {
+                lines.push(`- **${name}** — ${c.expected} passed, ${c.unexpected} failed, ${c.flaky} flaky, ${c.skipped} skipped`)
+              }
+            } else {
+              lines.push('No test results available. Check the workflow log.')
+            }
+            const { owner, repo } = context.repo
+            const run = `${process.env.GITHUB_SERVER_URL}/${owner}/${repo}/actions/runs/${context.runId}`
+            const links = [`[Workflow run](${run})`]
+            if (process.env.VIDEOS) links.push(`[Videos](${process.env.VIDEOS})`)
+            if (process.env.REPORT) links.push(`[HTML report](${process.env.REPORT})`)
+            lines.push('', links.join(' · '))
+            const body = lines.join('\n')
+            const issue = { owner, repo, issue_number: context.issue.number }
+            const api = github.rest.issues
+            try {
+              const comments = await github.paginate(api.listComments, { ...issue, per_page: 100 })
+              const existing = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker))
+              if (existing) await api.updateComment({ owner, repo, comment_id: existing.id, body })
+              else await api.createComment({ ...issue, body })
+            } catch (error) {
+              if (error.status !== 403) throw error
+              core.warning('Token cannot comment on this PR. See the run artifacts.')
+            }
+
+      - name: Fail if Playwright failed
+        if: always() && steps.tests.outcome == 'failure'
+        run: exit 1

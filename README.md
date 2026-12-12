@@ -38,39 +38,15 @@ For a local build, run `npm run build && npx vite preview --port 4173` in one te
 
 The startup checks accept a readable fallback. The face navigation test requires working WebGL and exercises the automatic board reveal. Use trusted deployments because Chromium runs with software WebGL enabled.
 
-### Optional GitHub Actions workflow
+### Videos and GitHub Actions
 
-This example runs manually or daily at 06:15 UTC and saves the HTML report even on failure.
+Playwright records every test in both projects at `test-results/<test>/video.webm`. Open a WebM in Chrome or run `npx playwright show-report playwright-report` and select a test to watch its video. For a full walkthrough, look for **navigate the face net and return from the board**. Save any recordings you want to keep before the next run. Traces and screenshots are kept only for failures.
 
-```yaml
-name: Live portfolio E2E
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '15 6 * * *'
-permissions:
-  contents: read
-jobs:
-  live:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      SITE_URL: https://new.mmills.io
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: playwright-report
-          path: playwright-report/
-```
+The [Portfolio E2E workflow](.github/workflows/e2e.yml) runs on pull requests targeting `main`. It builds the PR at the root path and tests a Vite preview at `http://localhost:4173/`. A single PR comment updates with desktop and mobile results and links to the run and both artifacts. If a fork's token cannot comment, open the run in Actions.
+
+- To test a trusted deployment, choose **Actions → Portfolio E2E → Run workflow** and set `site_url` (default `https://new.mmills.io`).
+- The daily run tests `https://new.mmills.io` at 12:00 UTC.
+- Runs upload **e2e-videos** and **playwright-report** even after test failures. Both expire after 14 days. Extract the downloaded archive before opening videos or serving the report with `npx playwright show-report <extracted-report-directory>`.
 
 ## Release checklist for Marcus
 
