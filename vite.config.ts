@@ -4,11 +4,14 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
     base: process.env.VITE_BASE || '/',
     plugins: [{
-        name: 'portfolio-header',
+        name: 'portfolio-content',
         transformIndexHtml: {
             order: 'pre',
             handler(html) {
-                return html.replace('<!-- header -->', readFileSync('header.html', 'utf8'));
+                return html
+                    .replace('<!-- header -->', () => readFileSync('header.html', 'utf8'))
+                    .replace(/<!-- content:(about|resume|contact|projects) -->/g,
+                        (_, slug) => readFileSync(`content/${slug}.html`, 'utf8'));
             },
         },
     }],
