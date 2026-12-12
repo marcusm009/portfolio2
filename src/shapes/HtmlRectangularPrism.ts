@@ -1,3 +1,4 @@
+import { hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
 import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
 import type { TileGrid } from '../ground/TileGrid';
@@ -10,7 +11,11 @@ export class HtmlRectangularPrism {
     private falling?: B.PhysicsAggregate;
     private elapsed = 0;
 
-    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid) {
+    private phase: Phase = 'ready';
+    private readonly onChange: (phase: Phase) => void;
+
+    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void) {
+        this.onChange = onChange;
         const mesh = this.mesh = B.CreateBox('prism', { height: 2 }, scene);
         mesh.position.y = 1;
         mesh.rotationQuaternion = B.Quaternion.Identity();
@@ -43,12 +48,7 @@ export class HtmlRectangularPrism {
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
-                if (mesh.position.y < -4 || this.elapsed >= 1500 || reduced.matches) {
-                    this.falling.dispose();
-                    this.falling = undefined;
-                    mesh.position.set(0, 1, 0);
-                    mesh.rotationQuaternion!.copyFromFloats(0, 0, 0, 1);
-                }
+                if (shouldRecover(mesh.position.y, this.elapsed, reduced.matches)) this.reset(true);
                 return;
             }
             const progress = reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
@@ -57,15 +57,35 @@ export class HtmlRectangularPrism {
             this.roll = undefined;
             // Require support under every occupied cell. Let gravity resolve a missed landing.
             if (!hasSupport(mesh.position, grid)) {
+                this.setPhase('falling');
                 this.elapsed = 0;
                 mesh.computeWorldMatrix(true);
                 this.falling = new B.PhysicsAggregate(mesh, B.PhysicsShapeType.BOX, { mass: 1 }, scene);
+            } else {
+                this.setPhase('ready');
             }
         });
     }
 
+    private setPhase(phase: Phase) {
+        this.phase = phase;
+        this.onChange(phase);
+    }
+
+    reset(automatic = false) {
+        this.roll = undefined;
+        this.falling?.dispose();
+        this.falling = undefined;
+        this.elapsed = 0;
+        const state = resetState(automatic);
+        this.mesh.position.set(...state.position);
+        this.mesh.rotationQuaternion!.copyFromFloats(...state.rotation);
+        this.setPhase(state.phase);
+    }
+
     move(key: Direction) {
-        if (this.roll || this.falling) return;
+        if (!hud(this.phase).canRoll) return;
+        this.setPhase('rolling');
         this.elapsed = 0;
         this.roll = planRoll(this.mesh.position, this.mesh.rotationQuaternion!, this.size, key);
     }

@@ -2,7 +2,8 @@ import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
 import { TileGrid } from './ground/TileGrid';
-import { hardwareScale } from './viewport';
+import { hud, type Phase } from './gameState';
+import { frame, follow, hardwareScale } from './viewport';
 
 export async function start(canvas: HTMLCanvasElement, status: HTMLElement) {
     if (!BABYLON.Engine.isSupported()) throw new Error('WebGL is unavailable');
@@ -24,7 +25,9 @@ export async function start(canvas: HTMLCanvasElement, status: HTMLElement) {
             const scale = hardwareScale(window.devicePixelRatio);
             if (engine.getHardwareScalingLevel() !== scale) engine.setHardwareScalingLevel(scale);
             else engine.resize();
-            camera.fovMode = engine.getAspectRatio(camera) < 1
+            const framing = frame(engine.getAspectRatio(camera));
+            camera.fov = framing.fov;
+            camera.fovMode = framing.horizontal
                 ? BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED : BABYLON.Camera.FOVMODE_VERTICAL_FIXED;
         };
         const observer = new ResizeObserver(resize);
@@ -54,6 +57,7 @@ export async function start(canvas: HTMLCanvasElement, status: HTMLElement) {
             status.textContent = '';
             resume();
         });
+        status.textContent = '';
         resume();
         return dispose;
     } catch (error) {
@@ -74,7 +78,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     camera.attachControl(false);
     scene.onDisposeObservable.addOnce(() => camera.detachControl());
 
-    new BABYLON.PhotoDome(
+    scene.clearColor = new BABYLON.Color4(.04, .1, .15, 1);
+    const dome = new BABYLON.PhotoDome(
         "world",
         "https://s3.us-east-1.amazonaws.com/mmills.io-resources/3840px-World_elevation_map.png",
         {
@@ -83,11 +88,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         },
         scene
     );
+    dome.material.primaryColor = new BABYLON.Color3(.63, .75, .86);
     const light = new BABYLON.HemisphericLight("light",
-        new BABYLON.Vector3(0, 1, 0),
+        new BABYLON.Vector3(.4, 1, -.3),
         scene
     );
-    light.intensity = 0.7;
+    light.intensity = .88;
+    light.groundColor = new BABYLON.Color3(.15, .21, .28);
 
     // Create tile grid instead of ground
     const tileGrid = new TileGrid(scene);
@@ -102,8 +109,39 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     // Create tiles from pattern (null values create empty spaces)
     tileGrid.createPattern(tilePattern, -2, -2);
     tileGrid.build();
-    const box = createHtmlBox(scene, tileGrid);
-    camera.lockedTarget = box.mesh;
+    const feedback = document.getElementById('feedback')!;
+    const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
+    const arrows = controls.querySelectorAll('button[data-roll]');
+    let timer: number | undefined;
+    const update = (phase: Phase) => {
+        const state = hud(phase);
+        arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
+        window.clearTimeout(timer);
+        feedback.textContent = state.message;
+        if (phase === 'reset' || phase === 'recovered') {
+            timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
+        }
+    };
+    const box = createHtmlBox(scene, tileGrid, update);
+    controls.disabled = false;
+    scene.onDisposeObservable.addOnce(() => {
+        controls.disabled = true;
+        window.clearTimeout(timer);
+        feedback.textContent = '';
+    });
+    document.getElementById('reset')!.addEventListener('click', () => box.reset(), options);
+
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    scene.onBeforeRenderObservable.add(() => {
+        const target = camera.target;
+        const position = box.mesh.position;
+        const dt = scene.getEngine().getDeltaTime();
+        target.set(
+            follow(target.x, position.x, dt, reduced.matches),
+            follow(target.y, Math.max(.5, position.y), dt, reduced.matches),
+            follow(target.z, position.z, dt, reduced.matches),
+        );
+    });
 
     window.addEventListener('keydown', event => {
         if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
@@ -120,7 +158,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     return camera;
 }
 
-function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid) {
+function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void) {
     // FRONT
     const iframeSite = document.createElement('iframe');
     const siteUrl = 'https://www.babylonjs.com/';
@@ -165,5 +203,5 @@ function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid) {
     youtubeVideo.title = 'YouTube video';
     youtubeVideo.src = videoUrl;
 
-    return new HtmlRectangularPrism(scene, [iframeSite, iframePdf, div, youtubeVideo], grid);
+    return new HtmlRectangularPrism(scene, [iframeSite, iframePdf, div, youtubeVideo], grid, update);
 }

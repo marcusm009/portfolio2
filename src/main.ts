@@ -1,6 +1,5 @@
 import './style.css';
 
-
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
 let disposed = false;

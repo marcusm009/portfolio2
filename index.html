@@ -10,10 +10,16 @@
 </head>
 <body>
   <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
-  <div role="group" aria-label="Roll prism">
-    <button id="w">W</button><button id="a">A</button><button id="s">S</button><button id="d">D</button>
-  </div>
-  <div id="status" role="status"></div>
+  <header>Marcus Mills <span>Software Engineer</span></header>
+  <fieldset id="controls" aria-label="Block controls" disabled>
+    <button id="w" data-roll aria-label="Roll up (W)">↑</button>
+    <button id="a" data-roll aria-label="Roll left (A)">←</button>
+    <button id="s" data-roll aria-label="Roll down (S)">↓</button>
+    <button id="d" data-roll aria-label="Roll right (D)">→</button>
+    <button id="reset">Reset Block</button>
+  </fieldset>
+  <div id="feedback" role="status"></div>
+  <div id="status" role="status">Loading scene…</div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

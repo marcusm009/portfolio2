@@ -1,4 +1,5 @@
-// Register scene physics and mesh instancing without importing the full engine barrel.
+// Register pointer picking, scene physics and mesh instancing.
+import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
 import '@babylonjs/core/Meshes/instancedMesh';
 export { Engine } from '@babylonjs/core/Engines/engine';
