@@ -1,6 +1,6 @@
-import { explore, faces, nextHash, parseFace } from './faces';
+import { explore, faces, plainPath, syncFace, parseFace } from './faces';
 import { qualityPreference } from './quality';
-import { faceView, navigatorFor, home, maxBeta } from './navigation';
+import { faceSelection, faceView, navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
@@ -162,11 +162,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             refreshTiles();
         }
         const state = hud(phase);
-        jump.disabled = !state.canRoll;
         nav.cancel();
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
         feedback.textContent = state.message;
+        selection.setMoving(!state.canRoll);
         if (phase === 'reset' || phase === 'recovered') {
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
         }
@@ -179,7 +179,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         progress.classList.toggle('complete', count === faces.length);
     };
     showCount();
-    const box = createHtmlBox(scene, tileGrid, update, (index, local) => {
+    const panels = createPanels();
+    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, (index, local) => {
         const next = explore(visited, index, local);
         if (visited === next) return;
         visited = next;
@@ -194,12 +195,21 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         nav.focus(goal);
     };
+    const selection = faceSelection(index => faceView(box.normal(index), camera.alpha), () => box.reset(), focus);
+    const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
     const focusFace = (index: number) => {
-        const goal = () => faceView(box.normal(index), camera.alpha);
-        // A face underneath the block cannot be reached by orbiting.
-        if (jump.disabled || !goal()) box.reset();
-        focus(goal()!);
+        syncFace(index);
+        plain.href = import.meta.env.BASE_URL + plainPath(index);
+        selection.pick(index);
     };
+    faces.forEach((slug, index) => {
+        document.querySelector(`[data-face="${slug}"]`)!.addEventListener('click', () => focusFace(index), options);
+        panels[index].addEventListener('click', event => {
+            if (event.target instanceof Element && !event.target.closest('a,button') && !window.getSelection()?.toString()) {
+                focusFace(index);
+            }
+        }, options);
+    });
     const followHash = () => {
         const index = parseFace(location.hash);
         if (index !== undefined) focusFace(index);
@@ -210,8 +220,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         const index = Number(jump.value);
         jump.value = '';
         focusFace(index);
-        const hash = nextHash(index, location.hash);
-        if (hash) history.replaceState(history.state, '', hash);
     }, options);
     document.getElementById('home')!.addEventListener('click', () => focus(home), options);
     const help = document.getElementById('help')!;
@@ -256,15 +264,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     return { camera, background };
 }
 
-function createHtmlBox(scene: BABYLON.Scene, grid: TileGrid, update: (phase: Phase) => void,
-    onView: (index: number, camera: BABYLON.Vector3) => void) {
-    // Reuse the static directory so every face has the same copy and destination.
-    const panels = faces.map(slug => {
-        const panel = document.createElement('dl');
-        const section = document.getElementById('fallback-' + slug)!.cloneNode(true) as HTMLElement;
-        section.removeAttribute('id');
-        panel.append(section);
+function createPanels() {
+    return faces.map(slug => {
+        const panel = document.createElement('section');
+        const section = document.getElementById('section-' + slug)!;
+        panel.append(...Array.from(section.children, child => child.cloneNode(true)));
         return panel;
     });
-    return new HtmlRectangularPrism(scene, panels, grid, update, onView);
 }

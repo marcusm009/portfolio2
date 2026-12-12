@@ -179,3 +179,7 @@ dt { margin: 0 0 .2em; }
 @media (orientation: portrait) {
   #explored { font-size: 12px; padding: 6px; max-width: calc(100vw - 226px); }
 }
+#shortcuts { position: absolute; top: 12px; left: 12px; display: flex; gap: 4px; }
+#shortcuts button { font-size: 13px; height: 44px; }
+@media (max-width: 640px) { #shortcuts { display: none; } }
+#fallback section[aria-current] { border-top: 3px solid #91eddb; }

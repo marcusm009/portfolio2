@@ -35,3 +35,24 @@ export function navigatorFor(view: View) {
         },
     };
 }
+
+// Resolve normals only after landing. Reset can synchronously signal another landing.
+export function faceSelection(goal: (index: number) => View | null, reset: () => void, focus: (view: View) => void) {
+    let pending: number | undefined;
+    let moving = false;
+    function apply() {
+        if (moving || pending === undefined) return;
+        const index = pending;
+        pending = undefined;
+        let view = goal(index);
+        if (!view) {
+            reset();
+            view = goal(index);
+        }
+        if (view) focus(view);
+    }
+    return {
+        pick(index: number) { pending = index; apply(); },
+        setMoving(value: boolean) { moving = value; apply(); },
+    };
+}

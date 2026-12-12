@@ -1,7 +1,13 @@
-import { faces, parseFace } from './faces';
+import { faces, parseFace, plainPath, syncFace } from './faces';
 
 import { transition, type State } from './loading';
 
+const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
+function updatePlain() {
+    plain.href = import.meta.env.BASE_URL + plainPath(parseFace(location.hash));
+}
+updatePlain();
+window.addEventListener('hashchange', updatePlain);
 const scene = document.querySelector<HTMLElement>('.scene')!;
 document.body.dataset.state = 'loading';
 const canvas = document.querySelector('canvas')!;
@@ -23,7 +29,9 @@ function notify(event: Parameters<typeof transition>[1]) {
             // replaceState can change the fragment without updating CSS :target.
             card.querySelector('[aria-current]')?.removeAttribute('aria-current');
             if (index === undefined) return;
-            const section = document.getElementById('fallback-' + faces[index])!;
+            syncFace(index);
+            updatePlain();
+            const section = document.getElementById('section-' + faces[index])!;
             section.setAttribute('aria-current', 'location');
             section.scrollIntoView({ block: 'center' });
         };
@@ -40,6 +48,7 @@ function onPageHide(event: PageTransitionEvent) {
 }
 function dispose() {
     window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('hashchange', updatePlain);
     disposed = true;
     stop?.();
     stop = undefined;
