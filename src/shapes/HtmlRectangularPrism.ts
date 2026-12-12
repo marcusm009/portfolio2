@@ -6,6 +6,7 @@ import { attachHtmlFace } from './faces/HtmlFace';
 
 export class HtmlRectangularPrism {
     readonly mesh: B.Mesh;
+    private readonly faces: B.TransformNode[] = [];
     private readonly size = new B.Vector3(1, 2, 1);
     private roll?: ReturnType<typeof planRoll>;
     private falling?: B.PhysicsAggregate;
@@ -37,6 +38,7 @@ export class HtmlRectangularPrism {
         }
         elements.forEach((element, index) => {
             const plane = new B.TransformNode('face', scene);
+            this.faces.push(plane);
             plane.parent = mesh;
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
@@ -65,6 +67,12 @@ export class HtmlRectangularPrism {
                 this.setPhase('ready');
             }
         });
+    }
+
+    normal(index: number) {
+        const face = this.faces[index];
+        face.computeWorldMatrix(true);
+        return face.getDirection(new B.Vector3(0, 0, -1));
     }
 
     private setPhase(phase: Phase) {

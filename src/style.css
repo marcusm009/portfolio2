@@ -118,3 +118,39 @@ h1, dd { margin: 0; }
 dt { margin-top: 1em; font-weight: 700; }
 a, dt { color: #91eddb; }
 .face { color: #0b1926; }
+#view {
+  position: absolute;
+  z-index: 3;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 4px;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+#view button, #jump {
+  height: 44px;
+  min-width: 44px;
+  font: 600 13px system-ui, sans-serif;
+}
+#jump, #hints {
+  color: white;
+  background: #102839;
+  border: 1px solid #ffffff40;
+  border-radius: 14px;
+  padding: 6px;
+}
+#jump { width: 76px; }
+#hints {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  width: min(270px, 84vw);
+  padding: 10px;
+  font-size: 13px;
+}
+@media (max-width: 620px) {
+  #view { top: calc(max(12px, env(safe-area-inset-top)) + 66px); }
+  #feedback { top: calc(max(12px, env(safe-area-inset-top)) + 116px); }
+}

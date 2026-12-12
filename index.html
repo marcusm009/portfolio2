@@ -12,6 +12,18 @@
   <main inert>
   <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
   <header>Marcus Mills <span>Software Engineer</span></header>
+  <fieldset id="view" aria-label="Camera and display" disabled>
+    <select id="jump" aria-label="Focus a face">
+      <option value="" disabled selected>Faces</option>
+      <option value="0">Babylon.js</option>
+      <option value="1">New Horizons</option>
+      <option value="2">Form</option>
+      <option value="3">Video</option>
+    </select>
+    <button id="home">Reset View</button>
+    <button id="help" aria-label="Keyboard shortcuts" aria-controls="hints" aria-expanded="false">?</button>
+    <div id="hints" hidden>W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom</div>
+  </fieldset>
   <fieldset id="controls" aria-label="Block controls" disabled>
     <button id="w" data-roll aria-label="Roll up (W)">↑</button>
     <button id="a" data-roll aria-label="Roll left (A)">←</button>

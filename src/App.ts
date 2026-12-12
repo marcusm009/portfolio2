@@ -1,3 +1,4 @@
+import { faceView, navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
@@ -81,13 +82,13 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
 }
 
 function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
-    const camera = new BABYLON.ArcRotateCamera('camera', 1, 1, 4, new BABYLON.Vector3(0, 1, 0), scene);
+    const camera = new BABYLON.ArcRotateCamera('camera', home.alpha, home.beta, home.radius, new BABYLON.Vector3(0, 1, 0), scene);
     camera.wheelDeltaPercentage = .01;
     camera.minZ = 0.1;
     camera.maxZ = 1000;
     camera.lowerRadiusLimit = 3.3;
     camera.upperRadiusLimit = 10;
-    camera.upperBetaLimit = Math.PI / 2 - 0.05;
+    camera.upperBetaLimit = maxBeta;
     camera.panningSensibility = 0;
     camera.attachControl(false);
     scene.onDisposeObservable.addOnce(() => camera.detachControl());
@@ -126,9 +127,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const feedback = document.getElementById('feedback')!;
     const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
     const arrows = controls.querySelectorAll('button[data-roll]');
+    const view = document.querySelector<HTMLFieldSetElement>('#view')!;
+    const jump = document.querySelector<HTMLSelectElement>('#jump')!;
+    const nav = navigatorFor(camera);
     let timer: number | undefined;
     const update = (phase: Phase) => {
         const state = hud(phase);
+        jump.disabled = !state.canRoll;
+        nav.cancel();
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
         feedback.textContent = state.message;
@@ -137,19 +143,44 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     };
     const box = createHtmlBox(scene, tileGrid, update);
-    controls.disabled = false;
+    const canvas = scene.getEngine().getRenderingCanvas()!;
+    for (const event of ['pointerdown', 'wheel']) canvas.addEventListener(event, nav.cancel, options);
+    canvas.addEventListener('keydown', event => {
+        if (event.key.startsWith('Arrow')) nav.cancel();
+    }, options);
+    const focus = (goal: typeof home) => {
+        camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+        nav.focus(goal);
+    };
+    jump.addEventListener('change', () => {
+        const index = Number(jump.value);
+        jump.value = '';
+        const goal = () => faceView(box.normal(index), camera.alpha);
+        // A face underneath the block cannot be reached by orbiting.
+        if (!goal()) box.reset();
+        focus(goal()!);
+    }, options);
+    document.getElementById('home')!.addEventListener('click', () => focus(home), options);
+    const help = document.getElementById('help')!;
+    const hints = document.getElementById('hints')!;
+    help.addEventListener('click', () => {
+        hints.hidden = !hints.hidden;
+        help.setAttribute('aria-expanded', String(!hints.hidden));
+    }, options);
+    view.disabled = controls.disabled = false;
     scene.onDisposeObservable.addOnce(() => {
-        controls.disabled = true;
+        view.disabled = controls.disabled = true;
         window.clearTimeout(timer);
         feedback.textContent = '';
     });
     document.getElementById('reset')!.addEventListener('click', () => box.reset(), options);
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    scene.onBeforeRenderObservable.add(() => {
+    scene.onAfterAnimationsObservable.add(() => {
         const target = camera.target;
         const position = box.mesh.position;
         const dt = scene.getEngine().getDeltaTime();
+        nav.advance(dt, reduced.matches);
         target.set(
             follow(target.x, position.x, dt, reduced.matches),
             follow(target.y, Math.max(.5, position.y), dt, reduced.matches),
