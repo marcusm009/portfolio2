@@ -11,9 +11,10 @@ import { TileGrid } from './ground/TileGrid';
 import { hud, type Phase } from './gameState';
 import { frame, follow, hardwareScale } from './viewport';
 
-export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' | 'lost' | 'timeout' | 'error') => void) {
+export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' | 'lost' | 'timeout' | 'error') => void, cancelled: () => boolean) {
     if (!BABYLON.Engine.isSupported()) throw new Error('WebGL is unavailable');
     const havok = await HavokPhysics();
+    if (cancelled()) return;
     const engine = new BABYLON.Engine(canvas, true);
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -66,6 +67,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
                 scene.render();
                 if (awaitingFrame && !lost) {
                     awaitingFrame = false;
+                    clearTimeout(recovery);
                     notify('frame');
                 }
             } catch (error) {
@@ -91,7 +93,6 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
         });
         engine.onContextRestoredObservable.add(() => {
             lost = false;
-            clearTimeout(recovery);
             resume();
         });
         resume();

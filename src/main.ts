@@ -13,13 +13,16 @@ function updatePlain() {
 updatePlain();
 window.addEventListener('hashchange', updatePlain);
 const scene = document.querySelector<HTMLElement>('.scene')!;
+const entryExpired = document.body.dataset.state === 'fallback';
 document.body.dataset.state = 'loading';
 const canvas = document.querySelector('canvas')!;
 const status = document.getElementById('status')!;
 let state: State = 'loading';
+const deadline = window.setTimeout(() => notify('startup'), 20000);
 function notify(event: Parameters<typeof transition>[1]) {
     if (disposed) return;
     state = transition(state, event);
+    if (state === 'ready') clearTimeout(deadline);
     document.body.dataset.state = state;
     scene.inert = state !== 'ready';
     status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
@@ -53,15 +56,18 @@ function onPageHide(event: PageTransitionEvent) {
 function dispose() {
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('hashchange', updatePlain);
+    clearTimeout(deadline);
     disposed = true;
     stop?.();
     stop = undefined;
 }
 window.addEventListener('pagehide', onPageHide);
 import.meta.hot?.dispose(dispose);
-import('./App').then(async ({ start }) => {
+if (entryExpired) notify('startup');
+else import('./App').then(async ({ start }) => {
     if (disposed) return;
-    const cleanup = await start(canvas, notify);
+    const cleanup = await start(canvas, notify, () => disposed);
+    if (!cleanup) return;
     if (disposed) cleanup();
     else stop = cleanup;
 }).catch(error => {

@@ -15,3 +15,12 @@ it('keeps the static profile after failure or permanent loss', () => {
     expect(failed).toBe('fallback');
     expect(transition(failed, 'frame')).toBe('fallback');
 });
+
+it('bounds startup independently of context recovery and ignores late frames', () => {
+    const expired = transition('loading', 'startup');
+    expect(expired).toBe('fallback');
+    expect(transition(expired, 'frame')).toBe('fallback');
+    expect(transition('ready', 'startup')).toBe('ready');
+    expect(transition('lost', 'startup')).toBe('lost');
+    expect(transition('loading', 'timeout')).toBe('loading');
+});

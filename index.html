@@ -67,6 +67,7 @@
       </ul>
     </noscript>
     <article id="fallback" class="reading" hidden tabindex="-1" aria-label="Portfolio sections">
+      <p role="status">3D is unavailable. Read below or <a href="%BASE_URL%" onclick="location.reload(); return false">retry 3D</a>.</p>
       <dl>
         <div id="fallback-about">
           <dt><a href="%BASE_URL%about/">About</a></dt>
@@ -110,6 +111,7 @@
       document.body.dataset.state = 'fallback';
       document.getElementById('fallback').hidden = false;
     }
+    setTimeout(showDirectory, 20000);
     document.addEventListener('DOMContentLoaded', showDirectory, { once: true });
   </script>
   <script type="module" src="/src/main.ts"></script>
