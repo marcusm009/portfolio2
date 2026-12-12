@@ -4,7 +4,7 @@ import { plainPath } from './faces';
 import type { revealCamera } from './reveal-camera';
 
 export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCamera>,
-    play: (active: boolean) => void, options: AddEventListenerOptions) {
+    play: (active: boolean) => void, transition: () => void, options: AddEventListenerOptions) {
     const scene = document.querySelector<HTMLElement>('.scene')!;
     const page = document.getElementById('page')!;
     const button = document.getElementById('unlock')!;
@@ -33,13 +33,14 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         page.hidden = kind !== 'page';
         panels.forEach(panel => { panel.inert = kind !== 'play'; });
         button.hidden = kind === 'play' || kind === 'open';
-        button.textContent = state.unlocked ? 'Play' : 'Unlock';
+
         buttons.forEach((cell,i) => {
             if (i === target && (kind === 'read' || kind === 'page')) cell.setAttribute('aria-current','page');
             else cell.removeAttribute('aria-current');
         });
     }
     function open() {
+        transition();
         state = unlock(state);
         motion = 'open';
         display(motion);
@@ -68,6 +69,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             pending = index;
             return;
         }
+        if (!startup && index !== state.face) transition();
         target = index;
         const hash = '#' + net[index][0];
         if (location.hash !== hash && (!startup || location.hash)) history.replaceState(history.state,'',hash);

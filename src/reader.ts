@@ -4,13 +4,6 @@ export function createPanels() {
     return net.map(([slug,label]) => {
         const panel = document.createElement('section');
         const source = document.getElementById('section-' + slug) ?? document.createElement('section');
-        if (!source.childElementCount) {
-            const title = document.createElement('h2');
-            title.textContent = label;
-            const hint = document.createElement('p');
-            hint.textContent = 'Choose a section above to read the portfolio.';
-            source.append(title, hint);
-        }
         const toggle = document.createElement('button');
         toggle.textContent = 'Expand';
         toggle.setAttribute('aria-expanded', 'false');
@@ -18,7 +11,7 @@ export function createPanels() {
         body.className = 'reading';
         body.tabIndex = 0;
         body.setAttribute('role', 'region');
-        body.setAttribute('aria-label', source.querySelector('h2')!.textContent!);
+        body.setAttribute('aria-label', label);
         body.append(...Array.from(source.children, child => child.cloneNode(true)));
         panel.append(toggle, body);
         return panel;
@@ -67,4 +60,29 @@ export function readerFor(panels: HTMLElement[], lock: (reading: boolean) => voi
         if (event.key === 'Escape') close();
     }, options);
     return { close, refresh, get reading() { return reading; }, get expanded() { return !!expanded; } };
+}
+
+
+const bonuses = [
+    ['The original board', 'The first portfolio stored its puzzles in tab-separated text files. An x marked a tile, s marked the start and g marked the goal. The bridge in Level 2 echoes the narrow crossing on the Projects board.'],
+    ['Inside the prism', 'The block rolls around one edge at a time. At each landing its center snaps to a tile or halfway between two tiles. The six pages are ordinary HTML projected onto the block, so you can still select text and follow links.'],
+];
+
+export function showProgress(panels: HTMLElement[], cleared: number) {
+    bonuses.forEach(([title, copy], i) => {
+        const [slug, label] = net[4 + i];
+        const button = document.querySelector<HTMLButtonElement>(`[data-face="${slug}"]`)!;
+        const locked = cleared <= i;
+        const hint = `Beat Level ${i + 1} to unlock`;
+        button.textContent = label + (locked ? ' 🔒' : ' ✓');
+        button.title = locked ? hint : title;
+        button.setAttribute('aria-label', label + ' · ' + button.title);
+        const heading = document.createElement('h2');
+        const text = document.createElement('p');
+        heading.textContent = locked ? label + ' locked' : title;
+        text.textContent = locked ? hint + '. Choose Play and land upright on the red ring.' : copy;
+        panels[4 + i].querySelector('.reading')!.replaceChildren(heading, text);
+    });
+    document.getElementById('progress')!.textContent = cleared === 2
+        ? 'Both caps unlocked' : `Beat Level ${cleared + 1} to unlock ${cleared ? 'Bottom' : 'Top'}`;
 }

@@ -17,7 +17,7 @@
   <meta name="twitter:description" content="Explore the interactive 3D portfolio of Marcus Mills, software engineer.">
   <meta name="twitter:image" content="https://www.mmills.io/images/headshot.jpg">
   <meta name="twitter:card" content="summary">
-  <meta name="theme-color" content="#0b1926">
+  <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="/src/portfolio.css">
   <link rel="stylesheet" href="/src/style.css">
 </head>
@@ -35,17 +35,22 @@
           <button data-face="resume">Résumé</button>
           <button data-face="contact">Contact</button>
           <button data-face="bottom">Bottom</button>
+          <span id="progress" role="status"></span>
+          <button id="sound" aria-pressed="false">Sound off</button>
+          <button id="unlock">Play</button>
         </div>
-        <button id="unlock">Unlock</button>
       </div>
       <div id="page" class="reading" role="region" tabindex="0" hidden></div>
-      <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
+      <div id="stage"><canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas></div>
       <div id="explored" role="status"></div>
       <fieldset id="view" aria-label="Camera and display" disabled>
+        <button id="level" disabled>Level 2 🔒</button>
         <button id="home">Reset View</button>
         <button id="quality" aria-label="Eco mode (low power)" aria-pressed="false" title="Toggle low power / high quality">Eco</button>
         <button id="help" aria-label="Keyboard shortcuts" aria-controls="hints" aria-expanded="false">?</button>
-        <div id="hints" hidden>W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom</div>
+        <div id="hints" hidden>W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom<br>Stand upright on the red ring. Both ends need support.
+          <button id="clear">Reset level progress</button>
+        </div>
       </fieldset>
       <fieldset id="controls" aria-label="Block controls" disabled>
         <button id="w" data-roll aria-label="Roll up (W)">↑</button>
@@ -54,6 +59,7 @@
         <button id="d" data-roll aria-label="Roll right (D)">→</button>
         <button id="reset">Reset Block</button>
       </fieldset>
+      <div id="objective"></div>
       <div id="feedback" role="status"></div>
       <div id="status" role="status">Loading…</div>
     </div>

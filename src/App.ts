@@ -1,6 +1,9 @@
+import { complete, levels, won } from './levels';
+import { preferences } from './preferences';
+import { effects } from './sound';
 import { guide } from './reveal';
 import { revealCamera } from './reveal-camera';
-import { createPanels, readerFor } from './reader';
+import { createPanels, readerFor, showProgress } from './reader';
 import { explore, faces } from './faces';
 import { qualityPreference } from './quality';
 import { navigatorFor, home, maxBeta } from './navigation';
@@ -15,7 +18,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     if (!BABYLON.Engine.isSupported()) throw new Error('WebGL is unavailable');
     const havok = await HavokPhysics();
     if (cancelled()) return;
-    const engine = new BABYLON.Engine(canvas, true);
+    const engine = new BABYLON.Engine(canvas, true, { alpha: true });
     const events = new AbortController();
     const options = { signal: events.signal };
     const scene = new BABYLON.Scene(engine);
@@ -109,47 +112,40 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     camera.minZ = 0.1;
     camera.maxZ = 1000;
     camera.lowerRadiusLimit = 3.3;
-    camera.upperRadiusLimit = 10;
+    camera.upperRadiusLimit = 15;
     camera.upperBetaLimit = maxBeta;
     camera.panningSensibility = 0;
     scene.onDisposeObservable.addOnce(() => camera.detachControl());
 
-    scene.clearColor = new BABYLON.Color4(.04, .1, .15, 1);
-    let dome: BABYLON.PhotoDome | undefined;
+    // The transparent canvas reveals a static CSS horizon behind the board.
+    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
     function background(enabled: boolean) {
         highlights = enabled;
         refreshTiles();
-        if (enabled && !dome) {
-            dome = new BABYLON.PhotoDome(
-                "world",
-                "https://s3.us-east-1.amazonaws.com/mmills.io-resources/3840px-World_elevation_map.png",
-                { resolution: 32, size: 1000 },
-                scene
-            );
-            dome.material.primaryColor = new BABYLON.Color3(.63, .75, .86);
-        }
-        dome?.setEnabled(enabled);
     }
     const light = new BABYLON.HemisphericLight("light",
         new BABYLON.Vector3(.4, 1, -.3),
         scene
     );
     light.intensity = .88;
-    light.groundColor = new BABYLON.Color3(.15, .21, .28);
+    light.groundColor = new BABYLON.Color3(.25, .22, .22);
 
-    // Create tile grid instead of ground
+    const settings = preferences(() => window.localStorage);
+    const sound = effects(settings, options);
+    let cleared = settings.cleared;
+    let level = cleared === 1 ? 1 : 0;
     const tileGrid = new TileGrid(scene);
-    const tilePattern = [
-        [0.1, 0.1, 0.1, 0.1, 0.1],
-        [0.1, 0.1, 0.1, 0.1, 0.1],
-        [0.1, 0.1, 0.1, 0.1, 0.1],
-        [0.1, 0.1, 0.1, null, 0.1],
-        [0.1, 0.1, 0.1, 0.1, 0.1]
-    ];
-
-    // Create tiles from pattern (null values create empty spaces)
-    tileGrid.createPattern(tilePattern, -2, -2);
-    tileGrid.build();
+    tileGrid.build(levels[level]);
+    const panels = createPanels();
+    const switchLevel = document.querySelector<HTMLButtonElement>('#level')!;
+    const objective = document.getElementById('objective')!;
+    function refreshProgress() {
+        showProgress(panels, cleared);
+        switchLevel.disabled = !cleared;
+        switchLevel.textContent = cleared ? 'Play L' + (level ? 1 : 2) : 'Level 2 🔒';
+        objective.textContent = `Level ${level + 1} · Stand upright on the red ring`;
+    }
+    refreshProgress();
     const feedback = document.getElementById('feedback')!;
     const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
     const arrows = controls.querySelectorAll('button[data-roll]');
@@ -168,7 +164,22 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         nav.cancel();
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
+        feedback.classList.remove('win');
         feedback.textContent = state.message;
+        if (phase === 'rolling') sound('roll');
+        if (phase === 'ready' && won(level, box.mesh.position)) {
+            sound('complete');
+            feedback.classList.add('win');
+            feedback.textContent = `Level ${level + 1} complete`;
+            const next = complete(cleared, level);
+            if (next !== cleared) {
+                cleared = next;
+                settings.saveProgress(cleared);
+                refreshProgress();
+                sound('unlock');
+                feedback.textContent += level ? ' · Bottom unlocked!' : ' · Top unlocked! Choose Play L2';
+            }
+        }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
 
         if (phase === 'reset' || phase === 'recovered') {
@@ -183,7 +194,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         progress.classList.toggle('complete', count === faces.length);
     };
     showCount();
-    const panels = createPanels();
     const reader = readerFor(panels, reading => {
         if (reading || !tour.playing) {
             camera.detachControl();
@@ -203,17 +213,18 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     canvas.addEventListener('keydown', event => {
         if (event.key.startsWith('Arrow')) nav.cancel();
     }, options);
-    const focus = (goal: typeof home) => {
+    const focus = () => {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-        nav.focus(goal);
+        nav.focus({ ...home, radius: level ? 10.5 : 7.5 });
     };
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
         controls.disabled = view.disabled = !active;
         if (active) {
+            focus();
             camera.attachControl(false);
             canvas.focus({ preventScroll: true });
-            feedback.textContent = 'WASD or arrows below to roll · Drag to orbit';
+            feedback.textContent = level ? 'Cross the bridge · WASD or tap arrows' : 'Start by rolling right · WASD or tap arrows';
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 3600);
         } else {
             reader.close();
@@ -223,6 +234,17 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             window.clearTimeout(timer);
             feedback.textContent = '';
         }
+    }, () => sound('face'), options);
+    function loadLevel(index: number) {
+        reader.close();
+        level = index;
+        tileGrid.build(levels[level]);
+        box.reset();
+        refreshProgress();
+        focus();
+    }
+    switchLevel.addEventListener('click', () => {
+        if (cleared) loadLevel(1 - level);
     }, options);
     panels.forEach((panel,index) => {
         panel.addEventListener('click', event => {
@@ -230,9 +252,18 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
                 !event.target.closest('a,button') && !window.getSelection()?.toString()) tour.select(index);
         }, options);
     });
-    document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(home); }, options);
+    document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(); }, options);
     const help = document.getElementById('help')!;
     const hints = document.getElementById('hints')!;
+    document.getElementById('clear')!.addEventListener('click', () => {
+        cleared = 0;
+        settings.saveProgress(0);
+        loadLevel(0);
+        hints.hidden = true;
+        help.setAttribute('aria-expanded', 'false');
+        help.focus();
+        feedback.textContent = 'Progress reset · Both caps locked';
+    }, options);
     help.addEventListener('click', () => {
         hints.hidden = !hints.hidden;
         help.setAttribute('aria-expanded', String(!hints.hidden));
@@ -253,12 +284,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         reader.refresh();
         if (reader.expanded) return;
         const target = camera.target;
-        const position = box.mesh.position;
+        const position = levels[level].center;
         const dt = scene.getEngine().getDeltaTime();
         nav.advance(dt, reduced.matches);
         target.set(
             follow(target.x, position.x, dt, reduced.matches),
-            follow(target.y, Math.max(.5, position.y), dt, reduced.matches),
+            follow(target.y, .4, dt, reduced.matches),
             follow(target.z, position.z, dt, reduced.matches),
         );
     });

@@ -56,11 +56,12 @@ for (const path of pages) {
         contains(visible, '<div class="scene" inert>');
         contains(visible, 'id="jump"');
         contains(visible, 'id="page"');
-        contains(visible, '<button id="unlock">Unlock</button>');
+        contains(visible, '<button id="unlock">Play</button>');
         assert.doesNotMatch(html, /data-mode|id="transition"|>\s*(Camera|Roll)\s*<\/button>/i);
         const net = visible.match(/<div id="jump"[^>]*>([\s\S]*?)<\/div>/)?.[1];
         assert.ok(net);
-        assert.equal(net.match(/<button /g)?.length, 6);
+        assert.equal(net.match(/<button data-face=/g)?.length, 6);
+        contains(net, 'id="sound" aria-pressed="false">Sound off</button>');
         for (const label of ['About', 'Projects', 'Contact', 'Résumé', 'Top', 'Bottom']) {
             const slug = label === 'Résumé' ? 'resume' : label.toLowerCase();
             contains(net, '<button data-face="' + slug + '">' + label + '</button>');
