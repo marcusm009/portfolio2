@@ -44,12 +44,11 @@ export function visit(state: Reveal, face: number): Reveal {
 }
 
 export function framing(aspect: number, cap: boolean, fov: number, horizontal: boolean) {
-    const wide = aspect > 1;
-    const width = !cap && wide ? 1.95 : .95;
-    const height = !cap && !wide ? 1.95 : .95;
-    // Cover the viewport inside the posts, with a small rounding margin.
-    const span = Math.min(width / aspect, height) * (horizontal ? aspect : 1);
-    return { wide, radius: (cap ? 1 : .5) + .99 * span / (2 * Math.tan(fov / 2)) };
+    // Fit the full upright panel in landscape. Keep the portrait cover framing.
+    const height = cap ? .95 : 1.95;
+    const span = aspect > 1 ? height * 1.04 : .99 * Math.min(.95 / aspect, height);
+    const distance = span * (horizontal ? aspect : 1) / (2 * Math.tan(fov / 2));
+    return { radius: (cap ? 1 : .5) + distance };
 }
 
 export function intent() {

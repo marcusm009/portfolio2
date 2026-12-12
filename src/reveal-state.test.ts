@@ -45,13 +45,18 @@ it('prefers valid URL then saved mode then build then camera', () => {
     expect(modeFor('?transition=no', 'bad', 'roll')).toBe('roll');
     expect(modeFor('', 'bad', 'ROLL')).toBe('camera');
 });
-it('covers both axes with the long side aligned to the viewport', () => {
+it('covers portrait and fits the upright panel in landscape', () => {
     for (const aspect of [.3,.8,1,1.5,3]) for (const cap of [true,false]) {
-        const {wide,radius} = framing(aspect,cap,.84,aspect < 1);
-        expect(wide).toBe(aspect > 1);
+        const {radius} = framing(aspect,cap,.84,aspect < 1);
         const h = 2 * (radius - (cap ? 1 : .5)) * Math.tan(.42) / Math.min(1,aspect);
-        expect(h).toBeLessThan(cap || wide ? .95 : 1.95);
-        expect(h * aspect).toBeLessThan(cap || !wide ? .95 : 1.95);
+        const height = cap ? .95 : 1.95;
+        if (aspect > 1) {
+            expect(h).toBeGreaterThan(height);
+            expect(h * aspect).toBeGreaterThan(.95);
+        } else {
+            expect(h).toBeLessThan(height);
+            expect(h * aspect).toBeLessThan(.95);
+        }
     }
 });
 it('requires fresh edge intent and suppresses long momentum tails', () => {

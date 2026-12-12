@@ -34,6 +34,15 @@ main { min-height: 0; position: relative; }
 body:not([data-state=ready]) .scene { visibility: hidden; }
 #renderCanvas:focus-visible { outline-offset: -4px; }
 #stage { position: absolute; inset: 0; }
+/* Keep the upright landscape reveal below the toolbar, in the reader's slot. */
+@media (orientation: landscape) {
+  .scene:is([data-view=read], [data-view=page]) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scene:is([data-view=read], [data-view=page]) #stage { grid-row: 2; }
+}
 button {
   background: #202020;
   color: white;

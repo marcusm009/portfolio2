@@ -7,11 +7,10 @@ const quarter = Math.PI / 2;
 const center = new V(0, 6, 0);
 const forward = new V(0, 0, 1);
 
-// Pose of the viewer in prism coordinates. Twist around the sight line
-// to put the long edge across wide screens without changing the face normal.
-function pose(index: number, wide: boolean) {
+// Match the panel axes at every aspect ratio. Only the distance depends on viewport size.
+function pose(index: number) {
     return index >= 4 ? Q.RotationAxis(V.Right(), index === 4 ? quarter : -quarter)
-        : Q.RotationYawPitchRoll(-index * quarter, 0, wide ? quarter : 0);
+        : Q.RotationAxis(V.Up(), -index * quarter);
 }
 
 export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
@@ -32,14 +31,14 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
         scene.activeCamera = eye;
         if (snap) {
             mesh.position.copyFrom(center);
-            block.copyFrom(pose(id, fit(id).wide).conjugate());
+            block.copyFrom(pose(id).conjugate());
         }
         const start = block.clone();
         const fixedEye = eye.rotationQuaternion!.clone();
         elapsed = 0;
         draw = t => {
             const end = fit(id);
-            const relative = Q.Slerp(pose(from,end.wide), pose(id,end.wide), t);
+            const relative = Q.Slerp(pose(from), pose(id), t);
             const radius = fit(from).radius * (1-t) + end.radius * t + 3.4 * Math.sin(Math.PI*t);
             if (snap || mode === 'camera') {
                 place(start.multiply(relative), radius, mesh.position);
