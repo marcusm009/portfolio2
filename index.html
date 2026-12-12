@@ -16,27 +16,30 @@
   <main id="content" tabindex="-1">
     <h1>Marcus Mills · Software Engineer</h1>
     <div class="scene" inert>
+      <div id="toolbar">
+        <div id="jump" role="group" aria-label="Portfolio faces">
+          <button data-face="top">Top</button>
+          <button data-face="projects">Projects</button>
+          <button data-face="about">About</button>
+          <button data-face="resume">Résumé</button>
+          <button data-face="contact">Contact</button>
+          <button data-face="bottom">Bottom</button>
+        </div>
+        <div id="transition" role="group" aria-label="Transition">
+          <button data-mode="camera">Camera</button>
+          <button data-mode="roll">Roll</button>
+        </div>
+        <button id="unlock">Unlock</button>
+      </div>
+      <div id="page" class="reading" role="region" tabindex="0" hidden></div>
       <canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas>
       <div id="explored" role="status"></div>
       <fieldset id="view" aria-label="Camera and display" disabled>
-        <select id="jump" aria-label="Focus a face">
-          <option value="" disabled selected>Faces</option>
-          <option value="0">About</option>
-          <option value="1">Résumé</option>
-          <option value="2">Contact</option>
-          <option value="3">Projects</option>
-        </select>
         <button id="home">Reset View</button>
         <button id="quality" aria-label="Eco mode (low power)" aria-pressed="false" title="Toggle low power / high quality">Eco</button>
         <button id="help" aria-label="Keyboard shortcuts" aria-controls="hints" aria-expanded="false">?</button>
         <div id="hints" hidden>W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom</div>
       </fieldset>
-      <div id="shortcuts" role="group" aria-label="Focus a face">
-        <button data-face="about">About</button>
-        <button data-face="resume">Résumé</button>
-        <button data-face="contact">Contact</button>
-        <button data-face="projects">Projects</button>
-      </div>
       <fieldset id="controls" aria-label="Block controls" disabled>
         <button id="w" data-roll aria-label="Roll up (W)">↑</button>
         <button id="a" data-roll aria-label="Roll left (A)">←</button>
@@ -45,7 +48,7 @@
         <button id="reset">Reset Block</button>
       </fieldset>
       <div id="feedback" role="status"></div>
-      <div id="status" role="status">Loading 3D portfolio…</div>
+      <div id="status" role="status">Loading…</div>
     </div>
     <noscript>
       <style>.scene { display: none }</style>

@@ -4,7 +4,9 @@ main > h1 { text-align: center; font-size: 1.1rem; padding: .5rem; }
 .scene {
   position: relative;
   flex: 1;
-  min-height: 24rem;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   font: 600 15px/1.4 system-ui, sans-serif;
 }
@@ -119,19 +121,19 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
   margin: 0;
   padding: 0;
 }
-#view button, #jump {
+#view button {
   height: 44px;
   min-width: 44px;
   font: 600 13px system-ui, sans-serif;
 }
-#jump, #hints {
+#hints {
   color: white;
   background: #102839;
   border: 1px solid #ffffff40;
   border-radius: 14px;
   padding: 6px;
 }
-#jump { width: 96px; }
+
 #hints {
   position: absolute;
   top: 50px;
@@ -149,7 +151,7 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
 #quality[aria-pressed=true]::after { content: ' ✓'; }
 @media (max-width: 350px) {
   #view button { padding-inline: 4px; font-size: 12px; }
-  #jump { width: 86px; }
+
 }
 #explored {
   position: absolute;
@@ -200,11 +202,72 @@ button:disabled, button[aria-disabled=true] { color: #98aab8; cursor: default; }
   box-shadow: 0 12px 50px #0009;
   font-size: clamp(1rem, 2vw, 1.25rem);
 }
-.scene:has(.expanded) :is(#view, #controls, #shortcuts) { visibility: hidden; }
+.scene:has(.expanded) :is(#view, #controls, #toolbar) { visibility: hidden; }
 @media (orientation: portrait) {
   #explored { font-size: 12px; padding: 6px; max-width: calc(100vw - 226px); }
 }
-#shortcuts { position: absolute; top: 12px; left: 12px; display: flex; gap: 4px; }
-#shortcuts button { font-size: 13px; height: 44px; }
-@media (max-width: 640px) { #shortcuts { display: none; } }
 #fallback section[aria-current] { border-top: 3px solid #91eddb; }
+
+body:is([data-state=ready], [data-state=loading], [data-state=lost]) {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+main { min-height: 0; }
+#toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem 1rem;
+  padding: .3rem;
+  z-index: 3;
+  background: #0b1926;
+  border-bottom: 1px solid #294556;
+}
+#jump { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+#toolbar button {
+  height: 30px;
+  padding: 0 clamp(.25rem, 1vw, .8rem);
+  font: 550 .82rem system-ui, sans-serif;
+  border-radius: .4rem;
+  background: #142e41;
+  border-color: transparent;
+  box-shadow: none;
+}
+#toolbar button:hover { border-color: #91eddb; }
+#toolbar [aria-current] { background: #91eddb; color: #0b1926; }
+#toolbar [aria-pressed=true], #toolbar #unlock { color: #91eddb; border-color: #447d80; }
+#page {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  position: relative;
+  z-index: 1;
+  max-width: none;
+  padding: 1rem max(5%, (100% - 44rem) / 2) 4rem;
+  font: 400 clamp(1rem, 1.4vw, 1.16rem)/1.65 system-ui, sans-serif;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #0b1926;
+  outline-offset: -4px;
+}
+#page > h2 { margin-top: .5rem; }
+.scene:not([data-view=play]) :is(#explored, #controls, #feedback, #view),
+.scene[data-view=page] .face { display: none; }
+.scene:not([data-view=play]) canvas { pointer-events: none; }
+#view { top: 7rem; }
+#feedback { top: 10.5rem; }
+@media (max-width: 540px) {
+  #toolbar { column-gap: .5rem; }
+  #toolbar button { font-size: .76rem; }
+  #view { top: 9.5rem; }
+  #feedback { top: 13rem; }
+}
+@media (max-height: 500px) {
+  #toolbar button { height: 25px; }
+  #controls { grid-template-columns: repeat(3, 36px); gap: 2px; }
+  #controls button { height: 34px; }
+  #view { top: 5.8rem; left: .5rem; right: auto; }
+  #feedback { top: 9rem; }
+}

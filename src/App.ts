@@ -1,7 +1,9 @@
+import { guide } from './reveal';
+import { revealCamera } from './reveal-camera';
 import { createPanels, readerFor } from './reader';
-import { explore, faces, plainPath, syncFace, parseFace } from './faces';
+import { explore, faces } from './faces';
 import { qualityPreference } from './quality';
-import { faceSelection, faceView, navigatorFor, home, maxBeta } from './navigation';
+import { navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
@@ -26,7 +28,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     };
     try {
         scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.HavokPlugin(true, havok));
-        const { camera, background } = createScene(scene, options);
+        const { camera, background, tour } = createScene(scene, options);
         const preference = qualityPreference(() => window.localStorage);
         let low = preference.lowPower();
         const quality = document.getElementById('quality')!;
@@ -50,6 +52,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
             camera.fov = framing.fov;
             camera.fovMode = framing.horizontal
                 ? BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED : BABYLON.Camera.FOVMODE_VERTICAL_FIXED;
+            tour.resize();
         };
         const observer = new ResizeObserver(resize);
         observer.observe(canvas);
@@ -108,7 +111,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     camera.upperRadiusLimit = 10;
     camera.upperBetaLimit = maxBeta;
     camera.panningSensibility = 0;
-    camera.attachControl(false);
     scene.onDisposeObservable.addOnce(() => camera.detachControl());
 
     scene.clearColor = new BABYLON.Color4(.04, .1, .15, 1);
@@ -151,7 +153,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
     const arrows = controls.querySelectorAll('button[data-roll]');
     const view = document.querySelector<HTMLFieldSetElement>('#view')!;
-    const jump = document.querySelector<HTMLSelectElement>('#jump')!;
     const nav = navigatorFor(camera);
     let timer: number | undefined;
     let highlights = false;
@@ -168,7 +169,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         window.clearTimeout(timer);
         feedback.textContent = state.message;
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
-        selection.setMoving(!state.canRoll);
+
         if (phase === 'reset' || phase === 'recovered') {
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
         }
@@ -183,7 +184,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     showCount();
     const panels = createPanels();
     const reader = readerFor(panels, reading => {
-        if (reading) {
+        if (reading || !tour.playing) {
             camera.detachControl();
             camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         } else {
@@ -205,33 +206,29 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         nav.focus(goal);
     };
-    const selection = faceSelection(index => faceView(box.normal(index), camera.alpha), () => box.reset(), focus);
-    const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
-    const focusFace = (index: number) => {
-        reader.close();
-        syncFace(index);
-        plain.href = import.meta.env.BASE_URL + plainPath(index);
-        selection.pick(index);
-    };
-    faces.forEach((slug, index) => {
-        document.querySelector(`[data-face="${slug}"]`)!.addEventListener('click', () => focusFace(index), options);
-        panels[index].addEventListener('click', event => {
-            if (!reader.expanded && event.target instanceof Element && !event.target.closest('a,button') && !window.getSelection()?.toString()) {
-                focusFace(index);
-            }
+    const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
+        nav.cancel();
+        controls.disabled = view.disabled = !active;
+        if (active) {
+            camera.attachControl(false);
+            canvas.focus({ preventScroll: true });
+            feedback.textContent = 'WASD or arrows below to roll · Drag to orbit';
+            timer = window.setTimeout(() => { feedback.textContent = ''; }, 3600);
+        } else {
+            reader.close();
+            camera.detachControl();
+            camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+            box.reset();
+            window.clearTimeout(timer);
+            feedback.textContent = '';
+        }
+    }, options);
+    panels.forEach((panel,index) => {
+        panel.addEventListener('click', event => {
+            if (tour.playing && !reader.expanded && event.target instanceof Element &&
+                !event.target.closest('a,button') && !window.getSelection()?.toString()) tour.select(index);
         }, options);
     });
-    const followHash = () => {
-        const index = parseFace(location.hash);
-        if (index !== undefined) focusFace(index);
-    };
-    window.addEventListener('hashchange', followHash, options);
-    followHash();
-    jump.addEventListener('change', () => {
-        const index = Number(jump.value);
-        jump.value = '';
-        focusFace(index);
-    }, options);
     document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(home); }, options);
     const help = document.getElementById('help')!;
     const hints = document.getElementById('hints')!;
@@ -239,7 +236,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         hints.hidden = !hints.hidden;
         help.setAttribute('aria-expanded', String(!hints.hidden));
     }, options);
-    view.disabled = controls.disabled = false;
     scene.onDisposeObservable.addOnce(() => {
         view.disabled = controls.disabled = true;
         window.clearTimeout(timer);
@@ -249,6 +245,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {
+        if (!tour.playing) {
+            tour.advance(scene.getEngine().getDeltaTime(), reduced.matches);
+            return;
+        }
         reader.refresh();
         if (reader.expanded) return;
         const target = camera.target;
@@ -263,7 +263,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     });
 
     window.addEventListener('keydown', event => {
-        if (reader.reading || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+        if (!tour.playing || reader.reading || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
@@ -272,7 +272,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }, options);
     for (const key of ['w', 'a', 's', 'd'] as const) {
-        document.getElementById(key)!.addEventListener('click', () => { if (!reader.expanded) box.move(key); }, options);
+        document.getElementById(key)!.addEventListener('click', () => { if (tour.playing && !reader.expanded) box.move(key); }, options);
     }
-    return { camera, background };
+    return { camera, background, tour };
 }
