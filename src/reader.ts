@@ -1,9 +1,16 @@
-import { faces } from './faces';
+import { net } from './reveal-state';
 
 export function createPanels() {
-    return faces.map(slug => {
+    return net.map(([slug,label]) => {
         const panel = document.createElement('section');
-        const source = document.getElementById('section-' + slug)!;
+        const source = document.getElementById('section-' + slug) ?? document.createElement('section');
+        if (!source.childElementCount) {
+            const title = document.createElement('h2');
+            title.textContent = label;
+            const hint = document.createElement('p');
+            hint.textContent = 'Choose a section above to read the portfolio.';
+            source.append(title, hint);
+        }
         const toggle = document.createElement('button');
         toggle.textContent = 'Expand';
         toggle.setAttribute('aria-expanded', 'false');

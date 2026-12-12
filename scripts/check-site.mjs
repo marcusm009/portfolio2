@@ -30,6 +30,19 @@ for (const path of pages) {
         contains(visible.split('<div class="scene" inert>')[0], 'id="plain" href="' + base + 'about/">Plain view</a>');
         contains(visible, '<div class="scene" inert>');
         contains(visible, 'id="jump"');
+        contains(visible, 'id="page"');
+        contains(visible, '<button id="unlock">Unlock</button>');
+        contains(visible, 'id="transition"');
+        for (const label of ['Camera', 'Roll']) {
+            contains(visible, '<button data-mode="' + label.toLowerCase() + '">' + label + '</button>');
+        }
+        const net = visible.match(/<div id="jump"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+        assert.ok(net);
+        assert.equal(net.match(/<button /g)?.length, 6);
+        for (const label of ['About', 'Projects', 'Contact', 'Résumé', 'Top', 'Bottom']) {
+            const slug = label === 'Résumé' ? 'resume' : label.toLowerCase();
+            contains(net, '<button data-face="' + slug + '">' + label + '</button>');
+        }
         for (const slug of ['about', 'resume', 'contact', 'projects']) {
             contains(visible, 'data-face="' + slug + '"');
             contains(fallback, 'id="section-' + slug + '"');
