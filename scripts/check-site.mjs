@@ -60,11 +60,13 @@ for (const path of pages) {
         assert.doesNotMatch(html, /data-mode|id="transition"|>\s*(Camera|Roll)\s*<\/button>/i);
         const net = visible.match(/<div id="jump"[^>]*>([\s\S]*?)<\/div>/)?.[1];
         assert.ok(net);
-        assert.equal(net.match(/<button data-face=/g)?.length, 6);
+        assert.equal(net.match(/<button data-face=/g)?.length, 4);
+        assert.doesNotMatch(net, /id="progress"|Beat Level/i);
         contains(net, 'id="sound" aria-pressed="false">Sound off</button>');
         for (const label of ['About', 'Projects', 'Contact', 'Résumé', 'Top', 'Bottom']) {
             const slug = label === 'Résumé' ? 'resume' : label.toLowerCase();
-            contains(net, '<button data-face="' + slug + '">' + label + '</button>');
+            const hidden = ['top', 'bottom'].includes(slug) ? ' hidden' : '';
+            contains(net, '<button' + hidden + ' data-face="' + slug + '">' + label + '</button>');
         }
         for (const slug of ['about', 'resume', 'contact', 'projects']) {
             contains(visible, 'data-face="' + slug + '"');

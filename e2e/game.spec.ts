@@ -80,10 +80,13 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     const top = page.locator('[data-face=top]');
     const bottom = page.locator('[data-face=bottom]');
     async function caps(count: number) {
-        await expect(top).toBeVisible();
-        await expect(bottom).toBeVisible();
-        await expect(top).toHaveText(count ? 'Top ✓' : 'Top 🔒');
-        await expect(bottom).toHaveText(count === 2 ? 'Bottom ✓' : 'Bottom 🔒');
+        for (const [i, cap] of [top, bottom].entries()) {
+            const label = i ? 'Bottom' : 'Top';
+            await expect(cap).toBeVisible({ visible: count > i });
+            await expect(page.getByRole('button', { name: new RegExp('^' + label + ' ·') }))
+                .toHaveCount(count > i ? 1 : 0);
+            if (count > i) await expect(cap).toHaveText(label + ' ✓');
+        }
     }
     await caps(0);
     await activate(page.locator('#unlock'), isMobile);

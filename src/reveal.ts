@@ -117,6 +117,10 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         if (focus) page.focus({preventScroll:true});
     }
     function select(index: number, startup = false) {
+        if (buttons[index].hidden) {
+            if (!startup) return;
+            index = 0;
+        }
         if (motion) {
             pending = index;
             return;
