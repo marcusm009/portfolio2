@@ -29,8 +29,7 @@ export async function expectReading(page: Page, slug: Section) {
     await expect(reader).toContainText(content);
 }
 
-// The flat reader hides the projected panel as soon as the animation ends.
-// Check the last rendered matrix too, so the reader can't mask a sideways reveal.
+// Check the projection matrix as well as the visible heading.
 export async function expectUpright(page: Page, label: string) {
     const panel = page.locator(`.face:not([hidden]):has(.reading[aria-label="${label}"])`);
     await expect.poll(() => panel.evaluate(element => {

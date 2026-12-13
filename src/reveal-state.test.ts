@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adjacent, framing, initial, intent, modeFor, neighbor, net, order, route, unlock, visit } from './reveal-state';
+import { adjacent, handoff, framing, initial, intent, modeFor, neighbor, net, order, route, unlock, visit } from './reveal-state';
 import { faces } from './faces';
 
 it('maps physical faces and aliases to a sideways T', () => {
@@ -69,4 +69,22 @@ it('requires fresh edge intent and suppresses long momentum tails', () => {
     expect(gate.push(700,80,true)).toBe(0);
     for (let t=800;t<1600;t+=100) expect(gate.push(t,80,true)).toBe(0);
     expect(gate.push(1800,80,true)).toBe(1);
+});
+
+it('reverses the same docking curve with the lens stationary', () => {
+    for (let ms = 0; ms <= 1100; ms += 10) {
+        const incoming = handoff(ms,false,true,false);
+        const outgoing = handoff(1100-ms,true,false,false);
+        expect(incoming.dock).toBeCloseTo(outgoing.dock);
+        expect(incoming.flight).toBeCloseTo(1-outgoing.flight);
+        if (incoming.dock) expect(incoming.flight).toBe(1);
+    }
+    expect(handoff(710,true,true,false)).toMatchObject({ flight:.5, dock:0, done:false });
+    expect(handoff(1420,true,true,false)).toMatchObject({ flight:1, dock:1, done:true });
+});
+
+it('only switches poses behind the reduced motion fade', () => {
+    expect(handoff(0,false,true,true)).toMatchObject({ opacity:1, flight:0, dock:0 });
+    expect(handoff(80,false,true,true)).toMatchObject({ opacity:0, flight:1, dock:1 });
+    expect(handoff(160,true,false,true)).toMatchObject({ opacity:1, flight:1, dock:0, done:true });
 });
