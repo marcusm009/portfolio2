@@ -42,7 +42,7 @@ test('navigate the face net and return from the board', async ({ page, isMobile 
     expect(await openHome(page)).toBe('ready');
     const nav = page.getByRole('group', { name: 'Portfolio faces' });
     await expect(nav).toBeVisible();
-    await expect(nav.locator('button[data-face]')).toHaveCount(6);
+    await expect(nav.getByRole('button').and(nav.locator('[data-face]'))).toHaveCount(4);
     async function choose(slug: Section) {
         const button = nav.getByRole('button', { name: sections[slug][0], exact: true });
         if (isMobile) await button.tap();

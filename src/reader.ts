@@ -71,17 +71,21 @@ export function showProgress(panels: HTMLElement[], cleared: number) {
     bonuses.forEach(([title, copy], i) => {
         const [slug, label] = net[4 + i];
         const button = document.querySelector<HTMLButtonElement>(`[data-face="${slug}"]`)!;
-        const locked = cleared <= i;
-        const hint = `Beat Level ${i + 1} to unlock`;
-        button.textContent = label + (locked ? ' 🔒' : ' ✓');
-        button.title = locked ? hint : title;
-        button.setAttribute('aria-label', label + ' · ' + button.title);
+        button.hidden = cleared <= i;
+        const panel = panels[4 + i];
+        panel.querySelector('button')!.hidden = button.hidden;
+        const body = panel.querySelector('.reading')!;
+        if (button.hidden) {
+            body.replaceChildren();
+            return;
+        }
+        button.textContent = label + ' ✓';
+        button.title = title;
+        button.setAttribute('aria-label', label + ' · ' + title);
         const heading = document.createElement('h2');
         const text = document.createElement('p');
-        heading.textContent = locked ? label + ' locked' : title;
-        text.textContent = locked ? hint + '. Choose Play and land upright on the red ring.' : copy;
-        panels[4 + i].querySelector('.reading')!.replaceChildren(heading, text);
+        heading.textContent = title;
+        text.textContent = copy;
+        body.replaceChildren(heading, text);
     });
-    document.getElementById('progress')!.textContent = cleared === 2
-        ? 'Both caps unlocked' : `Beat Level ${cleared + 1} to unlock ${cleared ? 'Bottom' : 'Top'}`;
 }

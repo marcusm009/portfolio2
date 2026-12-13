@@ -62,13 +62,13 @@ test('About header fits the viewport with usable controls', async ({ page, isMob
     expect(await openHome(page)).toBe('ready');
     await expectReading(page, 'about');
     const height = await page.locator('#toolbar').evaluate(el => el.getBoundingClientRect().bottom);
-    expect(height).toBeLessThanOrEqual(isMobile ? 135 : 201);
+    expect(height).toBeLessThanOrEqual(isMobile ? 132 : 160);
     const heading = page.locator('main > h1');
     await expect(heading).toBeInViewport({ ratio: 1 });
     if (isMobile) expect(await heading.innerText()).toMatch(/Marcus Mills\s+Software Engineer/);
-    await expect(page.locator('#progress')).toContainText('Beat Level 1');
-    const controls = page.locator('#plain, #jump button');
-    await expect(controls).toHaveCount(9);
+    await expect(page.locator('#jump')).not.toContainText(/Beat Level|unlock/i);
+    const controls = page.locator('#plain, #jump button:visible');
+    await expect(controls).toHaveCount(7);
     for (const control of await controls.all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
         const box = (await control.boundingBox())!;
