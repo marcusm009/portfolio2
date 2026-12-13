@@ -17,3 +17,11 @@ it('accumulates small upward steps from the peak and ignores jitter', () => {
 it('requires fresh downward travel after revealing and resets on Home', () => {
     expect(trace(400, 390, 380, 403, 404, 0)).toEqual([true, false, false, false, true, false]);
 });
+
+it('uses the compact divider height for both thresholds', () => {
+    const start = { hidden: false, anchor: 0 };
+    expect(headroom(start, 155, 132).hidden).toBe(false);
+    const hidden = headroom(start, 156, 132);
+    expect(hidden.hidden).toBe(true);
+    expect(headroom(hidden, 148, 132).hidden).toBe(false);
+});
