@@ -1,3 +1,4 @@
+import { headroom } from './headroom';
 import { adjacent, flightMs, handoff, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
 import { gestures } from './gestures';
 import { plainPath } from './faces';
@@ -9,10 +10,29 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     const bodies = panels.map(panel => panel.querySelector<HTMLElement>('.reading')!);
     const stage = document.getElementById('stage')!;
     const toolbar = document.getElementById('toolbar')!;
+    let headerHeight = 0;
+    let header = { hidden: false, anchor: 0 };
+    function showHeader() {
+        header = { hidden: false, anchor: scene.querySelector('#page')?.scrollTop ?? 0 };
+        document.body.classList.remove('header-hidden');
+    }
+    const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
+    for (const control of [toolbar, plain]) control.addEventListener('focusin', showHeader, options);
+    for (const body of bodies) {
+        body.addEventListener('scroll', () => {
+            if (body.id !== 'page' || toolbar.contains(document.activeElement) || plain === document.activeElement) return;
+            const top = Math.min(body.scrollTop, body.scrollHeight - body.clientHeight);
+            header = headroom(header, top, headerHeight);
+            document.body.classList.toggle('header-hidden', header.hidden);
+        }, options);
+    }
     // Move the whole projection (canvas and HTML) together. Keep the backing
     // buffer fixed during travel, including when the board has a side rail.
     const layout = new ResizeObserver(() => {
         const bounds = scene.getBoundingClientRect();
+        headerHeight = bounds.top + toolbar.offsetHeight;
+        document.body.style.setProperty('--header', headerHeight + 'px');
+        showHeader();
         const slot = bounds.height - toolbar.offsetHeight;
         stage.style.setProperty('--dx', ((bounds.width-stage.offsetWidth)/2-stage.offsetLeft) + 'px');
         stage.style.setProperty('--dy', (bounds.height-slot/2-stage.offsetHeight/2-stage.offsetTop) + 'px');
@@ -21,7 +41,11 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     layout.observe(scene);
     layout.observe(stage);
     layout.observe(toolbar);
-    options.signal?.addEventListener('abort', () => layout.disconnect());
+    options.signal?.addEventListener('abort', () => {
+        layout.disconnect();
+        document.body.style.removeProperty('--header');
+        showHeader();
+    });
     let elapsed = 0, flight = 0, source = 0, leaving = false;
     function dock(index: number, value: number) {
         scene.style.setProperty('--dock', String(value));
@@ -33,7 +57,6 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         elapsed = flight = 0;
     }
     const button = document.querySelector<HTMLButtonElement>('#unlock')!;
-    const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
     const buttons = net.map(([slug,,x,y]) => {
         const cell = document.querySelector<HTMLButtonElement>(`[data-face="${slug}"]`)!;
         cell.style.gridArea = `${y} / ${x}`;
@@ -61,6 +84,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             if (current) bodies[i].id = 'page';
             else bodies[i].removeAttribute('id');
         });
+        showHeader();
         button.hidden = kind === 'play';
         button.disabled = kind !== 'page';
 

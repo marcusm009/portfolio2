@@ -22,9 +22,14 @@ for (const mode of ['camera','roll']) {
                         if (dock > 0) {
                             const a = panel.getBoundingClientRect(), b = body.getBoundingClientRect();
                             const css = getComputedStyle(body);
+                            // The docked scrollport extends behind the header. Its extra
+                            // padding must place the article at the same projected origin.
+                            const top = body.id === 'page'
+                                ? b.top + parseFloat(css.paddingTop) - parseFloat(getComputedStyle(document.documentElement).fontSize)
+                                : b.top;
                             frames.push({
-                                dock, width: b.width, top: b.top, scroll: body.scrollTop - scroll,
-                                error: Math.max(...(['left','right','top','bottom'] as const).map(key =>
+                                dock, width: b.width, top, scroll: body.scrollTop - scroll,
+                                error: Math.max(Math.abs(a.top - top), ...(['left','right','bottom'] as const).map(key =>
                                     Math.abs(a[key] - b[key]))),
                                 color: css.backgroundColor, opacity: css.opacity,
                                 canvas: Number(getComputedStyle(document.querySelector('canvas')!).opacity),
