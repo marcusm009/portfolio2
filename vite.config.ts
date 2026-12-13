@@ -5,6 +5,17 @@ export default defineConfig({
     base: process.env.VITE_BASE || '/',
     plugins: [{
         name: 'portfolio-content',
+        configurePreviewServer(server) {
+            // Match production directory redirects before Vite falls back to the SPA.
+            const paths = new Set(['about', 'projects', 'contact'].map(slug => server.config.base + slug));
+            server.middlewares.use((req, res, next) => {
+                const url = req.url ?? '';
+                const path = url.split('?')[0];
+                if (!paths.has(path)) return next();
+                res.writeHead(301, { Location: path + '/' + url.slice(path.length) });
+                res.end();
+            });
+        },
         writeBundle({ dir }) {
             // Public files bypass Vite's HTML path rewriting.
             const base = process.env.VITE_BASE || '/';
