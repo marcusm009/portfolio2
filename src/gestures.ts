@@ -1,35 +1,42 @@
 import { intent } from './reveal-state';
 
-export function gestures(page: HTMLElement, step: (direction: number) => void, options: AddEventListenerOptions) {
+export function gestures(scene: HTMLElement, step: (direction: number) => void, options: AddEventListenerOptions) {
     const gate = intent();
-    function scroll(delta: number) {
+    const current = () => scene.querySelector<HTMLElement>('#page');
+    function scroll(page: HTMLElement, delta: number) {
         const edge = delta > 0 ? page.scrollTop + page.clientHeight >= page.scrollHeight - 1 : page.scrollTop <= 1;
         const direction = gate.push(performance.now(), delta, edge);
         if (direction) step(direction);
         return edge;
     }
     window.addEventListener('wheel', e => {
-        if (page.hidden) {
+        const page = current();
+        if (!page) {
             gate.push(performance.now(), 0, false);
             return;
         }
-        if (!e.ctrlKey && page.contains(e.target as Node)) scroll(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? page.clientHeight : 1));
+        if (!e.ctrlKey && page.contains(e.target as Node)) scroll(page, e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? page.clientHeight : 1));
     }, { ...options, passive: true });
     let y = 0;
     // A swipe that starts inside the article must finish scrolling it first.
     let atTop = false, atBottom = false;
-    page.addEventListener('touchstart', e => {
+    scene.addEventListener('touchstart', e => {
+        const page = current();
+        if (!page || !page.contains(e.target as Node)) return;
         y = e.touches[0].clientY;
         atTop = e.touches.length === 1 && page.scrollTop <= 1;
         atBottom = e.touches.length === 1 && page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
     }, options);
-    page.addEventListener('touchmove', e => {
+    scene.addEventListener('touchmove', e => {
+        const page = current();
+        if (!page || !page.contains(e.target as Node)) return;
         const next = e.touches[0].clientY;
-        if (next < y ? atBottom : atTop) scroll(y - next);
+        if (next < y ? atBottom : atTop) scroll(page, y - next);
         y = next;
     }, { ...options, passive: true });
     window.addEventListener('keydown', e => {
-        if (page.hidden || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+        const page = current();
+        if (!page || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
         if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
         const down = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey);
         const up = e.key === 'PageUp' || (e.key === ' ' && e.shiftKey);
@@ -37,7 +44,7 @@ export function gestures(page: HTMLElement, step: (direction: number) => void, o
         e.preventDefault();
         if (down || up) {
             const direction = down ? 1 : -1;
-            if (!e.repeat && scroll(direction * 64)) return;
+            if (!e.repeat && scroll(page, direction * 64)) return;
             page.scrollTop += direction * page.clientHeight * .9;
         } else if (e.key === 'Home' || e.key === 'End') {
             page.scrollTop = e.key === 'Home' ? 0 : page.scrollHeight;

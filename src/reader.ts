@@ -1,16 +1,15 @@
 import { net } from './reveal-state';
 
 export function createPanels() {
+    const template = document.querySelector<HTMLTemplateElement>('#reader')!;
     return net.map(([slug,label]) => {
         const panel = document.createElement('section');
         const source = document.getElementById('section-' + slug) ?? document.createElement('section');
         const toggle = document.createElement('button');
         toggle.textContent = 'Expand';
         toggle.setAttribute('aria-expanded', 'false');
-        const body = document.createElement('div');
-        body.className = 'reading';
-        body.tabIndex = 0;
-        body.setAttribute('role', 'region');
+        const body = template.content.firstElementChild!.cloneNode(false) as HTMLElement;
+        body.removeAttribute('id');
         body.setAttribute('aria-label', label);
         body.append(...Array.from(source.children, child => child.cloneNode(true)));
         panel.append(toggle, body);

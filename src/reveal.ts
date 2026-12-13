@@ -1,4 +1,4 @@
-import { adjacent, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
+import { adjacent, flightMs, handoff, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
 import { gestures } from './gestures';
 import { plainPath } from './faces';
 import type { revealCamera } from './reveal-camera';
@@ -6,8 +6,33 @@ import type { revealCamera } from './reveal-camera';
 export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCamera>,
     play: (active: boolean) => void, transition: () => void, options: AddEventListenerOptions) {
     const scene = document.querySelector<HTMLElement>('.scene')!;
-    const page = document.getElementById('page')!;
-    const button = document.getElementById('unlock')!;
+    const bodies = panels.map(panel => panel.querySelector<HTMLElement>('.reading')!);
+    const stage = document.getElementById('stage')!;
+    const toolbar = document.getElementById('toolbar')!;
+    // Move the whole projection (canvas and HTML) together. Keep the backing
+    // buffer fixed during travel, including when the board has a side rail.
+    const layout = new ResizeObserver(() => {
+        const bounds = scene.getBoundingClientRect();
+        const slot = bounds.height - toolbar.offsetHeight;
+        stage.style.setProperty('--dx', ((bounds.width-stage.offsetWidth)/2-stage.offsetLeft) + 'px');
+        stage.style.setProperty('--dy', (bounds.height-slot/2-stage.offsetHeight/2-stage.offsetTop) + 'px');
+        stage.style.setProperty('--fit', String(Math.min(1,slot/stage.offsetHeight)));
+    });
+    layout.observe(scene);
+    layout.observe(stage);
+    layout.observe(toolbar);
+    options.signal?.addEventListener('abort', () => layout.disconnect());
+    let elapsed = 0, flight = 0, source = 0, leaving = false;
+    function dock(index: number, value: number) {
+        scene.style.setProperty('--dock', String(value));
+        panels[index].style.setProperty('--dock', String(value));
+    }
+    function begin(fromPage: boolean) {
+        source = target;
+        leaving = fromPage;
+        elapsed = flight = 0;
+    }
+    const button = document.querySelector<HTMLButtonElement>('#unlock')!;
     const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
     const buttons = net.map(([slug,,x,y]) => {
         const cell = document.querySelector<HTMLButtonElement>(`[data-face="${slug}"]`)!;
@@ -23,16 +48,21 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     let target = 0;
     let pending: number | undefined;
     let motion: 'read' | 'open' | undefined;
-    const pause = gestures(page, direction => {
+    const pause = gestures(scene, direction => {
         const next = adjacent(state.face,direction);
         if (next !== undefined) select(next);
     }, options);
 
     function display(kind: 'read' | 'open' | 'play' | 'page') {
         scene.dataset.view = kind;
-        page.hidden = kind !== 'page';
-        panels.forEach(panel => { panel.inert = kind !== 'play'; });
-        button.hidden = kind === 'play' || kind === 'open';
+        panels.forEach((panel,i) => {
+            const current = kind === 'page' && target === i;
+            panel.inert = kind !== 'play' && !current;
+            if (current) bodies[i].id = 'page';
+            else bodies[i].removeAttribute('id');
+        });
+        button.hidden = kind === 'play';
+        button.disabled = kind !== 'page';
 
         buttons.forEach((cell,i) => {
             if (i === target && (kind === 'read' || kind === 'page')) cell.setAttribute('aria-current','page');
@@ -43,6 +73,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         transition();
         state = unlock(state);
         motion = 'open';
+        begin(true);
         display(motion);
         camera.open();
     }
@@ -51,17 +82,14 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         if (pending !== undefined) {
             const next = pending;
             pending = undefined;
-            state = { ...state, face: target };
+            state = { ...state, face: target, playing: false };
             select(next);
             return;
         }
         state = visit(state,target);
         if (state.playing) return open();
-        const source = panels[target].querySelector('.reading')!;
-        page.replaceChildren(...Array.from(source.children, child => child.cloneNode(true)));
-        page.setAttribute('aria-label',net[target][1]);
+        const page = bodies[target];
         display('page');
-        page.scrollTop = 0;
         if (focus) page.focus({preventScroll:true});
     }
     function select(index: number, startup = false) {
@@ -70,17 +98,27 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             return;
         }
         if (!startup && index !== state.face) transition();
+        const board = state.playing;
+        motion = 'read';
+        begin(!board);
         target = index;
         const hash = '#' + net[index][0];
         if (location.hash !== hash && (!startup || location.hash)) history.replaceState(history.state,'',hash);
         plain.href = import.meta.env.BASE_URL + plainPath(index);
-        const snap = startup || state.playing || index === state.face;
-        if (state.playing) play(false);
-        motion = 'read';
+        const snap = startup || (!board && index === state.face);
+        if (board) {
+            camera.approach(index, mode);
+            play(false);
+            camera.advance(0,false);
+        } else {
+            if (index !== source) bodies[index].scrollTop = 0;
+            camera.read(index,state.face,mode,snap);
+        }
         display(motion);
-        camera.read(index,state.face,mode,snap);
-        if (snap) landed(!startup);
-        else pause();
+        if (snap) {
+            dock(index,1);
+            landed(!startup);
+        } else pause();
     }
     buttons.forEach((cell,i) => {
         cell.addEventListener('click', () => select(i), options);
@@ -90,10 +128,11 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             buttons[neighbor(i, event.key)]?.focus();
         }, options);
     });
-    page.addEventListener('keydown', event => {
-        if (event.key === 'Escape') buttons[target].focus();
+    scene.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && event.target === bodies[target]) buttons[target].focus();
     }, options);
     button.addEventListener('click', () => {
+        if (motion) return;
         pending = undefined;
         open();
     }, options);
@@ -109,7 +148,20 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             if (!motion && !state.playing) camera.read(target,target,mode,true);
         },
         advance(dt: number, reduced: boolean) {
-            if (!camera.advance(dt,reduced)) return;
+            if (!motion) return;
+            elapsed += Math.min(dt, reduced ? 24 : 50);
+            const frame = handoff(elapsed, leaving, motion === 'read', reduced);
+            stage.style.opacity = String(frame.opacity);
+            const board = !leaving ? 1 - frame.flight : motion === 'open' ? frame.flight : 0;
+            scene.style.setProperty('--board', String(board*board*(3-2*board)));
+            if (frame.flight > flight) {
+                if (leaving) dock(source,0);
+                camera.advance((frame.flight - flight) * flightMs, frame.flight === 1);
+                flight = frame.flight;
+            }
+            if (!flight && leaving) dock(source,frame.dock);
+            if (flight === 1 && motion === 'read') dock(target,frame.dock);
+            if (!frame.done) return;
             if (motion === 'read') landed(true);
             else {
                 motion = undefined;
