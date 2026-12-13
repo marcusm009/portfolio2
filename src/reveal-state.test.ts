@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adjacent, framing, initial, intent, modeFor, net, order, route, unlock, visit } from './reveal-state';
+import { adjacent, handoff, framing, initial, intent, modeFor, neighbor, net, order, route, unlock, visit } from './reveal-state';
 import { faces } from './faces';
 
 it('maps physical faces and aliases to a sideways T', () => {
@@ -12,6 +12,14 @@ it('maps physical faces and aliases to a sideways T', () => {
     expect(route('#video')).toBe(3);
     expect(route('#missing')).toBe(-1);
 });
+it('moves focus along the net without jumping empty cells', () => {
+    expect(neighbor(0, 'ArrowUp')).toBe(4);
+    expect(neighbor(4, 'ArrowDown')).toBe(0);
+    expect(neighbor(0, 'ArrowLeft')).toBe(3);
+    expect(neighbor(1, 'ArrowRight')).toBe(2);
+    expect(neighbor(5, 'ArrowLeft')).toBe(-1);
+});
+
 it('walks both ways without wrapping or counting caps', () => {
     expect(order).toEqual([0,3,1,2]);
     order.forEach((id,i) => {
@@ -37,13 +45,18 @@ it('prefers valid URL then saved mode then build then camera', () => {
     expect(modeFor('?transition=no', 'bad', 'roll')).toBe('roll');
     expect(modeFor('', 'bad', 'ROLL')).toBe('camera');
 });
-it('covers both axes with the long side aligned to the viewport', () => {
+it('covers portrait and fits the upright panel in landscape', () => {
     for (const aspect of [.3,.8,1,1.5,3]) for (const cap of [true,false]) {
-        const {wide,radius} = framing(aspect,cap,.84,aspect < 1);
-        expect(wide).toBe(aspect > 1);
+        const {radius} = framing(aspect,cap,.84,aspect < 1);
         const h = 2 * (radius - (cap ? 1 : .5)) * Math.tan(.42) / Math.min(1,aspect);
-        expect(h).toBeLessThan(cap || wide ? .95 : 1.95);
-        expect(h * aspect).toBeLessThan(cap || !wide ? .95 : 1.95);
+        const height = cap ? .95 : 1.95;
+        if (aspect > 1) {
+            expect(h).toBeGreaterThan(height);
+            expect(h * aspect).toBeGreaterThan(.95);
+        } else {
+            expect(h).toBeLessThan(height);
+            expect(h * aspect).toBeLessThan(.95);
+        }
     }
 });
 it('requires fresh edge intent and suppresses long momentum tails', () => {
@@ -56,4 +69,22 @@ it('requires fresh edge intent and suppresses long momentum tails', () => {
     expect(gate.push(700,80,true)).toBe(0);
     for (let t=800;t<1600;t+=100) expect(gate.push(t,80,true)).toBe(0);
     expect(gate.push(1800,80,true)).toBe(1);
+});
+
+it('reverses the same docking curve with the lens stationary', () => {
+    for (let ms = 0; ms <= 1100; ms += 10) {
+        const incoming = handoff(ms,false,true,false);
+        const outgoing = handoff(1100-ms,true,false,false);
+        expect(incoming.dock).toBeCloseTo(outgoing.dock);
+        expect(incoming.flight).toBeCloseTo(1-outgoing.flight);
+        if (incoming.dock) expect(incoming.flight).toBe(1);
+    }
+    expect(handoff(710,true,true,false)).toMatchObject({ flight:.5, dock:0, done:false });
+    expect(handoff(1420,true,true,false)).toMatchObject({ flight:1, dock:1, done:true });
+});
+
+it('only switches poses behind the reduced motion fade', () => {
+    expect(handoff(0,false,true,true)).toMatchObject({ opacity:1, flight:0, dock:0 });
+    expect(handoff(80,false,true,true)).toMatchObject({ opacity:0, flight:1, dock:1 });
+    expect(handoff(160,true,false,true)).toMatchObject({ opacity:1, flight:1, dock:0, done:true });
 });

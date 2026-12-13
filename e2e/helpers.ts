@@ -28,3 +28,18 @@ export async function expectReading(page: Page, slug: Section) {
     await expect(reader).toBeVisible();
     await expect(reader).toContainText(content);
 }
+
+// Check the projection matrix as well as the visible heading.
+export async function expectUpright(page: Page, label: string) {
+    const panel = page.locator(`.face:not([hidden]):has(.reading[aria-label="${label}"])`);
+    await expect.poll(() => panel.evaluate(element => {
+        // Ignore the percentage translation that centers the panel.
+        const projection = (element as HTMLElement).style.transform.match(/matrix3d\(.+\)/);
+        if (!projection) return null;
+        const { a, b, c, d } = new DOMMatrix(projection[0]);
+        return {
+            right: a > 0 && Math.abs(b) < .001 * a,
+            down: d > 0 && Math.abs(c) < .001 * d,
+        };
+    }), { timeout: 5000 }).toEqual({ right: true, down: true });
+}

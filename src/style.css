@@ -30,8 +30,23 @@ body:is([data-state=ready], [data-state=loading], [data-state=lost]) {
   height: 100dvh;
   overflow: hidden;
 }
-main { min-height: 0; }
-#stage { position: absolute; inset: 0; }
+main { min-height: 0; position: relative; }
+body:not([data-state=ready]) .scene { visibility: hidden; }
+#renderCanvas:focus-visible { outline-offset: -4px; }
+#stage { position: absolute; inset: 218px 0 154px; }
+.scene:not([data-view=play]) #stage {
+  --center: calc(1 - var(--board, 0));
+  transform: translate(calc(var(--dx) * var(--center)), calc(var(--dy) * var(--center)))
+    scale(calc(1 - (1 - var(--fit)) * var(--center) * (1 - var(--dock, 0))));
+}
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: black;
+  opacity: var(--dock, 0);
+}
+canvas { opacity: calc(1 - var(--dock, 0)); }
 button {
   background: #202020;
   color: white;
@@ -45,7 +60,7 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: red; }
-button:focus-visible { position: relative; z-index: 1; box-shadow: 0 0 0 2px black; }
+button:focus-visible { position: relative; z-index: 1; outline: 3px solid white; outline-offset: -4px; }
 button:active, button[aria-current], button[aria-pressed=true], #unlock, .face button {
   background: var(--action);
   border-color: red;
@@ -70,24 +85,37 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #progress { grid-area: 1 / 3 / 2 / 5; align-self: center; padding-left: 6px; font-size: 13px; }
 #sound { grid-area: 3 / 4; }
 #unlock { grid-area: 3 / 3; }
-#page {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  position: relative;
-  z-index: 1;
+.face:not(.expanded) .reading {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   max-width: none;
-  padding: 1rem max(5%, (100% - 44rem) / 2) 4rem;
+  margin: 0;
+  padding: 1rem 5% 4rem;
   font: 400 clamp(1rem, 1.4vw, 1.16rem)/1.65 var(--body);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #000;
+  background: black;
+  touch-action: pan-y pinch-zoom;
   outline-offset: -4px;
+  scrollbar-width: none;
 }
-#page > h2 { margin-top: .5rem; }
-
-.scene:not([data-view=play]) :is(#explored, #controls, #feedback, #view, #objective),
-.scene[data-view=page] .face { display: none; }
+.face:not(.expanded) .reading > h2 { margin-top: .5rem; }
+/* Reserve the scroll range when a tall face unfolds from a shorter reader. */
+.face:not(.expanded) .reading::after {
+  content: "";
+  display: block;
+  height: max(0px, var(--extra, 0px));
+}
+#unlock { opacity: calc(1 - var(--board, 0)); }
+.scene:not([data-view=play]) .face button { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-view=play] :is(#controls, #feedback, #objective, #view, #explored, .face button) {
+    animation: appear .2s ease-out;
+  }
+  @keyframes appear { from { opacity: 0; } }
+}
+.scene:not([data-view=play]) :is(#explored, #controls, #feedback, #view, #objective) { display: none; }
 .scene:not([data-view=play]) canvas { pointer-events: none; }
 #fallback { max-width: 42rem; }
 #fallback dl > div { padding: .7em .85em; background: #202020; }
@@ -99,20 +127,19 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   top: 50%;
   left: 50%;
   overflow: hidden;
-  background: #080808;
+  background: black;
   box-sizing: border-box;
-  padding: 16px;
-  font: 400 26px/1.45 var(--body);
-  border: 8px solid red;
 }
-.scene[data-view=play] .face:not(.expanded) {
-  background: #970000;
-  border-width: 18px;
+.face:not(.expanded) button {
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+  font-size: 1.5rem;
 }
-.scene[data-view=play] .face:not(.expanded) .reading { background: #111; }
-.face:not([hidden]) { display: flex; flex-direction: column; }
-.face button { flex: none; align-self: end; padding-inline: 1em; font-size: 1em; }
-.face .reading {
+.face.expanded { padding: 16px; border: 8px solid red; }
+.face.expanded:not([hidden]) { display: flex; flex-direction: column; }
+.face.expanded button { flex: none; align-self: end; padding-inline: 1em; font-size: 1em; }
+.face.expanded .reading {
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -123,9 +150,6 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   padding: .5em;
   margin: .4em auto 0;
 }
-.face .reading > h2:first-child { margin-top: 0; }
-.face :is(figcaption, .skills) { font-size: .92em; }
-.face:not(.expanded) :is(.portrait, .logo) { float: none; margin: 0; }
 .face.expanded {
   position: fixed;
   z-index: 4;
@@ -146,29 +170,38 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   font-size: 13px;
   text-align: center;
 }
-#status { inset: 0; z-index: 4; display: grid; place-items: center; background: black; }
+[data-state=fallback] #status { display: none; }
+#status { inset: 4rem 0 0; z-index: 4; display: grid; place-items: center; background: black; }
 #status:empty, #feedback:empty { display: none; }
 #controls, #view {
   position: absolute;
   z-index: 2;
   display: flex;
-  gap: 5px;
+  gap: 8px;
   border: none;
   padding: 0;
   margin: 0;
 }
-#view { top: 160px; right: 50%; transform: translateX(50%); }
+#view {
+  top: 160px;
+  right: 50%;
+  transform: translateX(50%);
+  width: max-content;
+  max-width: calc(100% - 12px);
+}
+#view button { overflow-wrap: normal; }
 #hints {
-  position: absolute;
-  right: 0;
-  top: 48px;
+  color: white;
+  max-height: 85dvh;
   box-sizing: border-box;
   background: #202020;
   border: 1px solid red;
-  width: min(242px, 84vw);
+  width: min(320px, 90vw);
   padding: 10px;
   font-size: 14px;
 }
+#hints::backdrop { background: #000b; }
+#dismiss { display: block; margin: 0 0 8px auto; }
 #clear { display: block; margin-top: 8px; }
 #controls {
   bottom: max(10px, env(safe-area-inset-bottom));
@@ -199,21 +232,25 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
     from { background: var(--action); box-shadow: 0 0 40px red; }
   }
 }
-.scene[data-view=play] #stage { inset: 218px 0 154px; }
 @media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
-  .scene[data-view=play] #toolbar {
+  #toolbar {
+    --travel: var(--board, 0);
+    --rail: clamp(270px, 30vw, 380px);
     position: absolute;
-    left: 0;
-    top: 0;
-    width: clamp(270px, 30vw, 380px);
-    background: transparent;
-    border: 0;
+    inset: 0 0 auto;
+    background: rgb(0 0 0 / calc(1 - var(--travel)));
+    border-color: rgb(255 0 0 / calc(1 - var(--travel)));
+    pointer-events: none;
   }
-  .scene[data-view=play] #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
+  #jump {
+    pointer-events: auto;
+    width: calc(27rem + (var(--rail) - 27rem) * var(--travel));
+    transform: translateX(calc((50% + 6px - 50vw) * var(--travel)));
+  }
+  #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
   #view { top: 8px; right: 8px; transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
   #view button { font-size: 13px; }
-  #hints { top: 100px; max-height: calc(100dvh - 160px); overflow: auto; }
   #objective, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
   #objective { top: 155px; bottom: auto; }
   #feedback { top: 194px; }
@@ -224,7 +261,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #controls { bottom: 4px; }
 }
 @media (orientation: portrait) and (max-height: 660px) {
-  .scene[data-view=play] #stage { inset: 205px 0 116px; }
+  #stage { inset: 205px 0 116px; }
   #controls { grid-template-columns: repeat(4, 44px); }
   #reset { grid-column: 4; grid-row: 1 / 3; padding: 0; font-size: 12px; }
   #objective { bottom: 8px; max-width: calc(100% - 236px); }

@@ -1,17 +1,16 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Quaternion as Q, Vector3 as V, Camera, type ArcRotateCamera, type Mesh, type Scene } from './babylon';
-import { framing, type Mode } from './reveal-state';
+import { flightMs, framing, type Mode } from './reveal-state';
 import { home } from './navigation';
 
 const quarter = Math.PI / 2;
 const center = new V(0, 6, 0);
 const forward = new V(0, 0, 1);
 
-// Pose of the viewer in prism coordinates. Twist around the sight line
-// to put the long edge across wide screens without changing the face normal.
-function pose(index: number, wide: boolean) {
+// Match the panel axes at every aspect ratio. Only the distance depends on viewport size.
+function pose(index: number) {
     return index >= 4 ? Q.RotationAxis(V.Right(), index === 4 ? quarter : -quarter)
-        : Q.RotationYawPitchRoll(-index * quarter, 0, wide ? quarter : 0);
+        : Q.RotationAxis(V.Up(), -index * quarter);
 }
 
 export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
@@ -22,7 +21,7 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
     let elapsed = 0;
     let draw: ((t: number) => void) | undefined;
     const fit = (id: number) => framing(scene.getEngine().getAspectRatio(orbit), id >= 4, orbit.fov,
-        orbit.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED);
+        orbit.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED, true);
 
     function place(rotation: Q, radius: number, target = center) {
         eye.rotationQuaternion!.copyFrom(rotation);
@@ -32,14 +31,14 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
         scene.activeCamera = eye;
         if (snap) {
             mesh.position.copyFrom(center);
-            block.copyFrom(pose(id, fit(id).wide).conjugate());
+            block.copyFrom(pose(id).conjugate());
         }
         const start = block.clone();
         const fixedEye = eye.rotationQuaternion!.clone();
         elapsed = 0;
         draw = t => {
             const end = fit(id);
-            const relative = Q.Slerp(pose(from,end.wide), pose(id,end.wide), t);
+            const relative = Q.Slerp(pose(from), pose(id), t);
             const radius = fit(from).radius * (1-t) + end.radius * t + 3.4 * Math.sin(Math.PI*t);
             if (snap || mode === 'camera') {
                 place(start.multiply(relative), radius, mesh.position);
@@ -49,6 +48,24 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
             }
         };
         if (snap) advance(0,true);
+    }
+    // Capture the actual orbit and last landing before gameplay resets the board.
+    function approach(id: number, mode: Mode) {
+        const origin = mesh.position.clone();
+        const start = block.clone();
+        const rotation = Q.FromRotationMatrix(orbit.getWorldMatrix());
+        const offset = mesh.position.subtract(orbit.target);
+        const radius = orbit.radius;
+        scene.activeCamera = eye;
+        elapsed = 0;
+        draw = t => {
+            const fixed = mode === 'roll';
+            const direction = fixed ? rotation : Q.Slerp(rotation, start.multiply(pose(id)), t);
+            block.copyFrom(fixed ? Q.Slerp(start, rotation.multiply(pose(id).conjugate()), t) : start);
+            V.LerpToRef(origin, center, t, mesh.position);
+            place(direction, radius * (1-t) + fit(id).radius * t,
+                mesh.position.subtract(offset.scale(1-t)));
+        };
     }
     function open() {
         Object.assign(orbit, home);
@@ -75,11 +92,11 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
         eye.fovMode = orbit.fovMode;
         if (!draw) return false;
         elapsed += dt;
-        const t = snap ? 1 : Math.min(1, elapsed / 780);
+        const t = snap ? 1 : Math.min(1, elapsed / flightMs);
         draw(t*t*(3-2*t));
         if (t < 1) return false;
         draw = undefined;
         return true;
     }
-    return { read, open, advance };
+    return { read, approach, open, advance };
 }

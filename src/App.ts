@@ -217,8 +217,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         nav.focus({ ...home, radius: level ? 10.5 : 7.5 });
     };
+    const help = document.getElementById('help')!;
+    const hints = document.querySelector<HTMLDialogElement>('#hints')!;
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
+        if (!active) hints.close();
+        canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
         if (active) {
             focus();
@@ -242,6 +246,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         box.reset();
         refreshProgress();
         focus();
+        canvas.focus({ preventScroll: true });
     }
     switchLevel.addEventListener('click', () => {
         if (cleared) loadLevel(1 - level);
@@ -253,20 +258,25 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }, options);
     });
     document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(); }, options);
-    const help = document.getElementById('help')!;
-    const hints = document.getElementById('hints')!;
+    document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
+    hints.addEventListener('close', () => {
+        help.setAttribute('aria-expanded', 'false');
+        // Native dialog focus restoration precedes this queued event. The user
+        // may already be pressing Space on another control by the time it runs.
+        if (tour.playing && (document.activeElement === document.body || document.activeElement === canvas)) {
+            help.focus({ preventScroll: true });
+        }
+    }, options);
     document.getElementById('clear')!.addEventListener('click', () => {
         cleared = 0;
         settings.saveProgress(0);
         loadLevel(0);
-        hints.hidden = true;
-        help.setAttribute('aria-expanded', 'false');
-        help.focus();
+        hints.close();
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
     help.addEventListener('click', () => {
-        hints.hidden = !hints.hidden;
-        help.setAttribute('aria-expanded', String(!hints.hidden));
+        hints.showModal();
+        help.setAttribute('aria-expanded', 'true');
     }, options);
     scene.onDisposeObservable.addOnce(() => {
         view.disabled = controls.disabled = true;
@@ -295,7 +305,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     });
 
     window.addEventListener('keydown', event => {
-        if (!tour.playing || reader.expanded || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+        if (!tour.playing || hints.open || reader.expanded || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('.face,input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {

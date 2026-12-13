@@ -1,0 +1,156 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectReading, expectUpright, openHome } from './helpers';
+
+async function activate(button: Locator, mobile: boolean) {
+    await expect(button).toBeVisible();
+    await expect(button).toBeEnabled();
+    if (mobile) await button.tap();
+    else await button.press('Enter');
+}
+
+async function reload(page: Page) {
+    await page.reload({ waitUntil: 'commit' });
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'ready');
+}
+
+test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
+    const problems: string[] = [];
+    page.on('request', request => {
+        if (/world_elevation_map|skybox/i.test(request.url())) problems.push(request.url());
+    });
+    page.on('response', response => {
+        if (response.status() === 404) problems.push(response.url());
+    });
+    expect(await openHome(page)).toBe('ready');
+    await page.waitForLoadState('load');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('.scene')).toHaveCSS('background-image', /radial-gradient.*rgb\(81, 9, 9\).*linear-gradient.*rgb\(0, 0, 0\)/);
+    await expect(page.locator('#jump [aria-current]')).toHaveCSS('background-color', 'rgb(204, 0, 0)');
+    for (const selector of ['#page', '#page h2:first-of-type', '#jump button']) {
+        const ratios = await page.locator(selector).evaluateAll(elements => {
+            function luminance(rgb: string) {
+                const [r,g,b] = rgb.match(/\d+/g)!.map(value => {
+                    const c = Number(value) / 255;
+                    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+                });
+                return .2126*r + .7152*g + .0722*b;
+            }
+            return elements.map(element => {
+                const style = getComputedStyle(element);
+                const a = luminance(style.color), b = luminance(style.backgroundColor);
+                return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+            });
+        });
+        expect(ratios.length).toBeGreaterThan(0);
+        expect(Math.min(...ratios), selector).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(problems).toEqual([]);
+});
+
+test('sound requires interaction and remembers both settings', async ({ page, isMobile }) => {
+    await page.addInitScript(() => {
+        window.AudioContext = class extends AudioContext {
+            constructor() {
+                super();
+                document.documentElement.dataset.audio = 'started';
+            }
+        };
+    });
+    expect(await openHome(page)).toBe('ready');
+    const sound = page.locator('#sound');
+    async function check(enabled: boolean) {
+        await expect(sound).toHaveAccessibleName(enabled ? 'Sound on' : 'Sound off');
+        await expect(sound).toHaveAttribute('aria-pressed', String(enabled));
+    }
+    await check(false);
+    for (const enabled of [true, false]) {
+        await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
+        await activate(sound, isMobile);
+        await check(enabled);
+        await expect(page.locator('html')).toHaveAttribute('data-audio', 'started');
+        await reload(page);
+        await check(enabled);
+    }
+    await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
+});
+
+test('solve both levels, persist cap unlocks and clear progress', async ({ page, isMobile }) => {
+    test.setTimeout(150_000);
+    expect(await openHome(page)).toBe('ready');
+    const top = page.locator('[data-face=top]');
+    const bottom = page.locator('[data-face=bottom]');
+    async function caps(count: number) {
+        await expect(top).toBeVisible();
+        await expect(bottom).toBeVisible();
+        await expect(top).toHaveText(count ? 'Top ✓' : 'Top 🔒');
+        await expect(bottom).toHaveText(count === 2 ? 'Bottom ✓' : 'Bottom 🔒');
+    }
+    await caps(0);
+    await activate(page.locator('#unlock'), isMobile);
+    await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    await expect(page.locator('#level')).toBeDisabled();
+    await expect(page.locator('[data-roll]')).toHaveCount(4);
+    for (const button of await page.locator('[data-roll]').all()) {
+        const rect = await button.boundingBox();
+        expect(Math.min(rect!.width, rect!.height)).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    for (const [index, moves] of ['dwd', 'dwwdwwdd'].entries()) {
+        if (index) await activate(page.locator('#level'), isMobile);
+        await expect(page.locator('#objective')).toContainText('Level ' + (index + 1));
+        for (const key of moves) {
+            if (isMobile) await page.locator('#' + key).tap();
+            else await page.keyboard.press(key);
+            // Wait for the renderer to settle each roll, even on software WebGL.
+            await expect(page.locator('#d')).toBeEnabled();
+        }
+        await caps(index + 1);
+        await expect(page.locator('#feedback')).toContainText('Level ' + (index + 1) + ' complete');
+    }
+    await reload(page);
+    await caps(2);
+    for (const cap of [top, bottom]) {
+        await activate(cap, isMobile);
+        await expect(page.locator('.scene')).toHaveAttribute('data-view', 'page');
+        await expectUpright(page, cap === top ? 'Top' : 'Bottom');
+    }
+    await activate(page.locator('#unlock'), isMobile);
+    await activate(page.locator('#help'), isMobile);
+    await activate(page.locator('#clear'), isMobile);
+    await caps(0);
+    await expect(page.locator('#help')).toBeFocused();
+    await reload(page);
+    await caps(0);
+});
+
+test('face navigation, board and help return keyboard focus', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await openHome(page)).toBe('ready');
+    const about = page.locator('[data-face=about]');
+    const projects = page.locator('[data-face=projects]');
+    await about.press('ArrowLeft');
+    await expect(projects).toBeFocused({ timeout: 5000 });
+    await expect(projects).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expectReading(page, 'projects');
+    await expect(page.locator('#page')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(projects).toBeFocused();
+    await page.locator('#unlock').press('Space');
+    await expect(page.locator('#renderCanvas')).toBeFocused();
+    await page.locator('#help').press('Enter');
+    await expect(page.locator('#dismiss')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#help')).toBeFocused();
+    await page.locator('#reset').press('Space');
+    await expect(page.locator('#feedback')).toHaveText('Block reset');
+});
+
+test('graphics failure keeps direct reading available', async ({ page }) => {
+    await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    expect(await openHome(page, '#projects')).toBe('fallback');
+    await expect(page.locator('#section-projects')).toHaveAttribute('aria-current', 'location');
+    await expect(page.locator('#plain')).toHaveAttribute('href', /projects\/$/);
+});

@@ -22,7 +22,7 @@ it.each([false,true])('keeps the selected face square to the lens (portrait %s)'
     };
     check(new Vector3(0,0,-1));
     const long = Vector3.TransformNormal(Vector3.Up().applyRotationQuaternion(mesh.rotationQuaternion),eye.getViewMatrix());
-    expect(Math.abs(long.y)).toBeCloseTo(portrait ? 1 : 0);
+    expect(long.y).toBeCloseTo(1);
     const fixed = mesh.position.clone();
     const rotation = mesh.rotationQuaternion.clone();
     tour.read(3,0,'camera',false);

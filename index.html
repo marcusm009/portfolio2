@@ -41,17 +41,19 @@
           <button id="unlock">Play</button>
         </div>
       </div>
-      <div id="page" class="reading" role="region" tabindex="0" hidden></div>
-      <div id="stage"><canvas id="renderCanvas" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas></div>
+      <template id="reader"><div id="page" class="reading" role="region" tabindex="0"></div></template>
+      <div id="stage"><canvas id="renderCanvas" tabindex="-1" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas></div>
       <div id="explored" role="status"></div>
       <fieldset id="view" aria-label="Camera and display" disabled>
         <button id="level" disabled>Level 2 🔒</button>
         <button id="home">Reset View</button>
         <button id="quality" aria-label="Eco mode (low power)" aria-pressed="false" title="Toggle low power / high quality">Eco</button>
-        <button id="help" aria-label="Keyboard shortcuts" aria-controls="hints" aria-expanded="false">?</button>
-        <div id="hints" hidden>W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom<br>Stand upright on the red ring. Both ends need support.
+        <button id="help" aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-controls="hints" aria-expanded="false">?</button>
+        <dialog id="hints" aria-label="Keyboard shortcuts">
+          <button id="dismiss" autofocus>Close</button>
+          W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom<br>Stand upright on the red ring. Both ends need support.
           <button id="clear">Reset level progress</button>
-        </div>
+        </dialog>
       </fieldset>
       <fieldset id="controls" aria-label="Block controls" disabled>
         <button id="w" data-roll aria-label="Roll up (W)">↑</button>
@@ -62,10 +64,10 @@
       </fieldset>
       <div id="objective"></div>
       <div id="feedback" role="status"></div>
-      <div id="status" role="status">Loading…</div>
     </div>
+    <div id="status" role="status">Loading the 3D board…</div>
     <noscript>
-      <style>.scene { display: none }</style>
+      <style>.scene, #status { display: none }</style>
       <ul>
         <li id="about"><a href="%BASE_URL%about/">About</a></li>
         <li id="resume"><a href="%BASE_URL%about/#resume">Résumé</a></li>

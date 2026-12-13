@@ -17,10 +17,11 @@ export function cssMatrix(clip: Matrix, pixelScale: number, width: number, heigh
 export function attachHtmlFace(node: TransformNode, element: HTMLElement, width: number, height: number, onView: (camera: Vector3) => void) {
     const scene = node.getScene();
     const canvas = scene.getEngine().getRenderingCanvas()!;
-    const scale = width / 480;
+    const stage = canvas.parentElement!;
+    const container = stage.parentElement!;
+    const toolbar = document.getElementById('toolbar')!;
+    let scale = 1, slot = 0, lastDock = -1;
     element.classList.add('face');
-    element.style.width = '480px';
-    element.style.height = height / scale + 'px';
     element.hidden = true;
     canvas.after(element);
 
@@ -30,16 +31,47 @@ export function attachHtmlFace(node: TransformNode, element: HTMLElement, width:
     const inverse = Matrix.Identity();
     let dirty = true;
     let w = 0, h = 0;
-    const observer = new ResizeObserver(([entry]) => {
-        w = entry.contentRect.width;
-        h = entry.contentRect.height;
+    const observer = new ResizeObserver(entries => {
+        const rect = entries.find(entry => entry.target === canvas)?.contentRect;
+        const bounds = container.getBoundingClientRect();
+        if (rect) { w = rect.width; h = rect.height; }
+        // Same 44rem text column and 5% gutters at every zoom level.
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const pixels = Math.min(bounds.width, 44 * rem / .9);
+        scale = width / pixels;
+        element.style.width = pixels + 'px';
+        slot = bounds.height - toolbar.offsetHeight;
         dirty = true;
+        project();
     });
     observer.observe(canvas);
+    observer.observe(container);
+    observer.observe(toolbar);
+
+    function project() {
+        if (element.hidden || !w || !h) return;
+        const dock = lastDock = Number(element.style.getPropertyValue('--dock'));
+        const physical = height / scale;
+        let size = physical;
+        if (!dock) {
+            element.style.transform = cssMatrix(clip, scale, w, h);
+        } else {
+            // Once square to the lens the projected quad is a uniform scale.
+            // Interpolate the visible height, avoiding overshoot from multiplying
+            // two independently animated dimensions. Text scales uniformly.
+            const projected = clip.m[0] * scale * w / (2 * clip.m[15]);
+            const zoom = projected + (1 - projected) * dock;
+            size = (physical * projected * (1 - dock) + slot * dock) / zoom;
+            element.style.transform = 'translate(-50%, -50%) matrix3d(' +
+                [zoom,0,0,0, 0,zoom,0,0, 0,0,1,0, 0,0,0,1].join(',') + ')';
+        }
+        element.style.height = size + 'px';
+        element.style.setProperty('--extra', (size - slot) + 'px');
+    }
     scene.onAfterCameraRenderObservable.add(camera => {
         const world = node.computeWorldMatrix();
         world.multiplyToRef(scene.getTransformMatrix(), clip);
-        if (!dirty && previous.equals(clip)) return;
+        if (!dirty && previous.equals(clip) && lastDock === Number(element.style.getPropertyValue('--dock'))) return;
         previous.copyFrom(clip);
         dirty = false;
         world.invertToRef(inverse);
@@ -47,7 +79,7 @@ export function attachHtmlFace(node: TransformNode, element: HTMLElement, width:
         // The prism is convex. Only outward (-Z) faces can be seen or hit.
         element.hidden = !w || !h || localCamera.z >= 0 || node.absolutePosition.y < 0;
         if (!element.hidden) {
-            element.style.transform = cssMatrix(clip, scale, w, h);
+            project();
             onView(localCamera);
         }
     });
