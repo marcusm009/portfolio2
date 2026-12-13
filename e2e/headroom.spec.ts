@@ -7,7 +7,7 @@ test('reading fills the viewport and navigation returns without moving the artic
     const reader = page.locator('#page');
     const header = () => page.locator('#toolbar').evaluate(el => el.getBoundingClientRect().bottom);
     const full = await header();
-    expect(full).toBeGreaterThan(140);
+    expect(full).toBeGreaterThan(115);
     const visible = () => reader.evaluate(el => {
         const rect = el.getBoundingClientRect();
         const divider = document.querySelector('#toolbar')!.getBoundingClientRect().bottom;
@@ -24,7 +24,7 @@ test('reading fills the viewport and navigation returns without moving the artic
         expect(await reader.evaluate(el => el.firstElementChild!.getBoundingClientRect().top)).toBeCloseTo(before, 0);
     }
     await scroll(380, 0);
-    expect(await visible()).toBeGreaterThan(initial + 140);
+    expect(await visible()).toBeGreaterThan(initial + full - 1);
     expect(await reader.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, 10)))).toBe(true);
     await scroll(350, full);
     await page.locator('[data-face=projects]').click();
@@ -55,4 +55,24 @@ test('reduced motion and keyboard paging respect the visible reader', async ({ p
     await page.keyboard.press('Home');
     await expect.poll(() => toolbar.evaluate(el => el.getBoundingClientRect().bottom)).toBeCloseTo(full, 0);
     await expect(reader).toBeFocused();
+});
+
+test('About header fits the viewport with usable controls', async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 412, height: 838 });
+    expect(await openHome(page)).toBe('ready');
+    await expectReading(page, 'about');
+    const height = await page.locator('#toolbar').evaluate(el => el.getBoundingClientRect().bottom);
+    expect(height).toBeLessThanOrEqual(isMobile ? 135 : 201);
+    const heading = page.locator('main > h1');
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    if (isMobile) expect(await heading.innerText()).toMatch(/Marcus Mills\s+Software Engineer/);
+    await expect(page.locator('#progress')).toContainText('Beat Level 1');
+    const controls = page.locator('#plain, #jump button');
+    await expect(controls).toHaveCount(9);
+    for (const control of await controls.all()) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const box = (await control.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+        await control.click({ trial: true });
+    }
 });
