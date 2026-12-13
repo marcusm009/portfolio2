@@ -186,12 +186,14 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 }
 #view {
   top: 160px;
+  min-width: 0;
   right: 50%;
   transform: translateX(50%);
   width: max-content;
   max-width: calc(100% - 12px);
 }
-#view button { overflow-wrap: normal; }
+#view button { overflow-wrap: normal; padding-inline: 3px; font-size: 13px; }
+@media (max-width: 365px) { #view button { font-size: 12px; } }
 #hints {
   color: white;
   max-height: 85dvh;
@@ -214,7 +216,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 [data-roll] { font-size: 22px; }
 #w { grid-column: 2; }
 #a { grid-column: 1; }
-#reset { grid-column: 1 / -1; }
+
 #explored, #objective, #feedback { left: 8px; max-width: calc(100% - 200px); }
 #explored { bottom: max(10px, env(safe-area-inset-bottom)); }
 #explored.complete::after { content: ' ✓'; }
@@ -253,7 +255,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
   #view { top: 8px; right: 8px; transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
-  #view button { font-size: 13px; }
+  #view #level { width: 100%; }
+  #home, #reset, #quality, #help { width: 76px; padding-inline: 0; font-size: 12px; }
   #objective, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
   #objective { top: 155px; bottom: auto; }
   #feedback { top: 194px; }
@@ -265,8 +268,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 }
 @media (orientation: portrait) and (max-height: 660px) {
   #stage { inset: 205px 0 116px; }
-  #controls { grid-template-columns: repeat(4, 44px); }
-  #reset { grid-column: 4; grid-row: 1 / 3; padding: 0; font-size: 12px; }
+  #controls { grid-template-columns: repeat(3, 44px); }
   #objective { bottom: 8px; max-width: calc(100% - 236px); }
   #explored { display: none; }
 }
@@ -331,4 +333,5 @@ main > h1 { position: relative; z-index: 3; background: black; }
   }
   #jump { grid-template-rows: repeat(3, 40px); }
   #jump button { min-height: 40px; }
+  .scene[data-view=play] #jump { grid-template-rows: repeat(3, 44px); }
 }
