@@ -131,7 +131,7 @@ test('face navigation, board and help return keyboard focus', async ({ page }) =
     expect(await openHome(page)).toBe('ready');
     const about = page.locator('[data-face=about]');
     const projects = page.locator('[data-face=projects]');
-    await about.press('ArrowLeft');
+    await about.press('ArrowRight');
     await expect(projects).toBeFocused({ timeout: 5000 });
     await expect(projects).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Enter');

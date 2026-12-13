@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 import { sections } from './helpers';
 
 for (const slug of ['about', 'projects', 'contact'] as const) {
+    test(`plain ${slug} without trailing slash`, async ({ page }) => {
+        await page.goto(slug, { waitUntil: 'domcontentloaded' });
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(sections[slug][0]);
+    });
     test(`plain ${slug}/`, async ({ page }) => {
         const response = await page.goto(slug + '/', { waitUntil: 'domcontentloaded' });
         expect(response?.status()).toBe(200);

@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { adjacent, swipe } from './page-navigation';
 
-for (const pages of [[3,0,1,2], [4,3,0,1,2], [4,3,0,1,2,5]]) {
-    it('wraps in visible menu order with ' + pages.length + ' pages', () => {
+for (const pages of [[0,1,2,3], [4,0,1,2,3], [0,1,2,3,5], [4,0,1,2,3,5]]) {
+    it('wraps in visible menu order with ' + pages.join(', '), () => {
         const available = (i: number) => pages.includes(i);
         pages.forEach((face, i) => {
             expect(adjacent(face, 1, available)).toBe(pages[(i + 1) % pages.length]);

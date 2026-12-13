@@ -1,4 +1,4 @@
-export const faces = ['about', 'resume', 'contact', 'projects'] as const;
+export const faces = ['about', 'projects', 'resume', 'contact'] as const;
 const aliases = new Map<string, typeof faces[number]>([
     ['#babylon-js', 'about'],
     ['#new-horizons', 'resume'],

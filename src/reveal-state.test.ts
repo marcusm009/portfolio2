@@ -2,20 +2,20 @@ import { expect, it } from 'vitest';
 import { handoff, framing, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
 import { faces } from './faces';
 
-it('maps physical faces and aliases to a sideways T', () => {
+it('maps physical faces and aliases to a sideways capital T', () => {
     expect(net.map(([slug,label,x,y], i) => {
         expect(route('#' + slug)).toBe(i);
         expect(slug).toBe([...faces,'top','bottom'][i]);
         expect(label).toBeTruthy();
         return x * 10 + y;
-    }).sort()).toEqual([12,21,22,23,32,42]);
-    expect(route('#video')).toBe(3);
+    })).toEqual([12,22,32,42,11,13]);
+    expect(route('#video')).toBe(1);
     expect(route('#missing')).toBe(-1);
 });
 it('moves focus along the net without jumping empty cells', () => {
     expect(neighbor(0, 'ArrowUp')).toBe(4);
     expect(neighbor(4, 'ArrowDown')).toBe(0);
-    expect(neighbor(0, 'ArrowLeft')).toBe(3);
+    expect(neighbor(0, 'ArrowLeft')).toBe(-1);
     expect(neighbor(1, 'ArrowRight')).toBe(2);
     expect(neighbor(5, 'ArrowLeft')).toBe(-1);
 });

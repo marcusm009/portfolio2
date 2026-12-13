@@ -15,6 +15,10 @@ function pose(index: number) {
 
 export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
     const eye = new FreeCamera('reader', center.clone(), scene);
+    // A cap-to-side turn can put the playfield behind the prism. Reserve a
+    // layer outside Babylon's default mask for reader-only views of the frame.
+    const frameLayer = 0x10000000;
+    for (const part of mesh.getChildMeshes()) part.layerMask |= frameLayer;
     eye.minZ = .01;
     eye.rotationQuaternion = Q.Identity();
     const block = mesh.rotationQuaternion!;
@@ -28,6 +32,7 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
         eye.position.copyFrom(target.subtract(forward.applyRotationQuaternion(rotation).scale(radius)));
     }
     function read(id: number, from: number, mode: Mode, snap: boolean) {
+        eye.layerMask = frameLayer;
         scene.activeCamera = eye;
         if (snap) {
             mesh.position.copyFrom(center);
@@ -51,6 +56,7 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
     }
     // Capture the actual orbit and last landing before gameplay resets the board.
     function approach(id: number, mode: Mode) {
+        eye.layerMask = orbit.layerMask;
         const origin = mesh.position.clone();
         const start = block.clone();
         const rotation = Q.FromRotationMatrix(orbit.getWorldMatrix());
@@ -63,11 +69,13 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
             const direction = fixed ? rotation : Q.Slerp(rotation, start.multiply(pose(id)), t);
             block.copyFrom(fixed ? Q.Slerp(start, rotation.multiply(pose(id).conjugate()), t) : start);
             V.LerpToRef(origin, center, t, mesh.position);
+            if (t === 1) eye.layerMask = frameLayer;
             place(direction, radius * (1-t) + fit(id).radius * t,
                 mesh.position.subtract(offset.scale(1-t)));
         };
     }
     function open() {
+        eye.layerMask = orbit.layerMask;
         Object.assign(orbit, home);
         orbit.target.set(0,1,0);
         orbit.getViewMatrix(true);

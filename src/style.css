@@ -325,6 +325,10 @@ main > h1 { position: relative; z-index: 3; background: black; }
     font-size: clamp(12px, 3.5vw, 15px);
     padding: 0;
   }
+  /* Top takes the first cell, so Plain view shares the row with the title. */
+  body[data-state=ready]:has([data-face=top]:not([hidden])) #plain {
+    left: max(calc(25% + 4px), 50% - 6.75rem + 1px);
+  }
   #jump { grid-template-rows: repeat(3, 40px); }
   #jump button { min-height: 40px; }
 }
