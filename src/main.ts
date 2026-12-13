@@ -1,3 +1,4 @@
+import "./gallery";
 import { legacyTarget } from './legacy';
 import { faces, parseFace, plainPath, syncFace } from './faces';
 

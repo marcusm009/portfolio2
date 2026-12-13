@@ -61,7 +61,7 @@ button {
 }
 button:hover { border-color: red; }
 button:focus-visible { position: relative; z-index: 1; outline: 3px solid white; outline-offset: -4px; }
-button:active, button[aria-current], button[aria-pressed=true], #unlock, .face button {
+button:active, button[aria-current], button[aria-pressed=true], #unlock, .face > button {
   background: var(--action);
   border-color: red;
 }
@@ -108,9 +108,9 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   height: max(0px, var(--extra, 0px));
 }
 #unlock { opacity: calc(1 - var(--board, 0)); }
-.scene:not([data-view=play]) .face button { visibility: hidden; }
+.scene:not([data-view=play]) .face > button { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .scene[data-view=play] :is(#controls, #feedback, #objective, #view, #explored, .face button) {
+  .scene[data-view=play] :is(#controls, #feedback, #objective, #view, #explored, .face > button) {
     animation: appear .2s ease-out;
   }
   @keyframes appear { from { opacity: 0; } }
@@ -130,7 +130,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   background: black;
   box-sizing: border-box;
 }
-.face:not(.expanded) button {
+.face:not(.expanded) > button {
   position: absolute;
   right: 1rem;
   top: 1rem;
@@ -138,7 +138,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 }
 .face.expanded { padding: 16px; border: 8px solid red; }
 .face.expanded:not([hidden]) { display: flex; flex-direction: column; }
-.face.expanded button { flex: none; align-self: end; padding-inline: 1em; font-size: 1em; }
+.face.expanded > button { flex: none; align-self: end; padding-inline: 1em; font-size: 1em; }
 .face.expanded .reading {
   flex: 1;
   min-height: 0;
