@@ -261,7 +261,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
     hints.addEventListener('close', () => {
         help.setAttribute('aria-expanded', 'false');
-        if (tour.playing) help.focus();
+        // Native dialog focus restoration precedes this queued event. The user
+        // may already be pressing Space on another control by the time it runs.
+        if (tour.playing && (document.activeElement === document.body || document.activeElement === canvas)) {
+            help.focus({ preventScroll: true });
+        }
     }, options);
     document.getElementById('clear')!.addEventListener('click', () => {
         cleared = 0;
