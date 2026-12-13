@@ -91,7 +91,15 @@ test('vertical scrolling and repeated edge input stay on the article', async ({ 
         const delta = bottom ? 200 : -200;
         if (isMobile) await drag(page, 0, -delta);
         await page.mouse.move(200, 420);
+        // Wheel dispatch can return before Chromium applies the scroll. Let
+        // the edge input finish before Home or End moves to the opposite edge.
+        const wheel = page.evaluate(() => new Promise<void>(resolve => {
+            window.addEventListener('wheel', () => {
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            }, { once: true, passive: true });
+        }));
         await page.mouse.wheel(0, delta);
+        await wheel;
         await page.keyboard.press(bottom ? 'PageDown' : 'PageUp');
         await page.keyboard.press(bottom ? 'Space' : 'Shift+Space');
         await expectReading(page, 'about');
