@@ -1,5 +1,6 @@
 import { headroom } from './headroom';
-import { adjacent, flightMs, handoff, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
+import { adjacent } from './page-navigation';
+import { flightMs, handoff, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
 import { gestures } from './gestures';
 import { plainPath } from './faces';
 import type { revealCamera } from './reveal-camera';
@@ -71,9 +72,10 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     let target = 0;
     let pending: number | undefined;
     let motion: 'read' | 'open' | undefined;
-    const pause = gestures(scene, direction => {
-        const next = adjacent(state.face,direction);
-        if (next !== undefined) select(next);
+    let autoPlay = true;
+    gestures(scene, direction => {
+        const next = adjacent(state.face, direction, i => !buttons[i].hidden);
+        if (next !== undefined) select(next, 'reader');
     }, options);
 
     function display(kind: 'read' | 'open' | 'play' | 'page') {
@@ -110,13 +112,14 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             select(next);
             return;
         }
-        state = visit(state,target);
+        state = visit(state, target, autoPlay);
         if (state.playing) return open();
         const page = bodies[target];
         display('page');
         if (focus) page.focus({preventScroll:true});
     }
-    function select(index: number, startup = false) {
+    function select(index: number, sourceKind: 'startup' | 'reader' | 'menu' = 'menu') {
+        const startup = sourceKind === 'startup';
         if (buttons[index].hidden) {
             if (!startup) return;
             index = 0;
@@ -126,6 +129,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
             return;
         }
         if (!startup && index !== state.face) transition();
+        autoPlay = sourceKind !== 'reader';
         const board = state.playing;
         motion = 'read';
         begin(!board);
@@ -146,12 +150,12 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         if (snap) {
             dock(index,1);
             landed(!startup);
-        } else pause();
+        }
     }
     buttons.forEach((cell,i) => {
         cell.addEventListener('click', () => select(i), options);
         cell.addEventListener('keydown', event => {
-            if (!event.key.startsWith('Arrow') || event.metaKey || event.altKey || event.ctrlKey) return;
+            if (!event.key.startsWith('Arrow') || event.shiftKey || event.metaKey || event.altKey || event.ctrlKey) return;
             event.preventDefault();
             buttons[neighbor(i, event.key)]?.focus();
         }, options);
@@ -168,7 +172,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         const id = route(location.hash);
         if (id >= 0) select(id);
     }, options);
-    select(Math.max(0,route(location.hash)),true);
+    select(Math.max(0,route(location.hash)), 'startup');
     return {
         select,
         get playing() { return scene.dataset.view === 'play'; },

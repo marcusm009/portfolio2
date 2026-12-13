@@ -21,12 +21,6 @@ export function modeFor(search: string, saved: string | null, build?: string): M
 export function route(hash: string) {
     return parseFace(hash) ?? net.findIndex(([slug]) => '#' + slug === hash);
 }
-export const order = ['about', 'projects', 'resume', 'contact'].map(slug => faces.findIndex(f => f === slug));
-export function adjacent(face: number, direction: number) {
-    const i = order.indexOf(face);
-    return i < 0 ? undefined : order[i + direction];
-}
-
 export interface Reveal {
     face: number;
     visited: number;
@@ -37,10 +31,12 @@ export const initial: Reveal = { face: 0, visited: 0, unlocked: false, playing: 
 export function unlock(state: Reveal) {
     return { ...state, unlocked: true, playing: true };
 }
-export function visit(state: Reveal, face: number): Reveal {
-    const visited = state.visited | (order.includes(face) ? 1 << face : 0);
+export function visit(state: Reveal, face: number, autoPlay = true): Reveal {
+    const visited = state.visited | (faces[face] ? 1 << face : 0);
     const next = { ...state, face, visited, playing: false };
-    return !state.unlocked && visited === (1 << faces.length) - 1 ? unlock(next) : next;
+    // Only the visit that completes the set can open Play.
+    return autoPlay && visited !== state.visited && !state.unlocked && visited === (1 << faces.length) - 1
+        ? unlock(next) : next;
 }
 
 export function framing(aspect: number, cap: boolean, fov: number, horizontal: boolean, contain = false) {
@@ -50,28 +46,6 @@ export function framing(aspect: number, cap: boolean, fov: number, horizontal: b
         : aspect > 1 ? height * 1.04 : .99 * Math.min(.95 / aspect, height);
     const distance = span * (horizontal ? aspect : 1) / (2 * Math.tan(fov / 2));
     return { radius: (cap ? 1 : .5) + distance };
-}
-
-export function intent() {
-    let last = -Infinity, total = 0, blocked = -Infinity;
-    return {
-        pause(now: number) {
-            blocked = now + 900;
-            total = 0;
-        },
-        push(now: number, delta: number, edge: boolean) {
-            const gap = now - last;
-            last = now;
-            if (!edge || gap > 200 || Math.sign(total) !== Math.sign(delta)) total = 0;
-            if (!edge) return 0;
-            if (now < blocked || (blocked > -Infinity && gap <= 200)) return 0;
-            blocked = -Infinity;
-            total += delta;
-            if (Math.abs(total) < 64) return 0;
-            this.pause(now);
-            return Math.sign(delta);
-        },
-    };
 }
 
 export const flightMs = 780;
