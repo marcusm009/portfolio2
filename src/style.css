@@ -267,3 +267,28 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #objective { bottom: 8px; max-width: calc(100% - 236px); }
   #explored { display: none; }
 }
+
+/* Extend the docked scrollport upwards behind the nav. Matching padding
+   preserves the projected text position and scroll range in both directions. */
+.scene[data-view=page], .face:has(> #page) { overflow: visible; }
+.face:not(.expanded) #page {
+  height: calc(100% + var(--header));
+  margin-top: calc(-1 * var(--header));
+  padding-top: calc(1rem + var(--header));
+  scroll-padding-top: var(--header);
+  overflow-anchor: none;
+}
+main > h1 { position: relative; z-index: 3; background: black; }
+.header-hidden .face #page { scroll-padding-top: 0; }
+.header-hidden :is(#plain, main > h1, #toolbar) { transform: translateY(calc(-1 * var(--header))); }
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.scene[data-view=page]):not(:has(#toolbar:focus-within, #plain:focus)) :is(#plain, main > h1, #toolbar) {
+    transition: transform 180ms ease-out;
+  }
+}
+@media (max-width: 849px) {
+  main > h1 { padding-block: .5rem; }
+  #plain { top: 0; }
+  #toolbar { padding-block: 3px; }
+  #jump { row-gap: 2px; }
+}

@@ -45,7 +45,9 @@ export function gestures(scene: HTMLElement, step: (direction: number) => void, 
         if (down || up) {
             const direction = down ? 1 : -1;
             if (!e.repeat && scroll(page, direction * 64)) return;
-            page.scrollTop += direction * page.clientHeight * .9;
+            // Keep some overlap even when the navigation covers the top of the article.
+            const covered = parseFloat(getComputedStyle(page).scrollPaddingTop) || 0;
+            page.scrollTop += direction * (page.clientHeight - covered) * .9;
         } else if (e.key === 'Home' || e.key === 'End') {
             page.scrollTop = e.key === 'Home' ? 0 : page.scrollHeight;
         } else page.scrollTop += e.key === 'ArrowDown' ? 48 : -48;
