@@ -45,12 +45,12 @@ it.each([
 it('replaces aliases once and preserves history state', () => {
     const writes: unknown[][] = [];
     const target = { state: { id: 2 }, replaceState: (...args: unknown[]) => writes.push(args) };
-    syncFace(3, '#video', target);
-    syncFace(3, '#projects', target);
+    syncFace(1, '#video', target);
+    syncFace(1, '#projects', target);
     expect(writes).toEqual([[target.state, '', '#projects']]);
 });
 
 it('maps selections to plain documents, defaulting to About', () => {
     expect(plainPath()).toBe('about/');
-    expect(faces.map((_, i) => plainPath(i))).toEqual(['about/', 'about/#resume', 'contact/', 'projects/']);
+    expect(faces.map((_, i) => plainPath(i))).toEqual(['about/', 'projects/', 'about/#resume', 'contact/']);
 });

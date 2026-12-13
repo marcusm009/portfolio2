@@ -1,9 +1,9 @@
 import { faces, parseFace } from './faces';
 
 export const net = [
-    ['about', 'About', 2, 2], ['resume', 'Résumé', 3, 2],
-    ['contact', 'Contact', 4, 2], ['projects', 'Projects', 1, 2],
-    ['top', 'Top', 2, 1], ['bottom', 'Bottom', 2, 3],
+    ['about', 'About', 1, 2], ['projects', 'Projects', 2, 2],
+    ['resume', 'Résumé', 3, 2], ['contact', 'Contact', 4, 2],
+    ['top', 'Top', 1, 1], ['bottom', 'Bottom', 1, 3],
 ] as const;
 export function neighbor(index: number, key: string) {
     const [,,x,y] = net[index];

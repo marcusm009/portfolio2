@@ -1,7 +1,7 @@
-import { net } from './reveal-state';
+import { faces } from './faces';
 
-const order = ['top', 'projects', 'about', 'resume', 'contact', 'bottom']
-    .map(slug => net.findIndex(([name]) => name === slug));
+// Physical indices put the two caps after the side ring.
+const order = [faces.length, ...faces.keys(), faces.length + 1];
 
 export function adjacent(face: number, direction: -1 | 1, available: (index: number) => boolean) {
     const pages = order.filter(available);
