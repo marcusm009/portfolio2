@@ -36,3 +36,7 @@ export function won(level: number, position: { x: number, y: number, z: number }
 export function complete(cleared: number, level: number) {
     return level === cleared && level < levels.length ? cleared + 1 : cleared;
 }
+
+export function completeAll(cleared: number) {
+    return levels.reduce((count, _, index) => complete(count, index), cleared);
+}

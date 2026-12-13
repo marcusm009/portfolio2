@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { applyRoll, hasSupport, planRoll, type Direction } from './Utilities';
-import { levels, won, complete } from './levels';
+import { levels, won, complete, completeAll } from './levels';
 import { preferences } from './preferences';
 
 it.each([[0, 'dwd'], [1, 'dwwdwwdd']] as const)('can solve board %i with %s', (level, moves) => {
@@ -47,4 +47,12 @@ it('defaults to silent and locked, persists both independently and resets', () =
     blocked.saveProgress(2);
     blocked.saveSound(true);
     expect(blocked).toMatchObject({ cleared: 0, enabled: false });
+});
+
+it('unlocks the same levels as consecutive wins from any saved progress', () => {
+    const wins = complete(complete(0, 0), 1);
+    for (const count of [0, 1, wins]) {
+        expect(completeAll(count)).toBe(wins);
+        expect(completeAll(completeAll(count))).toBe(levels.length);
+    }
 });
