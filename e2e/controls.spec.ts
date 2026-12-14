@@ -67,16 +67,28 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         await page.tap('#reset');
         await ready();
         expect(await projection()).toEqual(locked);
+        // A bad move can fall and recover in two frames under reduced motion.
+        // Observe the roll gate so even a recovered move fails this check.
+        const activity = await page.locator('#d').evaluateHandle(button => {
+            let changed = false;
+            const observer = new MutationObserver(() => { changed = true; });
+            observer.observe(button, { attributeFilter: ['aria-disabled'] });
+            return () => {
+                observer.disconnect();
+                return changed;
+            };
+        });
         for (const control of [toggle, page.locator('#d')]) {
             const { x, y } = (await control.boundingBox())!;
             await drag(page, 0, -125, false, { x: x + 28, y: y + 28 });
             await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-            await expect(page.locator('#feedback')).toHaveText('Block reset');
         }
         await drag(page, 90, 90);
         await drag(page, -100, 0, true);
         await ready();
         expect(await projection()).toEqual(locked);
+        expect(await activity.evaluate(stop => stop())).toBe(false);
+        await activity.dispose();
         const right = rotated ? [0, 100] : [100, 0];
         const up = rotated ? [100, 0] : [0, -100];
         await drag(page, right[0], right[1]);
