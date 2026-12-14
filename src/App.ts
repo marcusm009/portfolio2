@@ -1,4 +1,5 @@
 import { resumeState } from './continue';
+import { recordHud } from './record-hud';
 import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
 import { advance, initial } from './konami';
@@ -135,6 +136,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     light.intensity = .88;
     light.groundColor = new BABYLON.Color3(.25, .22, .22);
 
+    const counters = recordHud();
     const settings = preferences(() => window.localStorage);
     const sound = effects(settings, options);
     let cleared = settings.cleared;
@@ -171,6 +173,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     const update = (phase: Phase) => {
+        counters.update(phase);
         if (phase === 'ready' && finished(level, box.state)) {
             box.drop();
             return;
@@ -181,6 +184,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             } else {
                 // Leave a playable board behind the catalog or an open dialog.
                 box.reset();
+                counters.start();
                 clearTimeout(timer);
                 feedback.textContent = '';
                 if (!screens.active && !hints.open) screens.open();
@@ -274,6 +278,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
         if (active) {
+            counters.start();
             focus();
             if (resumeState(cleared).complete) screens.open();
             else screens.start(level, hintsByLevel[level]);
@@ -313,6 +318,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         level = index;
         tileGrid.build(levels[level]);
         box.reset();
+        counters.start();
         refreshProgress();
         focus();
         clearTimeout(timer);
