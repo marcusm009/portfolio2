@@ -55,6 +55,8 @@ function show(index: number) {
 document.addEventListener('click', event => {
     const trigger = event.target instanceof Element && event.target.closest<HTMLButtonElement>('.preview');
     if (!trigger) return;
+    // WebKit does not focus tapped buttons before native dialog restoration.
+    trigger.focus({ preventScroll: true });
     show(Number(trigger.dataset.slide));
     dialog.showModal();
 });

@@ -62,12 +62,17 @@ test('saved levels reveal only available pages in the wrap sequence', async ({ p
     }
 });
 
-test('vertical scrolling and repeated edge input stay on the article', async ({ page, isMobile }) => {
+test('vertical scrolling and repeated edge input stay on the article', async ({ page, isMobile, browserName }) => {
     expect(await openHome(page)).toBe('ready');
     const reader = page.locator('#page');
     await reader.focus();
     if (isMobile) {
         await drag(page, 12, -220);
+        // Synthetic WebKit touches cannot trigger browser-native scrolling.
+        if (browserName === 'webkit') {
+            await expect(reader).toHaveCSS('touch-action', /pan-y/);
+            await page.keyboard.press('PageDown');
+        }
         await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     }
     for (const bottom of [true, false]) {
@@ -84,7 +89,8 @@ test('vertical scrolling and repeated edge input stay on the article', async ({ 
                 requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
             }, { once: true, passive: true });
         }));
-        await page.mouse.wheel(0, delta);
+        if (browserName === 'webkit') await reader.dispatchEvent('wheel', { bubbles: true, deltaY: delta });
+        else await page.mouse.wheel(0, delta);
         await wheel;
         await page.keyboard.press(bottom ? 'PageDown' : 'PageUp');
         await page.keyboard.press(bottom ? 'Space' : 'Shift+Space');
