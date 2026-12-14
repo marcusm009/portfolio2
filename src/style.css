@@ -320,3 +320,24 @@ main > h1 { position: relative; z-index: 3; background: black; }
   #jump button { min-height: 40px; }
   .scene[data-view=play] #jump { grid-template-rows: repeat(3, 44px); }
 }
+
+#puzzles {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  gap: 8px;
+}
+#picker, #swap {
+  min-height: 44px;
+  min-width: 52px;
+  color: white;
+  background: #191919;
+  border: 1px solid #adadad;
+  border-radius: 5px;
+}
+#picker { width: 160px; }
+#view:has(#swap:not([hidden])) #picker { width: 100px; }
+@media (orientation: portrait) and (max-width: 849px) {
+  .scene:has(#picker:not([hidden])) #feedback { top: 260px; }
+}

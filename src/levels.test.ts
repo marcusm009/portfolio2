@@ -39,6 +39,8 @@ it('defaults to silent and locked, persists both independently and resets', () =
     load().saveProgress(2);
     load().saveSound(false);
     expect(load()).toMatchObject({ cleared: 2, enabled: false });
+    load().saveProgress(levels.length);
+    expect(load().cleared).toBe(levels.length);
     load().saveProgress(0);
     expect(load().cleared).toBe(0);
     for (const key of data.keys()) data.set(key, '2oops');
@@ -50,8 +52,8 @@ it('defaults to silent and locked, persists both independently and resets', () =
 });
 
 it('unlocks the same levels as consecutive wins from any saved progress', () => {
-    const wins = complete(complete(0, 0), 1);
-    for (const count of [0, 1, wins]) {
+    const wins = levels.reduce((n, _, i) => complete(n,i), 0);
+    for (const count of [0, 1, 2, wins]) {
         expect(completeAll(count)).toBe(wins);
         expect(completeAll(completeAll(count))).toBe(levels.length);
     }

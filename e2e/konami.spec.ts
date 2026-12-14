@@ -40,6 +40,7 @@ for (const mode of ['keyboard', 'buttons']) {
         await expect(top).toBeVisible();
         await expect(bottom).toBeVisible();
         await page.click('#unlock');
+        await expect(page.locator('#picker option:enabled')).toHaveCount(10);
         for (const number of [2, 1]) {
             await level.click();
             await expect(page.locator('#objective')).toContainText('Level ' + number);

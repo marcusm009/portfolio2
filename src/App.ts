@@ -1,5 +1,6 @@
 import { advance, initial } from './konami';
-import { complete, completeAll, levels, won } from './levels';
+import { complete, completeAll, levels } from './levels';
+import { finished } from './puzzle';
 import { preferences } from './preferences';
 import { effects } from './sound';
 import { guide } from './reveal';
@@ -140,11 +141,24 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const panels = createPanels();
     const switchLevel = document.querySelector<HTMLButtonElement>('#level')!;
     const objective = document.getElementById('objective')!;
+    const picker = document.querySelector<HTMLSelectElement>('#picker')!;
+    const swap = document.querySelector<HTMLButtonElement>('#swap')!;
+    const hintsByLevel = ['Stand upright on the red ring','Stand upright on the red ring',
+        'Cross cracks lying flat','Touch the circle to build a bridge','Stand on X to toggle the bridge',
+        'Stand on twin bars to split','Touch the circle · Cross cracks flat','Stand on X · Avoid weak spots',
+        'Send a cube to the circle','Toggle the bridge · Rejoin to finish'];
     function refreshProgress() {
         showProgress(panels, cleared);
         switchLevel.disabled = !cleared;
         switchLevel.textContent = cleared ? 'Play L' + (level ? 1 : 2) : 'Level 2 🔒';
-        objective.textContent = `Level ${level + 1} · Stand upright on the red ring`;
+        picker.hidden = cleared < 2;
+        picker.replaceChildren(...levels.map((board,i) => {
+            const option = new Option(`${i+1} · ${board.name || (i ? 'Bridge' : 'Start')}${i < cleared ? ' ✓' : i > cleared ? ' 🔒' : ''}`,String(i));
+            option.disabled = i > cleared;
+            return option;
+        }));
+        picker.value = String(level);
+        objective.textContent = `Level ${level + 1} · ${hintsByLevel[level]}`;
     }
     refreshProgress();
     const feedback = document.getElementById('feedback')!;
@@ -166,22 +180,25 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }
     const update = (phase: Phase) => {
         if (phase !== 'rolling') {
-            settled = phase === "falling" ? undefined : box.mesh.position.clone();
+            settled = box.split || phase === "falling" ? undefined : box.mesh.position.clone();
             refreshTiles();
         }
         const state = hud(phase);
+        swap.hidden = !box.split;
+        swap.disabled = !state.canRoll;
         nav.cancel();
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
         feedback.classList.remove('win');
-        feedback.textContent = state.message;
+        feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
         if (phase === 'rolling') sound('roll');
-        if (phase === 'ready' && won(level, box.mesh.position)) {
+        if (phase === 'ready' && finished(level, box.state)) {
             sound('complete');
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
             if (saveUnlock(complete(cleared, level))) {
-                feedback.textContent += level ? ' · Bottom unlocked!' : ' · Top unlocked! Choose Play L2';
+                feedback.textContent += level === 0 ? ' · Top unlocked! Choose Play L2'
+                    : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
             }
         }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
@@ -219,7 +236,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }, options);
     const focus = () => {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-        nav.focus({ ...home, radius: level ? 10.5 : 7.5 });
+        nav.focus({ ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius });
     };
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
@@ -256,7 +273,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         canvas.focus({ preventScroll: true });
     }
     switchLevel.addEventListener('click', () => {
-        if (cleared) loadLevel(1 - level);
+        if (cleared) loadLevel(level ? 0 : 1);
+    }, options);
+    picker.addEventListener('change', () => {
+        if (picker.selectedIndex >= 0 && picker.selectedIndex <= cleared) loadLevel(picker.selectedIndex);
+    }, options);
+    swap.addEventListener('click', () => {
+        box.swap();
+        canvas.focus({ preventScroll: true });
     }, options);
     panels.forEach((panel,index) => {
         panel.addEventListener('click', event => {
@@ -342,6 +366,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('.face,input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
+        if (key === ' ' && box.split && (event.target === canvas || event.target === document.body)) {
+            event.preventDefault();
+            if (!event.repeat) box.swap();
+        }
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
             event.preventDefault();
             box.move(key);

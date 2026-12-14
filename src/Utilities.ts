@@ -40,7 +40,7 @@ export function applyRoll(roll: ReturnType<typeof planRoll>, progress: number,
 // A settled 1 × 2 × 1 footprint spans at most two cells along a single axis.
 type Grid = { hasTile(x: number, z: number): boolean };
 
-export function landing(position: Vector3, grid: Grid) {
+export function landing(position: { x: number, z: number }, grid: Grid) {
     const cells = footprint(position);
     const missing = cells.filter(cell => !grid.hasTile(cell.x, cell.z));
     if (!missing.length) return { kind: 'supported' } as const;
