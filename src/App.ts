@@ -382,6 +382,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
     hints.addEventListener('close', () => {
         help.setAttribute('aria-expanded', 'false');
+        // Clearing progress transfers focus to the intro, then to the board.
+        // A queued close event must not reclaim it after a fast dismissal.
+        if (hints.returnValue === 'clear') return;
         // Native dialog focus restoration precedes this queued event. The user
         // may already be pressing Space on another control by the time it runs.
         if (playing() && (document.activeElement === document.body || document.activeElement === canvas)) {
@@ -392,11 +395,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         cleared = 0;
         settings.saveProgress(0);
         counters.clear();
-        hints.close();
+        hints.close('clear');
         loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
     help.addEventListener('click', () => {
+        hints.returnValue = '';
         hints.showModal();
         help.setAttribute('aria-expanded', 'true');
     }, options);
