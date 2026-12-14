@@ -1,3 +1,5 @@
+import { levels } from './levels';
+
 type Store = () => Pick<Storage, 'getItem' | 'setItem'>;
 
 export function preferences(storage: Store) {
@@ -11,7 +13,7 @@ export function preferences(storage: Store) {
     const sound = 'portfolio-sound-v1';
     const value = read(progress);
     return {
-        cleared: value === '1' || value === '2' ? Number(value) : 0,
+        cleared: value && /^[1-9]\d*$/.test(value) && Number(value) <= levels.length ? Number(value) : 0,
         enabled: read(sound) === 'true',
         saveProgress: (count: number) => save(progress, count),
         saveSound: (enabled: boolean) => save(sound, enabled),
