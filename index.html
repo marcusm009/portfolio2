@@ -24,7 +24,6 @@
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
-  <a id="plain" href="%BASE_URL%about/">Plain view</a>
   <main id="content" tabindex="-1">
     <h1>Marcus Mills <span>· </span><span>Software Engineer</span></h1>
     <div class="scene" inert>
@@ -66,13 +65,16 @@
     </div>
     <div id="status" role="status">Loading the 3D board…</div>
     <noscript>
-      <style>.scene, #status { display: none }</style>
-      <ul>
-        <li id="about"><a href="%BASE_URL%about/">About</a></li>
-        <li id="resume"><a href="%BASE_URL%about/#resume">Résumé</a></li>
-        <li id="contact"><a href="%BASE_URL%contact/">Contact</a></li>
-        <li id="projects"><a href="%BASE_URL%projects/">Projects</a></li>
-      </ul>
+      <style>
+        .scene, #status, #fallback > p, #fallback > dl { display: none }
+        #fallback[hidden] { display: block }
+      </style>
+      <nav aria-label="Portfolio">
+        <a id="about" href="%BASE_URL%about/">About</a>
+        <a id="projects" href="%BASE_URL%projects/">Projects</a>
+        <a id="resume" href="%BASE_URL%about/#resume">Résumé</a>
+        <a id="contact" href="%BASE_URL%contact/">Contact</a>
+      </nav>
     </noscript>
     <article id="fallback" class="reading" hidden tabindex="-1" aria-label="Portfolio sections">
       <p role="status">3D is unavailable. Read below or <a href="%BASE_URL%" onclick="location.reload(); return false">retry 3D</a>.</p>

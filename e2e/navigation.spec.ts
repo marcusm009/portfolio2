@@ -160,6 +160,6 @@ test('caps align with the leftmost About button in every menu state', async ({ p
             if (cap === 'top') expect(box!.y + box!.height).toBeLessThan(about.y);
             else expect(box!.y).toBeGreaterThan(about.y + about.height);
         }
-        await page.locator('#plain').click({ trial: true });
+        await expect(page.locator('#jump button:visible')).toHaveCount(state === 'locked' ? 6 : state === 'both' ? 8 : 7);
     }
 });

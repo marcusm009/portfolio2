@@ -1,18 +1,12 @@
 import "./gallery";
 import { legacyTarget } from './legacy';
-import { faces, parseFace, plainPath, syncFace } from './faces';
+import { faces, parseFace, syncFace } from './faces';
 
 import { transition, type State } from './loading';
 
 const legacy = legacyTarget(location.search);
 if (legacy) history.replaceState(history.state, '', import.meta.env.BASE_URL + legacy);
 
-const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
-function updatePlain() {
-    plain.href = import.meta.env.BASE_URL + plainPath(parseFace(location.hash));
-}
-updatePlain();
-window.addEventListener('hashchange', updatePlain);
 const scene = document.querySelector<HTMLElement>('.scene')!;
 const entryExpired = document.body.dataset.state === 'fallback';
 document.body.dataset.state = 'loading';
@@ -37,7 +31,6 @@ function notify(event: Parameters<typeof transition>[1]) {
             const index = parseFace(location.hash);
             // replaceState can change the fragment without updating CSS :target.
             card.querySelector('[aria-current]')?.removeAttribute('aria-current');
-            updatePlain();
             if (index === undefined) return;
             syncFace(index);
             const section = document.getElementById('section-' + faces[index])!;
@@ -57,7 +50,6 @@ function onPageHide(event: PageTransitionEvent) {
 }
 function dispose() {
     window.removeEventListener('pagehide', onPageHide);
-    window.removeEventListener('hashchange', updatePlain);
     clearTimeout(deadline);
     disposed = true;
     stop?.();

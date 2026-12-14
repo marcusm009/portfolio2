@@ -2,7 +2,6 @@ import { headroom } from './headroom';
 import { adjacent } from './page-navigation';
 import { flightMs, handoff, initial, modeFor, neighbor, net, route, unlock, visit } from './reveal-state';
 import { gestures } from './gestures';
-import { plainPath } from './faces';
 import type { revealCamera } from './reveal-camera';
 
 export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCamera>,
@@ -17,11 +16,10 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         header = { hidden: false, anchor: scene.querySelector('#page')?.scrollTop ?? 0 };
         document.body.classList.remove('header-hidden');
     }
-    const plain = document.querySelector<HTMLAnchorElement>('#plain')!;
-    for (const control of [toolbar, plain]) control.addEventListener('focusin', showHeader, options);
+    toolbar.addEventListener('focusin', showHeader, options);
     for (const body of bodies) {
         body.addEventListener('scroll', () => {
-            if (body.id !== 'page' || toolbar.contains(document.activeElement) || plain === document.activeElement) return;
+            if (body.id !== 'page' || toolbar.contains(document.activeElement)) return;
             const top = Math.min(body.scrollTop, body.scrollHeight - body.clientHeight);
             header = headroom(header, top, headerHeight);
             document.body.classList.toggle('header-hidden', header.hidden);
@@ -136,7 +134,6 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         target = index;
         const hash = '#' + net[index][0];
         if (location.hash !== hash && (!startup || location.hash)) history.replaceState(history.state,'',hash);
-        plain.href = import.meta.env.BASE_URL + plainPath(index);
         const snap = startup || (!board && index === state.face);
         if (board) {
             camera.approach(index, mode);

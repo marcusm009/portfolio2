@@ -51,8 +51,9 @@ for (const path of pages) {
         }
         const visible = html.replace(noScript, '').replace(fallback, '');
         assert.doesNotMatch(visible, /<(header|nav|dl|ul|article)\b/i);
-        assert.equal(visible.match(/<a\s/g)?.length, 2);
-        contains(visible.split('<div class="scene" inert>')[0], 'id="plain" href="' + base + 'about/">Plain view</a>');
+        assert.equal(visible.match(/<a\s/g)?.length, 1);
+        assert.doesNotMatch(html, /id="plain"|Plain view/i);
+        assert.match(noScript, /#fallback\[hidden\]\s*\{\s*display:\s*block/);
         contains(visible, '<div class="scene" inert>');
         contains(visible, 'id="jump"');
         contains(visible, 'id="page"');

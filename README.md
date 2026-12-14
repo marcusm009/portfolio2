@@ -10,7 +10,7 @@ Visiting the fourth distinct portfolio page through the menu opens the board aut
 
 Stand upright on the red ring to finish a level. Level 1 opens **Top** (the original board format) and **Play L2**. Level 2 opens **Bottom** (how the prism works). Locked pages are hidden from the menu. Loading a locked hash opens About. **Reset Block** restarts the current puzzle. Use **? → Reset level progress** to relock both caps. **Sound off** toggles optional Web Audio cues. The browser stores completed levels and sound separately in `portfolio-levels-v1` and `portfolio-sound-v1` when storage is available.
 
-**Plain view** works during startup and opens the matching document (About by default). Without JavaScript, home lists all sections. A failed entry module or graphics startup reveals the fallback directory and articles. The plain pages share `header.html`, link back via **View in 3D** and include the HTML résumé at `/about/#resume` and PDF at `/resume.pdf`. Vite inserts `content/*.html` into both surfaces.
+Without JavaScript, home shows the full articles and links to the standalone pages. A failed entry module or graphics startup reveals the fallback directory and articles. The standalone pages share `header.html`, link back via **View in 3D** and include the HTML résumé at `/about/#resume` and PDF at `/resume.pdf`. Vite inserts `content/*.html` into both surfaces.
 
 ## Development
 

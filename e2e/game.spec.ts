@@ -155,5 +155,5 @@ test('graphics failure keeps direct reading available', async ({ page }) => {
     });
     expect(await openHome(page, '#projects')).toBe('fallback');
     await expect(page.locator('#section-projects')).toHaveAttribute('aria-current', 'location');
-    await expect(page.locator('#plain')).toHaveAttribute('href', /projects\/$/);
+    await expect(page.locator('#fallback-projects a')).toHaveAttribute('href', /projects\/$/);
 });
