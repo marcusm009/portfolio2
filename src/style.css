@@ -340,6 +340,8 @@ main > h1 { position: relative; z-index: 3; background: black; }
 #view:has(#swap:not([hidden])) #picker { width: 100px; }
 @media (orientation: portrait) and (max-width: 849px) {
   .scene:has(#picker:not([hidden])) #feedback { top: 260px; }
+}
+
 @media (pointer: coarse) and (max-width: 849px) {
   #controls {
     grid-template-columns: repeat(3, 56px);
