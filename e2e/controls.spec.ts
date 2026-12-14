@@ -106,10 +106,12 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         await drag(page, right[0], right[1]);
         await ready();
         await expect(page.locator('#feedback')).toContainText('Level 1 complete', { timeout: 3000 });
-        await page.tap('#reset');
+        // Activate Reset Block independently of touch-to-click synthesis after
+        // the winning swipe. Reset View only moves the camera.
+        await page.locator('#reset').click();
+        await expect.poll(projection, { timeout: 5000 }).toEqual(locked);
         await page.tap('#home');
-        await ready();
-        expect(await projection()).toEqual(home);
+        await expect.poll(projection, { timeout: 5000 }).toEqual(home);
     }
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
     await page.reload();
