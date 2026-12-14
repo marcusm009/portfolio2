@@ -1,4 +1,5 @@
-import { complete, levels, won } from './levels';
+import { advance, initial } from './konami';
+import { complete, completeAll, levels, won } from './levels';
 import { preferences } from './preferences';
 import { effects } from './sound';
 import { guide } from './reveal';
@@ -155,6 +156,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     let highlights = false;
     let settled: BABYLON.Vector3 | undefined = new BABYLON.Vector3(0, 1, 0);
     const refreshTiles = () => tileGrid.highlight(highlights ? settled : undefined);
+    function saveUnlock(next: number) {
+        if (next === cleared) return false;
+        cleared = next;
+        settings.saveProgress(cleared);
+        refreshProgress();
+        sound('unlock');
+        return true;
+    }
     const update = (phase: Phase) => {
         if (phase !== 'rolling') {
             settled = phase === "falling" ? undefined : box.mesh.position.clone();
@@ -171,12 +180,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             sound('complete');
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
-            const next = complete(cleared, level);
-            if (next !== cleared) {
-                cleared = next;
-                settings.saveProgress(cleared);
-                refreshProgress();
-                sound('unlock');
+            if (saveUnlock(complete(cleared, level))) {
                 feedback.textContent += level ? ' · Bottom unlocked!' : ' · Top unlocked! Choose Play L2';
             }
         }
@@ -219,8 +223,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     };
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
+    let sequence = initial;
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
+        sequence = initial;
         if (!active) hints.close();
         canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
@@ -240,6 +246,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }, () => sound('face'), options);
     function loadLevel(index: number) {
+        sequence = initial;
         reader.close();
         level = index;
         tileGrid.build(levels[level]);
@@ -304,8 +311,35 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         );
     });
 
+    function enter(key: string) {
+        sequence = advance(sequence, key, performance.now());
+        if (!sequence.matched) return false;
+        const unlocked = saveUnlock(completeAll(cleared));
+        window.clearTimeout(timer);
+        feedback.classList.remove('win');
+        feedback.textContent = unlocked ? 'Konami code accepted · All levels unlocked' : 'All levels already unlocked';
+        timer = window.setTimeout(() => { feedback.textContent = ''; }, 3000);
+        return true;
+    }
+    function playing() {
+        return tour.playing && !reader.expanded && !document.querySelector('dialog[open]');
+    }
+    // Observe arrows before Babylon handles canvas orbit. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
-        if (!tour.playing || hints.open || reader.expanded || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+        if (!playing() || event.repeat || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+            (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) return;
+        if (enter(event.key)) event.preventDefault(); // Final A would otherwise roll left.
+    }, { ...options, capture: true });
+    for (const [id, key] of Object.entries({
+        w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight', reset: 'b', home: 'a',
+    })) {
+        document.getElementById(id)!.addEventListener('click', () => {
+            if (playing()) enter(key);
+        }, options);
+    }
+
+    window.addEventListener('keydown', event => {
+        if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('.face,input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
