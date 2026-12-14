@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { openHome } from './helpers';
+import { drag, openHome, waitForBlock, waitForRender } from './helpers';
 
 const arrows = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight'];
-for (const mode of ['keyboard', 'buttons']) {
+for (const mode of ['keyboard', 'buttons', 'swipes']) {
     test('unlock all levels with ' + mode, async ({ page, isMobile }) => {
-        test.skip(isMobile && mode === 'keyboard');
+        test.skip(isMobile ? mode === 'keyboard' : mode === 'swipes');
+        // Finish falls promptly within the matcher's three-second input window.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await openHome(page);
         const top = page.locator('[data-face=top]');
         const bottom = page.locator('[data-face=bottom]');
@@ -12,13 +14,26 @@ for (const mode of ['keyboard', 'buttons']) {
         await expect(top).toBeHidden();
         await page.click('#unlock');
         await expect(page.locator('#reset')).toBeVisible();
+        if (mode === 'swipes') {
+            await page.tap('#swipe');
+            await expect(page.locator('#swipe')).toHaveAttribute('aria-pressed', 'true');
+        }
         async function input(correct: boolean) {
             if (mode === 'keyboard') {
-                for (const key of [...arrows, correct ? 'b' : 'a', 'a']) await page.keyboard.press(key);
+                for (const key of [...arrows, correct ? 'b' : 'a', 'a']) {
+                    await page.keyboard.press(key);
+                    // Only the invalid A suffix rolls the block. Arrow keys orbit.
+                    if (!correct && key === 'a') await waitForBlock(page);
+                    else await waitForRender(page);
+                }
             } else {
                 for (const id of ['w','w','s','s','a','d','a', correct ? 'd' : 'a','reset','home']) {
-                    if (isMobile) await page.tap('#' + id);
-                    else await page.click('#' + id);
+                    if (mode === 'swipes' && id.length === 1) {
+                        await drag(page, id === 'a' ? -90 : id === 'd' ? 90 : 0, id === 'w' ? -90 : id === 's' ? 90 : 0);
+                    } else if (isMobile && mode === 'buttons') await page.tap('#' + id);
+                    else await page.locator('#' + id).click();
+                    if (id === 'reset') await expect(page.locator('#feedback')).toHaveText('Block reset');
+                    await waitForBlock(page);
                 }
             }
         }
@@ -45,7 +60,7 @@ for (const mode of ['keyboard', 'buttons']) {
             await level.click();
             await expect(page.locator('#objective')).toContainText('Level ' + number);
             await page.click('#d');
-            await expect(page.locator('#d')).toBeEnabled();
+            await waitForBlock(page);
         }
     });
 }

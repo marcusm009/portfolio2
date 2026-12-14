@@ -1,3 +1,4 @@
+import { boardDirection, playSwipe } from './play-swipe';
 import { advance, initial } from './konami';
 import { complete, completeAll, levels } from './levels';
 import { finished } from './puzzle';
@@ -215,14 +216,20 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         progress.classList.toggle('complete', count === faces.length);
     };
     showCount();
-    const reader = readerFor(panels, reading => {
-        if (reading || !tour.playing) {
+    const phone = matchMedia('(pointer: coarse) and (max-width: 849px)');
+    const gesture = playSwipe();
+    const toggle = document.getElementById('swipe')!;
+    let swiping = settings.swipe;
+    const locked = () => phone.matches && swiping;
+    function cameraInput(reading: boolean) {
+        if (reading || locked() || !tour.playing) {
             camera.detachControl();
             camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         } else {
             camera.attachControl(false);
         }
-    }, options);
+    }
+    const reader = readerFor(panels, cameraInput, options);
     const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, (index, local) => {
         const next = explore(visited, index, local);
         if (visited === next) return;
@@ -237,6 +244,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const focus = () => {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         nav.focus({ ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius });
+        if (locked()) nav.advance(0, true);
     };
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
@@ -244,12 +252,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
         sequence = initial;
+        gesture.cancel();
         if (!active) hints.close();
         canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
         if (active) {
             focus();
-            camera.attachControl(false);
+            cameraInput(reader.reading);
             canvas.focus({ preventScroll: true });
             feedback.textContent = level ? 'Cross the bridge · WASD or tap arrows' : 'Start by rolling right · WASD or tap arrows';
             timer = window.setTimeout(() => { feedback.textContent = ''; }, 3600);
@@ -262,6 +271,26 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             feedback.textContent = '';
         }
     }, () => sound('face'), options);
+    const orbitLabel = canvas.getAttribute('aria-label')!;
+    function syncSwipe() {
+        gesture.cancel();
+        toggle.hidden = !phone.matches;
+        toggle.textContent = swiping ? 'Swipe on' : 'Swipe off';
+        toggle.setAttribute('aria-pressed', String(swiping));
+        canvas.setAttribute('aria-label', locked() ? 'Camera locked. Swipe or use WASD to roll' : orbitLabel);
+        if (tour.playing) {
+            nav.cancel();
+            cameraInput(reader.reading);
+        }
+    }
+    syncSwipe();
+    phone.addEventListener('change', syncSwipe, options);
+    toggle.addEventListener('click', () => {
+        swiping = !swiping;
+        settings.saveSwipe(swiping);
+        syncSwipe();
+    }, options);
+
     function loadLevel(index: number) {
         sequence = initial;
         reader.close();
@@ -328,10 +357,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         const position = levels[level].center;
         const dt = scene.getEngine().getDeltaTime();
         nav.advance(dt, reduced.matches);
+        const instant = reduced.matches || locked();
         target.set(
-            follow(target.x, position.x, dt, reduced.matches),
-            follow(target.y, .4, dt, reduced.matches),
-            follow(target.z, position.z, dt, reduced.matches),
+            follow(target.x, position.x, dt, instant),
+            follow(target.y, .4, dt, instant),
+            follow(target.z, position.z, dt, instant),
         );
     });
 
@@ -354,9 +384,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) return;
         if (enter(event.key)) event.preventDefault(); // Final A would otherwise roll left.
     }, { ...options, capture: true });
-    for (const [id, key] of Object.entries({
-        w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight', reset: 'b', home: 'a',
-    })) {
+    for (const [id, key] of Object.entries({ reset: 'b', home: 'a' })) {
         document.getElementById(id)!.addEventListener('click', () => {
             if (playing()) enter(key);
         }, options);
@@ -372,11 +400,33 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
         if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
             event.preventDefault();
-            box.move(key);
+            roll(key);
         }
     }, options);
-    for (const key of ['w', 'a', 's', 'd'] as const) {
-        document.getElementById(key)!.addEventListener('click', () => { if (tour.playing && !reader.expanded) box.move(key); }, options);
+    const arrowKeys = { w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight' };
+    function roll(key: keyof typeof arrowKeys) {
+        box.move(locked() ? boardDirection(key, camera.alpha) : key);
     }
+    function arrow(key: keyof typeof arrowKeys) {
+        if (!playing()) return;
+        enter(arrowKeys[key]);
+        roll(key);
+    }
+    for (const key of ['w', 'a', 's', 'd'] as const) {
+        document.getElementById(key)!.addEventListener('click', () => arrow(key), options);
+    }
+
+    // A second touch anywhere invalidates the whole gesture, even outside the board.
+    const touchOptions = { ...options, passive: true, capture: true };
+    window.addEventListener('touchstart', event => {
+        const target = event.target;
+        const surface = target instanceof Element && target.closest('#stage') && !target.closest('button,a');
+        gesture.start(locked() && playing() && surface && event.touches.length === 1 ? event.touches[0] : undefined);
+    }, touchOptions);
+    window.addEventListener('touchcancel', gesture.cancel, touchOptions);
+    window.addEventListener('touchend', event => {
+        const key = gesture.end(!event.touches.length && event.changedTouches.length === 1 ? event.changedTouches[0] : undefined);
+        if (locked() && key) arrow(key);
+    }, touchOptions);
     return { camera, background, tour };
 }

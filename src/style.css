@@ -341,3 +341,25 @@ main > h1 { position: relative; z-index: 3; background: black; }
 @media (orientation: portrait) and (max-width: 849px) {
   .scene:has(#picker:not([hidden])) #feedback { top: 260px; }
 }
+
+@media (pointer: coarse) and (max-width: 849px) {
+  #controls {
+    grid-template-columns: repeat(3, 56px);
+    grid-auto-rows: 56px;
+    gap: 10px;
+  }
+  [data-roll] { font-size: 27px; }
+  #swipe { padding: 2px; font-size: 13px; }
+  .scene[data-view=play]:has(#swipe[aria-pressed=true]) .face:not(.expanded) .reading { touch-action: none; }
+  @media (orientation: portrait), (min-height: 601px) {
+    #stage { bottom: max(142px, calc(132px + env(safe-area-inset-bottom))); }
+    #objective, #explored { max-width: calc(100% - 234px); }
+    #objective { bottom: 68px; }
+    @media (max-height: 660px) {
+      #objective { bottom: 10px; }
+    }
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    #stage { right: max(206px, calc(196px + env(safe-area-inset-right))); }
+  }
+}

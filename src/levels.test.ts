@@ -26,16 +26,19 @@ it('requires sequential wins and preserves progress on replay', () => {
     expect(complete(2,0)).toBe(2);
 });
 
-it('defaults to silent and locked, persists both independently and resets', () => {
+it('persists sound, progress and swipe controls independently', () => {
     const data = new Map<string,string>();
     const load = () => preferences(() => ({
         getItem: key => data.get(key) ?? null,
         setItem: (key,value) => data.set(key,value),
     }));
-    expect(load()).toMatchObject({ cleared: 0, enabled: false });
+    expect(load()).toMatchObject({ cleared: 0, enabled: false, swipe: false });
+    load().saveSwipe(true);
     load().saveProgress(1);
     load().saveSound(true);
-    expect(load()).toMatchObject({ cleared: 1, enabled: true });
+    expect(load()).toMatchObject({ cleared: 1, enabled: true, swipe: true });
+    load().saveSwipe(false);
+    expect(load().swipe).toBe(false);
     load().saveProgress(2);
     load().saveSound(false);
     expect(load()).toMatchObject({ cleared: 2, enabled: false });
@@ -44,11 +47,12 @@ it('defaults to silent and locked, persists both independently and resets', () =
     load().saveProgress(0);
     expect(load().cleared).toBe(0);
     for (const key of data.keys()) data.set(key, '2oops');
-    expect(load()).toMatchObject({ cleared: 0, enabled: false });
+    expect(load()).toMatchObject({ cleared: 0, enabled: false, swipe: false });
     const blocked = preferences(() => { throw Error(); });
     blocked.saveProgress(2);
     blocked.saveSound(true);
-    expect(blocked).toMatchObject({ cleared: 0, enabled: false });
+    blocked.saveSwipe(true);
+    expect(blocked).toMatchObject({ cleared: 0, enabled: false, swipe: false });
 });
 
 it('unlocks the same levels as consecutive wins from any saved progress', () => {
