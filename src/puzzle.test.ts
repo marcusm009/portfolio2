@@ -75,3 +75,11 @@ it('teleports, swaps, merges along a row and only wins upright', () => {
     expect(finished(5,step(grid,state,'d').state)).toBe(true);
     expect(finished(5,{ ...state, pieces: [{...grid.goal,y:.5},{x:0,y:.5,z:0}] })).toBe(false);
 });
+
+it('signals pressure separately from actual bridge changes', () => {
+    const grid = board(['SO#XG']);
+    const flat = step(grid, start(), 'd');
+    expect(flat.cues).toEqual(['light', 'extend']);
+    expect(step(grid, flat.state, 'd').cues).toEqual(['heavy', 'retract']);
+    expect(step(board(['SO#G'], '', 'close'), {...start(), closed: true}, 'd').cues).toEqual(['light']);
+});

@@ -1,46 +1,124 @@
 import type { preferences } from './preferences';
 
-const tones = {
-    tap: [520], roll: [145, 98], face: [330, 440],
-    complete: [392, 494, 587], unlock: [784, 988, 1175],
-};
+type Voice = { notes: number[]; to?: number; duration?: number; wave?: OscillatorType; delay?: number };
+const voices = {
+    tap: { notes: [520] }, roll: { notes: [145, 98] }, face: { notes: [330, 440] },
+    complete: { notes: [392, 494, 587, 784], duration: .32 },
+    unlock: { notes: [784, 988, 1175], delay: .32 },
+    crack: { notes: [1610, 830, 370], wave: 'sawtooth', duration: .046, to: 90 },
+    light: { notes: [1250], wave: 'triangle', duration: .05, to: 610 },
+    heavy: { notes: [190, 85], wave: 'triangle', to: 48 },
+    extend: { notes: [105], wave: 'triangle', duration: .42, to: 420, delay: .1 },
+    retract: { notes: [420], wave: 'triangle', duration: .42, to: 105, delay: .1 },
+    split: { notes: [392, 784], duration: .23 }, merge: { notes: [784, 392], duration: .23 },
+    swap: { notes: [660, 550], duration: .08 },
+    fall: { notes: [720], duration: .55, to: 64 }, thud: { notes: [110], to: 38 },
+    reset: { notes: [80], wave: 'triangle', to: 850, duration: .32 },
+    intro: { notes: [196, 294, 392], duration: .56 },
+    open: { notes: [330, 495] }, close: { notes: [495, 330] },
+    tick: { notes: [740], duration: .045 }, select: { notes: [494, 740] },
+} satisfies Record<string, Voice>;
+export type Cue = keyof typeof voices;
+
+export function resume(ctx: AudioContext) {
+    if (['suspended', 'interrupted'].includes(ctx.state)) void ctx.resume().catch(() => {});
+}
+
+export function mixer(ctx: AudioContext) {
+    const master = ctx.createGain();
+    master.connect(ctx.destination);
+    const last = new Map<Cue, number>();
+    let bed: GainNode | undefined;
+    let count = 0;
+    function ambient(active: boolean) {
+        if (active === !!bed) return;
+        if (!active) {
+            bed!.gain.setTargetAtTime(0, ctx.currentTime, .08);
+            bed = undefined;
+            return;
+        }
+        const pad = bed = ctx.createGain();
+        pad.connect(master);
+        pad.gain.value = 0;
+        pad.gain.setTargetAtTime(.006, ctx.currentTime, .5);
+        // Slight detuning gives a slow pulse without a loop boundary.
+        for (const hz of [98, 98.16, 147]) {
+            const tone = ctx.createOscillator();
+            tone.frequency.value = hz;
+            tone.connect(pad);
+            tone.start();
+            tone.onended = () => tone.disconnect();
+            pads.push(tone);
+        }
+    }
+    const pads: OscillatorNode[] = [];
+    function silence() {
+        ambient(false);
+        for (const tone of pads.splice(0)) tone.stop(ctx.currentTime + .65);
+    }
+    return {
+        ambient(active: boolean) { if (active) ambient(true); else silence(); },
+        play(effect: Cue) {
+            resume(ctx);
+            const now = ctx.currentTime;
+            if (now - (last.get(effect) ?? -1) < .075 || count >= 16) return;
+            last.set(effect, now);
+            const { notes, delay = 0, duration = .14, to, wave = 'sine' }: Voice = voices[effect];
+            notes.forEach((frequency, i) => {
+                const start = now + delay + i * .08;
+                const tone = ctx.createOscillator();
+                const gain = ctx.createGain();
+                tone.type = wave;
+                tone.frequency.setValueAtTime(frequency, start);
+                if (to) tone.frequency.exponentialRampToValueAtTime(to, start + duration);
+                gain.gain.setValueAtTime(0, start);
+                gain.gain.linearRampToValueAtTime(.035, start + .006);
+                gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+                tone.connect(gain).connect(master);
+                tone.onended = () => { count--; tone.disconnect(); gain.disconnect(); };
+                count++;
+                tone.start(start);
+                tone.stop(start + duration + .01);
+            });
+        },
+        close() {
+            silence();
+            master.gain.setTargetAtTime(0, ctx.currentTime, .015);
+            setTimeout(() => void ctx.close().catch(() => {}), 130);
+        },
+    };
+}
 
 export function effects(settings: ReturnType<typeof preferences>, options: AddEventListenerOptions) {
     const button = document.querySelector<HTMLButtonElement>('#sound')!;
     let enabled = settings.enabled;
+    let playing = false;
     let context: AudioContext | undefined;
+    let audio: ReturnType<typeof mixer> | undefined;
     function render() {
         button.textContent = enabled ? 'Sound on' : 'Sound off';
         button.setAttribute('aria-pressed', String(enabled));
     }
+    function wake() {
+        if (context && enabled && !document.hidden) resume(context);
+    }
     function activate() {
         if (!enabled || !window.AudioContext) return;
         try {
-            context ??= new AudioContext();
-            if (context.state === 'suspended') void context.resume().catch(() => {});
+            if (!context) {
+                context = new AudioContext();
+                audio = mixer(context);
+                audio.ambient(playing);
+            }
+            wake();
         } catch { /* Audio is optional. */ }
     }
-    function play(effect: keyof typeof tones) {
-        const ctx = context;
-        if (!enabled || !ctx) return;
-        try {
-            tones[effect].forEach((frequency, i) => {
-                const start = ctx.currentTime + (effect === 'unlock' ? .28 : 0) + i * .08;
-                const oscillator = ctx.createOscillator();
-                const gain = ctx.createGain();
-                oscillator.frequency.value = frequency;
-                gain.gain.setValueAtTime(0, start);
-                gain.gain.linearRampToValueAtTime(.045, start + .006);
-                gain.gain.exponentialRampToValueAtTime(.0001, start + .12);
-                oscillator.connect(gain).connect(ctx.destination);
-                oscillator.start(start);
-                oscillator.stop(start + .13);
-            });
-        } catch { /* Never interrupt navigation or play. */ }
+    function play(effect: Cue) {
+        try { audio?.play(effect); } catch { /* Keep navigation and play available. */ }
     }
     function close() {
-        void context?.close().catch(() => {});
-        context = undefined;
+        audio?.close();
+        audio = context = undefined;
     }
     render();
     button.disabled = !window.AudioContext;
@@ -50,12 +128,18 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
         render();
         if (!enabled) close();
     }, options);
-    document.addEventListener('keydown', activate, options);
-    document.addEventListener('pointerdown', activate, options);
+    document.addEventListener('visibilitychange', wake, options);
+    for (const event of ['pageshow', 'focus']) window.addEventListener(event, wake, options);
+    for (const event of ['keydown', 'pointerdown', 'touchend']) {
+        window.addEventListener(event, activate, { ...options, capture: true, passive: true });
+    }
     document.addEventListener('click', event => {
         activate();
-        if (event.target instanceof Element && event.target.closest('button:not([data-roll]):not([data-face])')) play('tap');
+        if (event.target instanceof Element && event.target.closest('#quality,#help,#sound,#dismiss,#clear,#home')) play('tap');
     }, options);
     options.signal?.addEventListener('abort', close, { once: true });
-    return play;
+    return Object.assign(play, { ambient(active: boolean) {
+        playing = active;
+        audio?.ambient(active);
+    } });
 }

@@ -185,6 +185,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         feedback.classList.remove('win');
         feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
         if (phase === 'rolling') sound('roll');
+        if (phase === 'falling') sound('fall');
+        if (phase === 'recovered') sound('thud');
         if (phase === 'ready' && finished(level, box.state)) {
             sound('complete');
             feedback.classList.add('win');
@@ -225,7 +227,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }
     const reader = readerFor(panels, cameraInput, options);
-    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, (index, local) => {
+    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, sound, (index, local) => {
         const next = explore(visited, index, local);
         if (visited === next) return;
         visited = next;
@@ -244,7 +246,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
     let sequence = initial;
-    const screens = levelScreens(loadLevel, active => {
+    const screens = levelScreens(loadLevel, sound, active => {
         sequence = initial;
         gesture.cancel();
         clearTimeout(nextLevel);
@@ -256,6 +258,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         nav.cancel();
         sequence = initial;
         gesture.cancel();
+        sound.ambient(active);
         if (!active) hints.close();
         canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
@@ -342,7 +345,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         window.clearTimeout(timer);
         feedback.textContent = '';
     });
-    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); box.reset(); }, options);
+    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); sound('reset'); box.reset(); }, options);
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {

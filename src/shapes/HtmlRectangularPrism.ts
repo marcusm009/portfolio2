@@ -1,6 +1,6 @@
 import { hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
-import { start, step } from '../puzzle';
+import { start, step, type TileCue } from '../puzzle';
 import { applyRoll, planRoll, type Direction } from '../Utilities';
 
 import type { TileGrid } from '../ground/TileGrid';
@@ -23,8 +23,11 @@ export class HtmlRectangularPrism {
     private phase: Phase = 'ready';
     private readonly onChange: (phase: Phase) => void;
 
+    private readonly cue: (cue: TileCue) => void;
+
     constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
-        onView: (index: number, camera: B.Vector3) => void) {
+        cue: (cue: TileCue) => void, onView: (index: number, camera: B.Vector3) => void) {
+        this.cue = cue;
         this.onChange = onChange;
         this.grid = grid;
         grid.sync(this.state,true);
@@ -91,9 +94,10 @@ export class HtmlRectangularPrism {
             if (progress < 1) return;
             this.roll = undefined;
             const split = this.split;
-            const { state, fall } = step(grid.level,this.state,this.direction);
+            const { state, fall, cues } = step(grid.level,this.state,this.direction);
             this.state = state;
             grid.sync(state);
+            cues.forEach(this.cue);
             if (split !== this.split) {
                 this.paintCubes();
                 mesh.setEnabled(!this.split);
@@ -168,7 +172,9 @@ export class HtmlRectangularPrism {
 
     swap() {
         if (!this.split || !hud(this.phase).canRoll) return;
-        this.state = step(this.grid.level,this.state,'swap').state;
+        const { state, cues } = step(this.grid.level,this.state,'swap');
+        this.state = state;
+        cues.forEach(this.cue);
         this.paintCubes();
         this.setPhase('ready');
     }

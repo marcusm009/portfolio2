@@ -1,6 +1,7 @@
+import type { Cue } from './sound';
 import { levels, levelStatus } from './levels';
 
-export function levelScreens(load: (index: number) => void, pause: (active: boolean) => void,
+export function levelScreens(load: (index: number) => void, sound: (cue: Cue) => void, pause: (active: boolean) => void,
     options: AddEventListenerOptions) {
     const intro = document.getElementById('intro')!;
     const catalog = document.getElementById('catalog')!;
@@ -17,11 +18,13 @@ export function levelScreens(load: (index: number) => void, pause: (active: bool
         pause(!!screen);
     }
     function close() {
+        if (!catalog.hidden) sound('close');
         const target = catalog.hidden ? canvas : opener;
         show();
         target.focus({ preventScroll: true });
     }
     opener.addEventListener('click', () => {
+        sound('open');
         show(catalog);
         grid.querySelector<HTMLElement>('[aria-current]')!.focus();
     }, options);
@@ -50,7 +53,8 @@ export function levelScreens(load: (index: number) => void, pause: (active: bool
                 const number = document.createElement('b');
                 number.textContent = String(index + 1) + (button.disabled ? ' 🔒' : status === 'cleared' ? ' ✓' : '');
                 button.append(number, name);
-                button.addEventListener('click', () => load(index));
+                button.addEventListener('click', () => { sound('select'); load(index); });
+                button.addEventListener('pointerenter', () => { if (!button.disabled) sound('tick'); });
                 return button;
             }));
         },
@@ -61,6 +65,7 @@ export function levelScreens(load: (index: number) => void, pause: (active: bool
             intro.querySelector('h2')!.textContent = name;
             intro.querySelector('p')!.textContent = hint;
             intro.setAttribute('aria-label', label + ': ' + name);
+            sound('intro');
             show(intro);
             intro.focus({ preventScroll: true });
             timeout = window.setTimeout(close, 1700);
