@@ -1,3 +1,4 @@
+import { resumeState } from './continue';
 import type { Cue } from './sound';
 import { levels, levelStatus } from './levels';
 
@@ -6,6 +7,7 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
     const intro = document.getElementById('intro')!;
     const catalog = document.getElementById('catalog')!;
     const opener = document.getElementById('levels')!;
+    const resume = document.getElementById('continue')!;
     const grid = document.getElementById('grid')!;
     const canvas = document.getElementById('renderCanvas')!;
     const play = document.querySelectorAll<HTMLElement>('#stage, #view, #controls');
@@ -26,7 +28,8 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
     function open() {
         sound('open');
         show(catalog);
-        grid.querySelector<HTMLElement>('[aria-current]')!.focus();
+        const target = resume.hidden ? grid.querySelector<HTMLElement>('[aria-current]')! : resume;
+        target.focus();
     }
     opener.addEventListener('click', open, options);
     catalog.addEventListener('click', event => {
@@ -46,6 +49,10 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
         open,
         hide: () => show(),
         refresh(current: number, cleared: number) {
+            const { index, label } = resumeState(cleared);
+            resume.hidden = !label;
+            resume.textContent = label;
+            resume.onclick = label ? () => { sound('select'); load(index); } : null;
             grid.replaceChildren(...levels.map(({ name }, index) => {
                 const button = document.createElement('button');
                 const status = levelStatus(index, cleared);

@@ -57,7 +57,10 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(top).toBeVisible();
         await expect(bottom).toBeVisible();
         await page.click('#unlock');
-        await dismissIntro(page);
+        await expect(page.locator('#grid button').last()).toBeFocused();
+        await expect(page.locator('#continue')).toBeHidden();
+        await page.click('#close-levels');
+        await expect(page.locator('#levels')).toBeFocused();
         await expect(available).toHaveCount(10);
         await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(10);
         for (const number of [2, 1]) {
