@@ -5,7 +5,8 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1','10'));
     await openHome(page);
     await page.click('#unlock');
-    await dismissIntro(page);
+    await expect(page.locator('#grid [aria-current]')).toBeFocused();
+    await expect(page.locator('#continue')).toBeHidden();
     const feedback = page.locator('#feedback');
     const swap = page.locator('#swap');
     async function moves(keys: string, win = false) {
@@ -15,7 +16,8 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
             if (!win || i + 1 < keys.length) await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
         }
     }
-    await chooseLevel(page, 3);
+    await page.locator('#grid button').nth(2).click();
+    await dismissIntro(page, 3);
     await moves('d');
     if (isMobile) await page.tap('#d');
     else await page.keyboard.press('d');
