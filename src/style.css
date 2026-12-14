@@ -407,3 +407,11 @@ main > h1 { position: relative; z-index: 3; background: black; }
     #stage { right: max(206px, calc(196px + env(safe-area-inset-right))); }
   }
 }
+
+/* The inset focus ring used to paint over the scrollport. Reserve its
+   footprint in the border box without moving text or changing scroll range. */
+.face:not(.expanded) #page:focus-visible {
+  border: 4px solid black;
+  padding: calc(1rem + var(--header) - 4px) calc(5% - 4px) calc(4rem - 4px);
+}
+.face.expanded .reading { contain: paint; }
