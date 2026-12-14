@@ -43,3 +43,19 @@ export async function expectUpright(page: Page, label: string) {
         };
     }), { timeout: 5000 }).toEqual({ right: true, down: true });
 }
+
+export async function drag(page: Page, dx: number, dy: number, multi = false, from?: { x: number; y: number }) {
+    const session = await page.context().newCDPSession(page);
+    const { width, height } = page.viewportSize()!;
+    const center = await page.locator('#controls').isVisible() ? .4 : .6;
+    for (let i = 0; i <= 6; i++) {
+        const x = (from?.x ?? (width - dx) / 2) + dx * i / 6;
+        const y = (from?.y ?? height * center - dy / 2) + dy * i / 6;
+        await session.send('Input.dispatchTouchEvent', {
+            type: i ? 'touchMove' : 'touchStart',
+            touchPoints: multi ? [{ x, y }, { x, y: y + 60 }] : [{ x, y }],
+        });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.detach();
+}

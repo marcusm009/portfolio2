@@ -1,20 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { expectReading, openHome } from './helpers';
-
-async function drag(page: Page, dx: number, dy: number, multi = false) {
-    const session = await page.context().newCDPSession(page);
-    const { width, height } = page.viewportSize()!;
-    for (let i = 0; i <= 6; i++) {
-        const x = width / 2 + dx * (i / 6 - .5);
-        const y = height * .6 + dy * (i / 6 - .5);
-        await session.send('Input.dispatchTouchEvent', {
-            type: i ? 'touchMove' : 'touchStart',
-            touchPoints: multi ? [{ x, y }, { x, y: y + 60 }] : [{ x, y }],
-        });
-    }
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await session.detach();
-}
+import { expect, test } from '@playwright/test';
+import { drag, expectReading, openHome } from './helpers';
 
 test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
