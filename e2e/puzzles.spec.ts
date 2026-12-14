@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { openHome } from './helpers';
+import { dismissIntro, chooseLevel, openHome } from './helpers';
 
 test('break fragile floor, operate bridge and reunite cubes', async ({ page, isMobile }) => {
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1','10'));
     await openHome(page);
     await page.click('#unlock');
-    const picker = page.locator('#picker');
+    await dismissIntro(page);
     const feedback = page.locator('#feedback');
     const swap = page.locator('#swap');
     async function moves(keys: string) {
@@ -15,18 +15,18 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
             await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
         }
     }
-    await picker.selectOption('2');
+    await chooseLevel(page, 3);
     await moves('d');
     if (isMobile) await page.tap('#d');
     else await page.keyboard.press('d');
     await expect(feedback).toHaveText('Off the edge…');
     await expect(feedback).toHaveText('Off the edge · Block reset');
-    await picker.selectOption('3');
+    await chooseLevel(page, 4);
     await moves('d');
     await page.click('#reset');
     await moves('dddd');
     await expect(feedback).toHaveText('Level 4 complete');
-    await picker.selectOption('5');
+    await chooseLevel(page, 6);
     await moves('dd');
     await expect(swap).toBeVisible();
     await page.click('#reset');

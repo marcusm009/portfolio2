@@ -1,0 +1,69 @@
+import { levels, levelStatus } from './levels';
+
+export function levelScreens(load: (index: number) => void, pause: (active: boolean) => void,
+    options: AddEventListenerOptions) {
+    const intro = document.getElementById('intro')!;
+    const catalog = document.getElementById('catalog')!;
+    const opener = document.getElementById('levels')!;
+    const grid = document.getElementById('grid')!;
+    const canvas = document.getElementById('renderCanvas')!;
+    const play = document.querySelectorAll<HTMLElement>('#stage, #view, #controls');
+    let timeout: number | undefined;
+    function show(screen?: HTMLElement) {
+        clearTimeout(timeout);
+        intro.hidden = screen !== intro;
+        catalog.hidden = screen !== catalog;
+        play.forEach(node => node.inert = !!screen);
+        pause(!!screen);
+    }
+    function close() {
+        const target = catalog.hidden ? canvas : opener;
+        show();
+        target.focus({ preventScroll: true });
+    }
+    opener.addEventListener('click', () => {
+        show(catalog);
+        grid.querySelector<HTMLElement>('[aria-current]')!.focus();
+    }, options);
+    catalog.addEventListener('click', event => {
+        if (event.target === catalog || event.target === document.getElementById('close-levels')) close();
+    }, options);
+    intro.addEventListener('click', close, options);
+    window.addEventListener('keydown', event => {
+        if (intro.hidden && (catalog.hidden || event.key !== 'Escape')) return;
+        if (!intro.hidden && event.target instanceof Element && event.target.closest('#toolbar')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+    }, { ...options, capture: true });
+    options.signal?.addEventListener('abort', () => show(), { once: true });
+    return {
+        get active() { return !intro.hidden || !catalog.hidden; },
+        hide: () => show(),
+        refresh(current: number, cleared: number) {
+            grid.replaceChildren(...levels.map(({ name }, index) => {
+                const button = document.createElement('button');
+                const status = levelStatus(index, cleared);
+                button.disabled = status === 'locked';
+                button.setAttribute('aria-label', `Level ${index + 1}, ${name}, ${status}`);
+                if (current === index) button.setAttribute('aria-current', 'true');
+                const number = document.createElement('b');
+                number.textContent = String(index + 1) + (button.disabled ? ' 🔒' : status === 'cleared' ? ' ✓' : '');
+                button.append(number, name);
+                button.addEventListener('click', () => load(index));
+                return button;
+            }));
+        },
+        start(index: number, hint: string) {
+            const label = 'Level ' + (index + 1);
+            const name = levels[index].name;
+            intro.querySelector('strong')!.textContent = label;
+            intro.querySelector('h2')!.textContent = name;
+            intro.querySelector('p')!.textContent = hint;
+            intro.setAttribute('aria-label', label + ': ' + name);
+            show(intro);
+            intro.focus({ preventScroll: true });
+            timeout = window.setTimeout(close, 1700);
+        },
+    };
+}

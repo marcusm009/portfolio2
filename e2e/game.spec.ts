@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectReading, expectUpright, openHome, waitForBlock } from './helpers';
+import { dismissIntro, expectReading, expectUpright, openHome, waitForBlock } from './helpers';
 
 async function activate(button: Locator, mobile: boolean) {
     await expect(button).toBeVisible();
@@ -90,8 +90,9 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     }
     await caps(0);
     await activate(page.locator('#unlock'), isMobile);
+    await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
-    await expect(page.locator('#level')).toBeDisabled();
+    await expect(page.locator('#level, #picker')).toHaveCount(0);
     await expect(page.locator('[data-roll]')).toHaveCount(4);
     for (const button of await page.locator('[data-roll]').all()) {
         const rect = await button.boundingBox();
@@ -99,7 +100,7 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     for (const [index, moves] of ['dwd', 'dwwdwwdd'].entries()) {
-        if (index) await activate(page.locator('#level'), isMobile);
+        if (index) await dismissIntro(page, 2);
         await expect(page.locator('#objective')).toContainText('Level ' + (index + 1));
         for (const key of moves) {
             if (isMobile) await page.locator('#' + key).tap();
@@ -118,10 +119,13 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
         await expectUpright(page, cap === top ? 'Top' : 'Bottom');
     }
     await activate(page.locator('#unlock'), isMobile);
+    await dismissIntro(page);
     await activate(page.locator('#help'), isMobile);
     await activate(page.locator('#clear'), isMobile);
     await caps(0);
-    await expect(page.locator('#help')).toBeFocused();
+    await dismissIntro(page);
+    await page.click('#levels');
+    await expect(page.locator('#grid button:disabled')).toHaveCount(9);
     await reload(page);
     await caps(0);
 });
@@ -140,6 +144,7 @@ test('face navigation, board and help return keyboard focus', async ({ page }) =
     await page.keyboard.press('Escape');
     await expect(projects).toBeFocused();
     await page.locator('#unlock').press('Space');
+    await dismissIntro(page);
     await expect(page.locator('#renderCanvas')).toBeFocused();
     await page.locator('#help').press('Enter');
     await expect(page.locator('#dismiss')).toBeFocused();
@@ -161,6 +166,7 @@ test('graphics failure keeps direct reading available', async ({ page }) => {
 test('a half-supported landing tips and recovers as quickly as a full miss', async ({ page, isMobile }) => {
     expect(await openHome(page)).toBe('ready');
     await activate(page.locator('#unlock'), isMobile);
+    await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
     const feedback = page.locator('#feedback');
     async function fall(key: 's' | 'a') {
@@ -189,4 +195,43 @@ test('a half-supported landing tips and recovers as quickly as a full miss', asy
     // Allow extra scheduling jitter with SwiftShader and video capture.
     expect(Math.max(full, partial)).toBeLessThan(2500);
     expect(Math.abs(partial - full)).toBeLessThan(350);
+});
+
+test('intro consumes a roll key, catalog protects the board and selection replays the intro', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openHome(page);
+    await page.click('#unlock');
+    const intro = page.getByRole('dialog', { name: 'Level 1: First Steps' });
+    await expect(intro).toBeFocused();
+    await page.keyboard.press('d');
+    const canvas = page.locator('#renderCanvas');
+    await expect(canvas).toBeFocused();
+    const levels = page.locator('#levels');
+    const grid = page.locator('#grid');
+    for (const action of ['Close', 'Escape', 'outside', 'choose']) {
+        await levels.click();
+        await expect(grid.locator('button')).toHaveCount(10);
+        const current = grid.getByRole('button', { name: 'Level 1, First Steps, available' });
+        await expect(current).toHaveAttribute('aria-current', 'true');
+        await expect(current).toBeFocused();
+        await expect(grid.getByRole('button', { name: /Level 2, .*locked/ })).toBeDisabled();
+        await page.keyboard.press('d');
+        await expect(page.locator('#d')).not.toHaveAttribute('aria-disabled', /.+/);
+        if (action === 'choose') {
+            await current.click();
+            await expect(intro).toBeFocused();
+            if (isMobile) await intro.tap();
+            else await intro.click();
+            await expect(canvas).toBeFocused();
+        } else {
+            if (action === 'Close') await page.click('#close-levels');
+            if (action === 'Escape') await page.keyboard.press('Escape');
+            if (action === 'outside') await page.locator('#catalog').click({ position: { x: 4, y: 4 } });
+            await expect(levels).toBeFocused();
+        }
+    }
+    await levels.click();
+    await grid.locator('button').first().click();
+    await expect(intro).toBeFocused();
+    await expect(canvas).toBeFocused({ timeout: 4000 });
 });

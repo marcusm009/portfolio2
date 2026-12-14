@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, openHome, waitForBlock, waitForRender } from './helpers';
+import { dismissIntro, chooseLevel, drag, openHome, waitForBlock, waitForRender } from './helpers';
 
 const arrows = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight'];
 for (const mode of ['keyboard', 'buttons', 'swipes']) {
@@ -10,9 +10,10 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await openHome(page);
         const top = page.locator('[data-face=top]');
         const bottom = page.locator('[data-face=bottom]');
-        const level = page.locator('#level');
+        const available = page.locator('#grid button:enabled');
         await expect(top).toBeHidden();
         await page.click('#unlock');
+        await dismissIntro(page);
         await expect(page.locator('#reset')).toBeVisible();
         if (mode === 'swipes') {
             await page.tap('#swipe');
@@ -40,10 +41,10 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await input(false);
         await expect(top).toBeHidden();
         await expect(bottom).toBeHidden();
-        await expect(level).toBeDisabled();
+        await expect(available).toHaveCount(1);
         await input(true);
         await expect(page.locator('#feedback')).toContainText('All levels unlocked', { timeout: 2000 });
-        await expect(level).toBeEnabled();
+        await expect(available).toHaveCount(10);
         const about = (await page.locator('[data-face=about]').boundingBox())!;
         for (const cap of [top, bottom]) {
             await expect(cap).toBeVisible();
@@ -55,9 +56,10 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(top).toBeVisible();
         await expect(bottom).toBeVisible();
         await page.click('#unlock');
-        await expect(page.locator('#picker option:enabled')).toHaveCount(10);
+        await dismissIntro(page);
+        await expect(available).toHaveCount(10);
         for (const number of [2, 1]) {
-            await level.click();
+            await chooseLevel(page, number);
             await expect(page.locator('#objective')).toContainText('Level ' + number);
             await page.click('#d');
             await waitForBlock(page);

@@ -43,15 +43,12 @@
       <div id="stage"><canvas id="renderCanvas" tabindex="-1" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD to roll"></canvas></div>
       <div id="explored" role="status"></div>
       <fieldset id="view" aria-label="Camera and display" disabled>
-        <button id="level" disabled>Level 2 🔒</button>
+        <button id="levels" aria-haspopup="dialog" aria-controls="catalog">Levels</button>
+        <button id="swipe" aria-label="Swipe controls" aria-pressed="false" hidden>Swipe off</button>
         <button id="home">Reset View</button>
         <button id="reset">Reset Block</button>
         <button id="quality" aria-label="Eco mode (low power)" aria-pressed="false" title="Toggle low power / high quality">Eco</button>
         <button id="help" aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-controls="hints" aria-expanded="false">?</button>
-        <div id="puzzles">
-          <select id="picker" aria-label="Choose level" hidden></select>
-          <button id="swap" hidden>Swap</button>
-        </div>
         <dialog id="hints"  aria-label="Keyboard shortcuts">
           <button id="dismiss" autofocus>Close</button>
           W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom<br>Stand upright on the red ring. Both ends need support.<br>
@@ -61,12 +58,27 @@
         </dialog>
       </fieldset>
       <fieldset id="controls" aria-label="Block controls" disabled>
-        <button id="swipe" aria-label="Swipe controls" aria-pressed="false" hidden>Swipe off</button>
+        <button id="swap" hidden>Swap</button>
         <button id="w" data-roll aria-label="Roll up (W)">↑</button>
         <button id="a" data-roll aria-label="Roll left (A)">←</button>
         <button id="s" data-roll aria-label="Roll down (S)">↓</button>
         <button id="d" data-roll aria-label="Roll right (D)">→</button>
       </fieldset>
+      <section id="intro" class="screen" hidden tabindex="-1" role="dialog">
+        <div>
+          <strong></strong>
+          <h2></h2>
+          <p></p>
+          <small>Tap or press any key</small>
+        </div>
+      </section>
+      <section id="catalog" class="screen" hidden role="dialog" aria-labelledby="catalog-title">
+        <div>
+          <button id="close-levels">Close</button>
+          <h2 id="catalog-title">Levels</h2>
+          <div id="grid"></div>
+        </div>
+      </section>
       <div id="objective"></div>
       <div id="feedback" role="status"></div>
     </div>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, expectReading, openHome } from './helpers';
+import { dismissIntro, drag, expectReading, openHome } from './helpers';
 
 test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -32,6 +32,7 @@ test('arrows wrap in menu order and respect editing, modifiers and Play', async 
     await page.keyboard.press('ArrowRight');
     await expectReading(page, 'projects');
     await page.locator('#unlock').click();
+    await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
     await page.keyboard.press('ArrowRight');
     if (isMobile) await drag(page, 160, 0);

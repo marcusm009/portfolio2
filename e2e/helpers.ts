@@ -100,3 +100,17 @@ export async function drag(page: Page, dx: number, dy: number, multi = false, fr
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await session.detach();
 }
+
+export async function dismissIntro(page: Page, number = 1) {
+    const intro = page.locator('#intro');
+    await expect(intro).toHaveAccessibleName(new RegExp('^Level ' + number + ': '));
+    await expect(intro).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#renderCanvas')).toBeFocused();
+}
+
+export async function chooseLevel(page: Page, number: number) {
+    await page.click('#levels');
+    await page.locator('#grid button').nth(number - 1).click();
+    await dismissIntro(page, number);
+}

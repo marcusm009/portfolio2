@@ -1,3 +1,4 @@
+import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
 import { advance, initial } from './konami';
 import { complete, completeAll, levels } from './levels';
@@ -140,9 +141,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const tileGrid = new TileGrid(scene);
     tileGrid.build(levels[level]);
     const panels = createPanels();
-    const switchLevel = document.querySelector<HTMLButtonElement>('#level')!;
     const objective = document.getElementById('objective')!;
-    const picker = document.querySelector<HTMLSelectElement>('#picker')!;
     const swap = document.querySelector<HTMLButtonElement>('#swap')!;
     const hintsByLevel = ['Stand upright on the red ring','Stand upright on the red ring',
         'Cross cracks lying flat','Touch the circle to build a bridge','Stand on X to toggle the bridge',
@@ -150,18 +149,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         'Send a cube to the circle','Toggle the bridge · Rejoin to finish'];
     function refreshProgress() {
         showProgress(panels, cleared);
-        switchLevel.disabled = !cleared;
-        switchLevel.textContent = cleared ? 'Play L' + (level ? 1 : 2) : 'Level 2 🔒';
-        picker.hidden = cleared < 2;
-        picker.replaceChildren(...levels.map((board,i) => {
-            const option = new Option(`${i+1} · ${board.name || (i ? 'Bridge' : 'Start')}${i < cleared ? ' ✓' : i > cleared ? ' 🔒' : ''}`,String(i));
-            option.disabled = i > cleared;
-            return option;
-        }));
-        picker.value = String(level);
+        screens.refresh(level, cleared);
         objective.textContent = `Level ${level + 1} · ${hintsByLevel[level]}`;
     }
-    refreshProgress();
     const feedback = document.getElementById('feedback')!;
     const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
     const arrows = controls.querySelectorAll('button[data-roll]');
@@ -179,7 +169,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         sound('unlock');
         return true;
     }
+    let nextLevel: number | undefined;
     const update = (phase: Phase) => {
+        clearTimeout(nextLevel);
         if (phase !== 'rolling') {
             settled = box.split || phase === "falling" ? undefined : box.mesh.position.clone();
             refreshTiles();
@@ -198,8 +190,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
             if (saveUnlock(complete(cleared, level))) {
-                feedback.textContent += level === 0 ? ' · Top unlocked! Choose Play L2'
+                feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
+            }
+            if (!screens.active && level + 1 < levels.length) {
+                nextLevel = window.setTimeout(() => loadLevel(level + 1), 2200);
             }
         }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
@@ -222,7 +217,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     let swiping = settings.swipe;
     const locked = () => phone.matches && swiping;
     function cameraInput(reading: boolean) {
-        if (reading || locked() || !tour.playing) {
+        if (reading || screens.active || locked() || !tour.playing) {
             camera.detachControl();
             camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         } else {
@@ -249,6 +244,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
     let sequence = initial;
+    const screens = levelScreens(loadLevel, active => {
+        sequence = initial;
+        gesture.cancel();
+        clearTimeout(nextLevel);
+        if (active) camera.detachControl();
+        else if (!options.signal?.aborted) cameraInput(reader.reading);
+    }, options);
+    refreshProgress();
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
         sequence = initial;
@@ -258,11 +261,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         controls.disabled = view.disabled = !active;
         if (active) {
             focus();
-            cameraInput(reader.reading);
-            canvas.focus({ preventScroll: true });
-            feedback.textContent = level ? 'Cross the bridge · WASD or tap arrows' : 'Start by rolling right · WASD or tap arrows';
-            timer = window.setTimeout(() => { feedback.textContent = ''; }, 3600);
+            screens.start(level, hintsByLevel[level]);
         } else {
+            screens.hide();
             reader.close();
             camera.detachControl();
             camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
@@ -299,14 +300,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         box.reset();
         refreshProgress();
         focus();
-        canvas.focus({ preventScroll: true });
+        clearTimeout(timer);
+        feedback.textContent = '';
+        screens.start(level, hintsByLevel[level]);
     }
-    switchLevel.addEventListener('click', () => {
-        if (cleared) loadLevel(level ? 0 : 1);
-    }, options);
-    picker.addEventListener('change', () => {
-        if (picker.selectedIndex >= 0 && picker.selectedIndex <= cleared) loadLevel(picker.selectedIndex);
-    }, options);
     swap.addEventListener('click', () => {
         box.swap();
         canvas.focus({ preventScroll: true });
@@ -323,22 +320,24 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         help.setAttribute('aria-expanded', 'false');
         // Native dialog focus restoration precedes this queued event. The user
         // may already be pressing Space on another control by the time it runs.
-        if (tour.playing && (document.activeElement === document.body || document.activeElement === canvas)) {
+        if (playing() && (document.activeElement === document.body || document.activeElement === canvas)) {
             help.focus({ preventScroll: true });
         }
     }, options);
     document.getElementById('clear')!.addEventListener('click', () => {
         cleared = 0;
         settings.saveProgress(0);
-        loadLevel(0);
         hints.close();
+        loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
     help.addEventListener('click', () => {
+        clearTimeout(nextLevel);
         hints.showModal();
         help.setAttribute('aria-expanded', 'true');
     }, options);
     scene.onDisposeObservable.addOnce(() => {
+        clearTimeout(nextLevel);
         view.disabled = controls.disabled = true;
         window.clearTimeout(timer);
         feedback.textContent = '';
@@ -376,7 +375,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     function playing() {
-        return tour.playing && !reader.expanded && !document.querySelector('dialog[open]');
+        return tour.playing && !screens.active && !reader.expanded && !document.querySelector('dialog[open]');
     }
     // Observe arrows before Babylon handles canvas orbit. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
