@@ -120,7 +120,10 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await expectReading(page, 'about');
     await drag(page, -160, 0);
     await expectReading(page, 'projects');
-    await page.tap('#unlock');
+    // The first Play activation covers touch. Check persistence after the
+    // reader drag independently of Chromium synthesizing a click from a tap.
+    await page.locator('#unlock').click();
+    await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });
