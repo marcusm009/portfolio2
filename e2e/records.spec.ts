@@ -25,6 +25,7 @@ test('only landed rolls count across falls, resets, blocked inputs and swaps', a
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '10'));
     await openHome(page);
     await page.click('#unlock');
+    await page.locator('#grid button').first().click();
     await expect(page.locator('#intro')).toBeFocused();
     await page.keyboard.press('d');
     const counters = page.locator('#counters');
@@ -84,4 +85,36 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     expect(await saved()).toBe('{}');
     await page.click('#levels');
     await expect(first).not.toContainText('Best');
+});
+
+test('replay improves a best without moving Continue, which starts a fresh visit', async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
+    await page.addInitScript(() => {
+        localStorage.setItem('portfolio-levels-v1', '5');
+        localStorage.setItem('portfolio-records-v1', '{"0":5}');
+    });
+    await openHome(page);
+    await page.click('#unlock');
+    await dismissIntro(page, 6);
+    const counters = page.locator('#counters');
+    await expect(counters).toHaveText('Moves 0 · Attempts 1');
+    await chooseLevel(page, 1);
+    await roll(page, 'dw');
+    await page.keyboard.press('d');
+    await expect(page.locator('#result')).toHaveText('New best! 3 moves');
+    await dismissIntro(page, 2);
+    await page.click('#reset');
+    await expect(counters).toHaveText('Moves 0 · Attempts 2');
+    await page.click('#levels');
+    const resume = page.locator('#continue');
+    await expect(resume).toHaveText('Continue — Level 6 · Twins');
+    const badge = page.locator('#grid button').first().locator('small');
+    await expect(badge).toHaveText('Best 3');
+    await expect(badge).toBeInViewport({ ratio: 1 });
+    await expect(resume).toBeInViewport({ ratio: 1 });
+    expect(await resume.evaluate(el => el.getBoundingClientRect().bottom <=
+        document.querySelector('#grid')!.getBoundingClientRect().top)).toBe(true);
+    await resume.click();
+    await dismissIntro(page, 6);
+    await expect(counters).toHaveText('Moves 0 · Attempts 1');
 });
