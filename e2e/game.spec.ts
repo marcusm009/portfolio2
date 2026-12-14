@@ -157,3 +157,36 @@ test('graphics failure keeps direct reading available', async ({ page }) => {
     await expect(page.locator('#section-projects')).toHaveAttribute('aria-current', 'location');
     await expect(page.locator('#fallback-projects a')).toHaveAttribute('href', /projects\/$/);
 });
+
+test('a half-supported landing tips and recovers as quickly as a full miss', async ({ page, isMobile }) => {
+    expect(await openHome(page)).toBe('ready');
+    await activate(page.locator('#unlock'), isMobile);
+    await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    const feedback = page.locator('#feedback');
+    async function fall(key: 's' | 'a') {
+        // Timestamp both HUD changes in the browser to exclude Playwright polling latency.
+        await feedback.evaluate(element => {
+            let start: number | undefined;
+            element.removeAttribute('data-duration');
+            const observer = new MutationObserver(() => {
+                if (element.textContent === 'Off the edge…') start = performance.now();
+                if (start !== undefined && element.textContent === 'Off the edge · Block reset') {
+                    observer.disconnect();
+                    element.setAttribute('data-duration', String(performance.now() - start));
+                }
+            });
+            observer.observe(element, { childList: true });
+        });
+        if (isMobile) await page.locator('#' + key).tap();
+        else await page.keyboard.press(key);
+        await expect(feedback).toHaveAttribute('data-duration', /.+/, { timeout: 5000 });
+        await expect(page.locator('#a')).toBeEnabled();
+        return Number(await feedback.getAttribute('data-duration'));
+    }
+    const full = await fall('s');
+    const partial = await fall('a');
+    console.log({ full, partial });
+    // Allow extra scheduling jitter with SwiftShader and video capture.
+    expect(Math.max(full, partial)).toBeLessThan(2500);
+    expect(Math.abs(partial - full)).toBeLessThan(350);
+});
