@@ -430,3 +430,9 @@ main > h1 { position: relative; z-index: 3; background: black; }
 @media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
   #level-info { width: 258px; max-width: 258px; }
 }
+#result:empty, #result:not(:empty) + #objective { display: none; }
+#result { background: #510909; color: white; padding: 6px; }
+#grid small { display: block; color: #ffbaba; font-size: 12px; }
+@media (orientation: landscape) and (max-height: 390px) {
+  .scene:has(#feedback:not(:empty)) #explored { display: none; }
+}

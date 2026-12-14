@@ -97,7 +97,7 @@
               <dl>
                 <dt><kbd>Levels</kbd></dt><dd>Choose a level.</dd>
                 <dt><kbd>Reset View</kbd></dt><dd>Recenter the camera.</dd>
-                <dt><kbd>Reset Block</kbd></dt><dd>Restart this level.</dd>
+                <dt><kbd>Reset Block</kbd></dt><dd>Start a new attempt. Your best is the fewest moves in one winning attempt.</dd>
                 <dt><kbd>Swap</kbd></dt><dd>Switch cubes when split.</dd>
               </dl>
             </section>
@@ -109,7 +109,7 @@
                 <dt><kbd>Sound</kbd></dt><dd>Off by default. Tap to turn on. Your choice is remembered. The iPhone ring/silent switch also mutes sound.</dd>
               </dl>
             </section>
-            <div class="help-reset"><button id="clear">Reset level progress</button></div>
+            <div class="help-reset"><button id="clear">Reset level progress and personal records</button></div>
           </div>
         </dialog>
       </fieldset>
@@ -138,6 +138,7 @@
       </section>
       <div id="level-info">
         <div id="counters" role="group" aria-label="Current attempt"></div>
+        <div id="result" role="status"></div>
         <div id="objective"></div>
       </div>
       <div id="feedback" role="status"></div>

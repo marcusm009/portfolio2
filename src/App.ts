@@ -210,10 +210,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             sound('complete');
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
+            const improved = counters.finish(level);
             if (saveUnlock(complete(cleared, level))) {
                 feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
-            }
+            } else if (improved) screens.refresh(level, cleared);
         }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
 
@@ -267,7 +268,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         gesture.cancel();
         if (active) camera.detachControl();
         else if (!options.signal?.aborted) cameraInput(reader.reading);
-    }, options);
+    }, options, counters.best);
     refreshProgress();
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
@@ -348,6 +349,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     document.getElementById('clear')!.addEventListener('click', () => {
         cleared = 0;
         settings.saveProgress(0);
+        counters.clear();
         hints.close();
         loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
