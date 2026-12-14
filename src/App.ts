@@ -336,7 +336,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
                 !event.target.closest('a,button') && !window.getSelection()?.toString()) tour.select(index);
         }, options);
     });
-    document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(); }, options);
     document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
     hints.addEventListener('close', () => {
         help.setAttribute('aria-expanded', 'false');
@@ -404,11 +403,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) return;
         if (enter(event.key)) event.preventDefault(); // Final A would otherwise roll left.
     }, { ...options, capture: true });
-    for (const [id, key] of Object.entries({ reset: 'b', home: 'a' })) {
-        document.getElementById(id)!.addEventListener('click', () => {
-            if (playing()) enter(key);
-        }, options);
-    }
+    document.getElementById('reset')!.addEventListener('click', () => {
+        if (playing()) enter('reset');
+    }, options);
 
     window.addEventListener('keydown', event => {
         if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||

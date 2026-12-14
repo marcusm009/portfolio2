@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { dismissIntro, drag, expectReading, openHome, waitForBlock, waitForRender } from './helpers';
 
-test('Play keeps both resets together and at least 24px from the arrows', async ({ page, isMobile }) => {
+test('Play keeps the toolbar in order and at least 24px from the arrows', async ({ page, isMobile }) => {
     await openHome(page);
     await page.click('#unlock');
     await dismissIntro(page);
@@ -11,7 +11,9 @@ test('Play keeps both resets together and at least 24px from the arrows', async 
         const boxes = await page.locator('#view > button:visible, #controls button:visible, #jump button:visible')
             .evaluateAll(nodes => nodes.map(node => ({ id: node.id, ...node.getBoundingClientRect().toJSON() })));
         const reset = boxes.find(b => b.id === 'reset')!;
-        const home = boxes.find(b => b.id === 'home')!;
+        await expect(page.locator('#view > button')).toHaveText(['Levels','Swipe off','Reset Block','Eco','?']);
+        await expect(page.locator('#explored')).toBeVisible({ visible: !isMobile });
+        if (width < height) expect(new Set(boxes.filter(b => ['levels','swipe','reset','quality','help'].includes(b.id)).map(b => b.top)).size).toBe(1);
         expect(boxes.some(b => b.id === 'swipe')).toBe(isMobile);
         const [up, left, down] = ['w','a','s'].map(id => boxes.find(b => b.id === id)!);
         expect(down.left - left.right).toBe(isMobile ? 10 : 8);
@@ -21,9 +23,6 @@ test('Play keeps both resets together and at least 24px from the arrows', async 
             expect([b.width, b.height]).toEqual(isMobile ? [56,56] : [46,44]);
             expect(Math.max(b.left - stage.x - stage.width, b.top - stage.y - stage.height)).toBeGreaterThanOrEqual(0);
         }
-        if (isMobile) expect(boxes.find(b => b.id === 'swipe')!.top).toBeLessThanOrEqual(home.top);
-        expect(reset.top).toBe(home.top);
-        expect(reset.left - home.right).toBeCloseTo(8);
         for (const [i, b] of boxes.entries()) {
             expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
             expect(Math.min(b.left, b.top, width - b.right, height - b.bottom)).toBeGreaterThanOrEqual(0);
@@ -119,11 +118,12 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         await drag(page, right[0], right[1]);
         await expect(page.locator('#feedback')).toContainText('Level 1 complete', { timeout: 3000 });
         await resetBlock(locked);
-        await page.locator('#home').click();
+        if (rotated) await toggle.click();
         await waitForBlock(page);
         await expect.poll(projection, { timeout: 5000 }).toEqual(home);
     }
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    await toggle.click();
     await page.reload();
     await expectReading(page, 'about');
     await drag(page, -160, 0);
