@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectReading, expectUpright, openHome } from './helpers';
+import { expectReading, expectUpright, openHome, waitForBlock } from './helpers';
 
 async function activate(button: Locator, mobile: boolean) {
     await expect(button).toBeVisible();
@@ -105,7 +105,7 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
             if (isMobile) await page.locator('#' + key).tap();
             else await page.keyboard.press(key);
             // Wait for the renderer to settle each roll, even on software WebGL.
-            await expect(page.locator('#d')).toBeEnabled();
+            await waitForBlock(page);
         }
         await caps(index + 1);
         await expect(page.locator('#feedback')).toContainText('Level ' + (index + 1) + ' complete');

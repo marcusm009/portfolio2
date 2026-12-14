@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, openHome } from './helpers';
+import { drag, openHome, waitForBlock, waitForRender } from './helpers';
 
 const arrows = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight'];
 for (const mode of ['keyboard', 'buttons', 'swipes']) {
@@ -14,32 +14,30 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(top).toBeHidden();
         await page.click('#unlock');
         await expect(page.locator('#reset')).toBeVisible();
-        const arrow = page.locator('#d');
         if (mode === 'swipes') {
             await page.tap('#swipe');
             await expect(page.locator('#swipe')).toHaveAttribute('aria-pressed', 'true');
         }
         async function input(correct: boolean) {
             if (mode === 'keyboard') {
-                for (const key of [...arrows, correct ? 'b' : 'a', 'a']) await page.keyboard.press(key);
+                for (const key of [...arrows, correct ? 'b' : 'a', 'a']) {
+                    await page.keyboard.press(key);
+                    // Only the invalid A suffix rolls the block. Arrow keys orbit.
+                    if (!correct && key === 'a') await waitForBlock(page);
+                    else await waitForRender(page);
+                }
             } else {
                 for (const id of ['w','w','s','s','a','d','a', correct ? 'd' : 'a','reset','home']) {
                     if (mode === 'swipes' && id.length === 1) {
                         await drag(page, id === 'a' ? -90 : id === 'd' ? 90 : 0, id === 'w' ? -90 : id === 's' ? 90 : 0);
-                        await expect(arrow).toBeEnabled();
-                    } else if (mode === 'swipes' && id === 'reset') {
-                        // B must activate after the last drag, before Reset View supplies A.
-                        await page.locator('#reset').click();
-                        await expect(page.locator('#feedback')).toHaveText('Block reset');
-                    } else if (isMobile) await page.tap('#' + id);
-                    else await page.click('#' + id);
+                    } else if (isMobile && mode === 'buttons') await page.tap('#' + id);
+                    else await page.locator('#' + id).click();
+                    if (id === 'reset') await expect(page.locator('#feedback')).toHaveText('Block reset');
+                    await waitForBlock(page);
                 }
             }
         }
         await input(false);
-        // The incorrect keyboard suffix uses A (roll left). Its landing or
-        // recovery would replace the next sequence's unlock message.
-        await expect(arrow).toBeEnabled();
         await expect(top).toBeHidden();
         await expect(bottom).toBeHidden();
         await expect(level).toBeDisabled();
@@ -62,7 +60,7 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
             await level.click();
             await expect(page.locator('#objective')).toContainText('Level ' + number);
             await page.click('#d');
-            await expect(page.locator('#d')).toBeEnabled();
+            await waitForBlock(page);
         }
     });
 }

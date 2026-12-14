@@ -44,6 +44,25 @@ export async function expectUpright(page: Page, label: string) {
     }), { timeout: 5000 }).toEqual({ right: true, down: true });
 }
 
+export async function waitForRender(page: Page) {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+export async function waitForBlock(page: Page) {
+    // App.update publishes canRoll after landing or recovery, before the
+    // camera projects the faces. The initial pose has no ARIA state yet.
+    await expect.poll(() => page.evaluate(async () => {
+        const ready = () => document.querySelectorAll('#controls button[data-roll][aria-disabled="false"]').length === 4;
+        if (!ready()) return false;
+        const pose = () => Array.from(document.querySelectorAll<HTMLElement>('.face:not([hidden])'),
+            face => face.style.transform).join('|');
+        await new Promise(requestAnimationFrame);
+        const before = pose();
+        await new Promise(requestAnimationFrame);
+        return ready() && before !== '' && pose() === before;
+    }), { message: 'All four roll buttons ready and block projection stable' }).toBe(true);
+}
+
 export async function drag(page: Page, dx: number, dy: number, multi = false, from?: { x: number; y: number }) {
     const session = await page.context().newCDPSession(page);
     const { width, height } = page.viewportSize()!;

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, expectReading, openHome } from './helpers';
+import { drag, expectReading, openHome, waitForBlock, waitForRender } from './helpers';
 
 test('Play keeps both resets together and at least 24px from the arrows', async ({ page, isMobile }) => {
     await openHome(page);
@@ -40,16 +40,24 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await openHome(page);
     await page.tap('#unlock');
     const toggle = page.locator('#swipe');
+    // Swipe is initialized before the transition to Play enables the controls.
+    await expect(toggle).toBeEnabled();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     // The visible faces' clip matrices encode both block pose and camera view.
     const projection = () => page.locator('.face:not([hidden])').evaluateAll(faces =>
         faces.map(face => (face as HTMLElement).style.transform));
-    const ready = async () => {
-        await expect(page.locator('#d')).toBeEnabled();
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    };
-    await ready();
+    await waitForRender(page);
     const home = await projection();
+    // Keep touch coverage before the first drag. After dragging, activate
+    // resets independently of Chromium synthesizing a click from a tap.
+    async function resetBlock(expected: string[], tap = false) {
+        const reset = page.locator('#reset');
+        if (tap) await reset.tap();
+        else await reset.click();
+        await expect(page.locator('#feedback')).toHaveText('Block reset');
+        await waitForBlock(page);
+        await expect.poll(projection, { timeout: 5000 }).toEqual(expected);
+    }
     for (const rotated of [false, true]) {
         if (rotated) {
             await toggle.tap();
@@ -62,11 +70,9 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         }
         await toggle.tap();
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-        await ready();
+        await waitForRender(page);
         const locked = await projection();
-        await page.tap('#reset');
-        await ready();
-        expect(await projection()).toEqual(locked);
+        await resetBlock(locked, !rotated);
         // A bad move can fall and recover in two frames under reduced motion.
         // Observe the roll gate so even a recovered move fails this check.
         const activity = await page.locator('#d').evaluateHandle(button => {
@@ -85,32 +91,28 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         }
         await drag(page, 90, 90);
         await drag(page, -100, 0, true);
-        await ready();
+        await waitForBlock(page);
         expect(await projection()).toEqual(locked);
         expect(await activity.evaluate(stop => stop())).toBe(false);
         await activity.dispose();
         const right = rotated ? [0, 100] : [100, 0];
         const up = rotated ? [100, 0] : [0, -100];
         await drag(page, right[0], right[1]);
-        await ready();
+        await waitForBlock(page);
         const moved = await projection();
         expect(moved).not.toEqual(locked);
-        await page.tap('#reset');
-        await ready();
-        expect(await projection()).toEqual(locked);
+        await resetBlock(locked);
         await page.tap(rotated ? '#s' : '#d');
-        await ready();
+        await waitForBlock(page);
         expect(await projection()).toEqual(moved);
         await drag(page, up[0], up[1]);
-        await ready();
+        await waitForBlock(page);
         await drag(page, right[0], right[1]);
-        await ready();
+        await waitForBlock(page);
         await expect(page.locator('#feedback')).toContainText('Level 1 complete', { timeout: 3000 });
-        // Activate Reset Block independently of touch-to-click synthesis after
-        // the winning swipe. Reset View only moves the camera.
-        await page.locator('#reset').click();
-        await expect.poll(projection, { timeout: 5000 }).toEqual(locked);
-        await page.tap('#home');
+        await resetBlock(locked);
+        await page.locator('#home').click();
+        await waitForBlock(page);
         await expect.poll(projection, { timeout: 5000 }).toEqual(home);
     }
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
