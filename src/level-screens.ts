@@ -23,11 +23,12 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
         show();
         target.focus({ preventScroll: true });
     }
-    opener.addEventListener('click', () => {
+    function open() {
         sound('open');
         show(catalog);
         grid.querySelector<HTMLElement>('[aria-current]')!.focus();
-    }, options);
+    }
+    opener.addEventListener('click', open, options);
     catalog.addEventListener('click', event => {
         if (event.target === catalog || event.target === document.getElementById('close-levels')) close();
     }, options);
@@ -42,6 +43,7 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
     options.signal?.addEventListener('abort', () => show(), { once: true });
     return {
         get active() { return !intro.hidden || !catalog.hidden; },
+        open,
         hide: () => show(),
         refresh(current: number, cleared: number) {
             grid.replaceChildren(...levels.map(({ name }, index) => {

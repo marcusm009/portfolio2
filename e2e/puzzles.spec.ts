@@ -8,11 +8,11 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await dismissIntro(page);
     const feedback = page.locator('#feedback');
     const swap = page.locator('#swap');
-    async function moves(keys: string) {
-        for (const key of keys) {
+    async function moves(keys: string, win = false) {
+        for (const [i, key] of [...keys].entries()) {
             if (isMobile) await page.tap('#' + key);
             else await page.keyboard.press(key);
-            await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
+            if (!win || i + 1 < keys.length) await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
         }
     }
     await chooseLevel(page, 3);
@@ -24,7 +24,7 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await chooseLevel(page, 4);
     await moves('d');
     await page.click('#reset');
-    await moves('dddd');
+    await moves('dddd', true);
     await expect(feedback).toHaveText('Level 4 complete');
     await chooseLevel(page, 6);
     await moves('dd');
@@ -44,6 +44,6 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await change();
     await moves('ddsssa');
     await expect(swap).toBeHidden();
-    await moves('d');
+    await moves('d', true);
     await expect(feedback).toHaveText('Level 6 complete');
 });

@@ -102,11 +102,11 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     for (const [index, moves] of ['dwd', 'dwwdwwdd'].entries()) {
         if (index) await dismissIntro(page, 2);
         await expect(page.locator('#objective')).toContainText('Level ' + (index + 1));
-        for (const key of moves) {
+        for (const [i, key] of [...moves].entries()) {
             if (isMobile) await page.locator('#' + key).tap();
             else await page.keyboard.press(key);
             // Wait for the renderer to settle each roll, even on software WebGL.
-            await waitForBlock(page);
+            if (i + 1 < moves.length) await waitForBlock(page);
         }
         await caps(index + 1);
         await expect(page.locator('#feedback')).toContainText('Level ' + (index + 1) + ' complete');

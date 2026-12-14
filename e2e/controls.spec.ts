@@ -117,7 +117,6 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         await drag(page, up[0], up[1]);
         await waitForBlock(page);
         await drag(page, right[0], right[1]);
-        await waitForBlock(page);
         await expect(page.locator('#feedback')).toContainText('Level 1 complete', { timeout: 3000 });
         await resetBlock(locked);
         await page.locator('#home').click();

@@ -3,7 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from './babylon';
 import { TileGrid } from './ground/TileGrid';
 import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
-import { hud, resetState, shouldRecover } from './gameState';
+import { goalDrop, hud, resetState, shouldRecover } from './gameState';
 import { follow, frame } from './viewport';
 
 it('blocks rolls during motion and distinguishes manual and automatic resets', () => {
@@ -62,4 +62,18 @@ it('fixes the shorter axis and widens the portrait field of view', () => {
     expect(phone.horizontal).toBe(true);
     expect(desktop.horizontal).toBe(false);
     expect(phone.fov).toBeGreaterThan(desktop.fov);
+});
+
+it('sinks through the floor before advancing, with identical timing for reduced motion', () => {
+    expect(hud('dropping').canRoll).toBe(false);
+    expect(hud('complete').canRoll).toBe(false);
+    expect(goalDrop(0, false)).toEqual({ y: 1, visible: true, complete: false });
+    expect(goalDrop(350, false).y).toBeCloseTo(.4875);
+    expect(goalDrop(700, false).y).toBeLessThan(-1);
+    expect(goalDrop(700, false).visible).toBe(false);
+    expect(goalDrop(0, true)).toEqual(goalDrop(700, false));
+    for (const reduced of [true, false]) {
+        expect(goalDrop(1599, reduced).complete).toBe(false);
+        expect(goalDrop(1600, reduced).complete).toBe(true);
+    }
 });

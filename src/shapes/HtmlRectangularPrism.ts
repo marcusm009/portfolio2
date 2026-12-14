@@ -1,4 +1,5 @@
-import { hud, resetState, shouldRecover, type Phase } from '../gameState';
+import { Plane } from '@babylonjs/core/Maths/math.plane';
+import { goalDrop, hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
 import { start, step, type TileCue } from '../puzzle';
 import { applyRoll, planRoll, type Direction } from '../Utilities';
@@ -19,6 +20,7 @@ export class HtmlRectangularPrism {
     private direction!: Direction;
     private moving!: B.Mesh;
     private elapsed = 0;
+    private dropStart = 0;
 
     private phase: Phase = 'ready';
     private readonly onChange: (phase: Phase) => void;
@@ -78,11 +80,19 @@ export class HtmlRectangularPrism {
             }
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera));
+            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera),
+                () => this.phase === 'dropping');
         });
 
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         scene.onBeforeAnimationsObservable.add(() => {
+            if (this.phase === 'dropping') {
+                const drop = goalDrop(performance.now() - this.dropStart, reduced.matches);
+                mesh.position.y = drop.y;
+                mesh.setEnabled(drop.visible);
+                if (drop.complete) this.setPhase('complete');
+                return;
+            }
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
@@ -148,7 +158,15 @@ export class HtmlRectangularPrism {
         this.onChange(phase);
     }
 
+    drop() {
+        this.dropStart = performance.now();
+        // Clip only the prism frame. The goal ring stays on the board.
+        this.colors[0].clipPlane = new Plane(0, -1, 0, 0);
+        this.setPhase('dropping');
+    }
+
     reset(automatic = false) {
+        this.colors[0].clipPlane = null;
         this.roll = undefined;
         this.falling?.dispose();
         this.falling = undefined;

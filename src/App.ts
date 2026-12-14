@@ -169,11 +169,25 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         sound('unlock');
         return true;
     }
-    let nextLevel: number | undefined;
     const update = (phase: Phase) => {
-        clearTimeout(nextLevel);
+        if (phase === 'ready' && finished(level, box.state)) {
+            box.drop();
+            return;
+        }
+        if (phase === 'complete') {
+            if (!screens.active && !hints.open && level + 1 < levels.length) {
+                loadLevel(level + 1);
+            } else {
+                // Leave a playable board behind the catalog or an open dialog.
+                box.reset();
+                clearTimeout(timer);
+                feedback.textContent = '';
+                if (!screens.active && !hints.open) screens.open();
+            }
+            return;
+        }
         if (phase !== 'rolling') {
-            settled = box.split || phase === "falling" ? undefined : box.mesh.position.clone();
+            settled = box.split || phase === 'falling' || phase === 'dropping' ? undefined : box.mesh.position.clone();
             refreshTiles();
         }
         const state = hud(phase);
@@ -187,16 +201,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (phase === 'rolling') sound('roll');
         if (phase === 'falling') sound('fall');
         if (phase === 'recovered') sound('thud');
-        if (phase === 'ready' && finished(level, box.state)) {
+        if (phase === 'dropping') {
             sound('complete');
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
             if (saveUnlock(complete(cleared, level))) {
                 feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
-            }
-            if (!screens.active && level + 1 < levels.length) {
-                nextLevel = window.setTimeout(() => loadLevel(level + 1), 2200);
             }
         }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
@@ -249,7 +260,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const screens = levelScreens(loadLevel, sound, active => {
         sequence = initial;
         gesture.cancel();
-        clearTimeout(nextLevel);
         if (active) camera.detachControl();
         else if (!options.signal?.aborted) cameraInput(reader.reading);
     }, options);
@@ -335,12 +345,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
     help.addEventListener('click', () => {
-        clearTimeout(nextLevel);
         hints.showModal();
         help.setAttribute('aria-expanded', 'true');
     }, options);
     scene.onDisposeObservable.addOnce(() => {
-        clearTimeout(nextLevel);
         view.disabled = controls.disabled = true;
         window.clearTimeout(timer);
         feedback.textContent = '';
