@@ -6,13 +6,16 @@ function solve(index: number, disable = '') {
     const level = levels[index];
     const grid = { ...level, at(x: number,z: number) {
         const tile = level.at(x,z);
-        return tile === disable ? '#' : tile;
+        if (tile !== disable) return tile;
+        // Remove glass entirely to prove a crossing is necessary.
+        return tile === 'F' ? undefined : '#';
     }};
     const queue = [{ state: start(), path: '' }];
     const seen = new Set<string>();
     for (const {state,path} of queue) {
         if (finished(index,state)) return path;
         for (const key of ['w','a','s','d','swap'] as Action[]) {
+            if (key === disable) continue;
             const next = step(grid,state,key);
             const id = JSON.stringify(next.state);
             if (next.fall || seen.has(id)) continue;
@@ -27,7 +30,8 @@ it.each(levels.map((level,i) => [i,level.name] as const))('minimum for %i %s', i
     const path = solve(index);
     process.stdout.write(`Level ${index+1}: ${path?.length} moves (${path})\n`);
     expect(path?.length).toBe(minima[index]);
-    for (const tile of ['O','X','T']) {
+    if (index >= 8) expect(solve(index,'swap')).toBeUndefined();
+    for (const tile of ['O','X','T','F']) {
         if (levels[index].cells.some(c => c.tile === tile)) expect(solve(index,tile)).toBeUndefined();
     }
 });

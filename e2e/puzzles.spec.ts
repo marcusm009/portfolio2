@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+import { openHome } from './helpers';
+
+test('break fragile floor, operate bridge and reunite cubes', async ({ page, isMobile }) => {
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1','10'));
+    await openHome(page);
+    await page.click('#unlock');
+    const picker = page.locator('#picker');
+    const feedback = page.locator('#feedback');
+    const swap = page.locator('#swap');
+    async function moves(keys: string) {
+        for (const key of keys) {
+            if (isMobile) await page.tap('#' + key);
+            else await page.keyboard.press(key);
+            await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
+        }
+    }
+    await picker.selectOption('2');
+    await moves('d');
+    if (isMobile) await page.tap('#d');
+    else await page.keyboard.press('d');
+    await expect(feedback).toHaveText('Off the edge…');
+    await expect(feedback).toHaveText('Off the edge · Block reset');
+    await picker.selectOption('3');
+    await moves('d');
+    await page.click('#reset');
+    await moves('dddd');
+    await expect(feedback).toHaveText('Level 4 complete');
+    await picker.selectOption('5');
+    await moves('dd');
+    await expect(swap).toBeVisible();
+    await page.click('#reset');
+    await expect(swap).toBeHidden();
+    await page.locator('#renderCanvas').focus();
+    await moves('dd');
+    const bounds = (await swap.boundingBox())!;
+    expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
+    async function change() {
+        if (isMobile) await swap.tap();
+        else await page.keyboard.press('Space');
+    }
+    await change();
+    await moves('da');
+    await change();
+    await moves('ddsssa');
+    await expect(swap).toBeHidden();
+    await moves('d');
+    await expect(feedback).toHaveText('Level 6 complete');
+});
