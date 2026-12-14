@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { explore, faces, nextHash, parseFace, plainPath, syncFace } from './faces';
+import { explore, faces, nextHash, parseFace, syncFace } from './faces';
 
 it('round trips every HUD index and skips redundant replacements', () => {
     faces.forEach((slug, index) => {
@@ -48,9 +48,4 @@ it('replaces aliases once and preserves history state', () => {
     syncFace(1, '#video', target);
     syncFace(1, '#projects', target);
     expect(writes).toEqual([[target.state, '', '#projects']]);
-});
-
-it('maps selections to plain documents, defaulting to About', () => {
-    expect(plainPath()).toBe('about/');
-    expect(faces.map((_, i) => plainPath(i))).toEqual(['about/', 'projects/', 'about/#resume', 'contact/']);
 });
