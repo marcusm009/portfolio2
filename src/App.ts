@@ -216,7 +216,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         progress.classList.toggle('complete', count === faces.length);
     };
     showCount();
-    const phone = matchMedia('(pointer: coarse) and (max-width: 849px)');
+    const phone = matchMedia('(pointer: coarse) and ((max-width: 849px) or (max-height: 600px))');
     const gesture = playSwipe();
     const toggle = document.getElementById('swipe')!;
     let swiping = settings.swipe;
@@ -420,13 +420,19 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const touchOptions = { ...options, passive: true, capture: true };
     window.addEventListener('touchstart', event => {
         const target = event.target;
-        const surface = target instanceof Element && target.closest('#stage') && !target.closest('button,a');
+        const surface = target instanceof Element && target.closest('.scene') && !target.closest('#toolbar,button,a,dialog');
         gesture.start(locked() && playing() && surface && event.touches.length === 1 ? event.touches[0] : undefined);
     }, touchOptions);
+    window.addEventListener('touchmove', event => {
+        if (gesture.active && locked() && playing() && event.cancelable) event.preventDefault();
+    }, { ...touchOptions, passive: false });
     window.addEventListener('touchcancel', gesture.cancel, touchOptions);
     window.addEventListener('touchend', event => {
         const key = gesture.end(!event.touches.length && event.changedTouches.length === 1 ? event.changedTouches[0] : undefined);
-        if (locked() && key) arrow(key);
-    }, touchOptions);
+        if (locked() && key) {
+            if (event.cancelable) event.preventDefault();
+            arrow(key);
+        }
+    }, { ...touchOptions, passive: false });
     return { camera, background, tour };
 }

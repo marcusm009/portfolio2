@@ -29,3 +29,11 @@ it('maps screen directions to the nearest camera quarter turn across wraparound'
         expect(keys.map(key => boardDirection(key, Math.PI + turn * Math.PI / 2)).join('')).toBe(expected);
     }
 });
+
+it('snapshots coordinates even when a touch object is reused', () => {
+    const gesture = playSwipe();
+    const finger = { clientX: 25, clientY: 50 };
+    gesture.start(finger);
+    finger.clientY = 10;
+    expect(gesture.end(finger)).toBe('w');
+});

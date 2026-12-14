@@ -127,3 +127,22 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
+    test('swipe from ' + surface, async ({ page, isMobile }) => {
+        test.skip(!isMobile);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await openHome(page);
+        await page.click('#unlock');
+        await page.tap('#swipe');
+        if (surface === 'wide landscape') await page.setViewportSize({ width: 852, height: 393 });
+        await waitForRender(page);
+        const stage = (await page.locator('#stage').boundingBox())!;
+        const from = surface === 'lower HUD' ? { x: 50, y: stage.y + stage.height + 45 }
+            : { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+        console.log(surface, await page.evaluate(({ x,y }) => document.elementFromPoint(x,y)?.outerHTML.slice(0,70), from));
+        await drag(page, 90, 0, false, from);
+        await expect(page.locator('#d')).toHaveAttribute('aria-disabled', 'false', { timeout: 3000 });
+        await waitForBlock(page);
+    });
+}

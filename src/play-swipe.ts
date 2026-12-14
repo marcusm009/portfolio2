@@ -19,8 +19,9 @@ type Point = Pick<Touch, 'clientX' | 'clientY'>;
 export function playSwipe() {
     let origin: Point | undefined;
     return {
+        get active() { return !!origin; },
         cancel() { origin = undefined; },
-        start(point?: Point) { origin = point; },
+        start(point?: Point) { origin = point && { clientX: point.clientX, clientY: point.clientY }; },
         end(point?: Point) {
             const start = origin;
             origin = undefined;

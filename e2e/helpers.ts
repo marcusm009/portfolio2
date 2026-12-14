@@ -64,9 +64,31 @@ export async function waitForBlock(page: Page) {
 }
 
 export async function drag(page: Page, dx: number, dy: number, multi = false, from?: { x: number; y: number }) {
-    const session = await page.context().newCDPSession(page);
+
     const { width, height } = page.viewportSize()!;
     const center = await page.locator('#controls').isVisible() ? .4 : .6;
+    if (page.context().browser()?.browserType().name() === 'webkit') {
+        return page.evaluate(({ x, y, dx, dy, multi }) => {
+            const target = document.elementFromPoint(x, y)!;
+            // WebKit exposes Touch but only implements the legacy factory.
+            const webkit = document as Document & {
+                createTouchList(...touches: Touch[]): TouchList;
+                createTouch(view: Window, target: Element, id: number, x: number, y: number, sx: number, sy: number): Touch;
+            };
+            for (let i = 0; i <= 7; i++) {
+                const px = x + dx * Math.min(i, 6) / 6;
+                const py = y + dy * Math.min(i, 6) / 6;
+                const points = Array.from({ length: multi ? 2 : 1 }, (_, id) =>
+                    webkit.createTouch(window, target, id, px, py + id * 60, px, py + id * 60));
+                const changedTouches = webkit.createTouchList(...points);
+                const touches = i === 7 ? webkit.createTouchList() : changedTouches;
+                target.dispatchEvent(new TouchEvent(i === 0 ? 'touchstart' : i === 7 ? 'touchend' : 'touchmove', {
+                    bubbles: true, cancelable: true, touches, targetTouches: touches, changedTouches,
+                } as unknown as TouchEventInit));
+            }
+        }, { x: from?.x ?? (width - dx) / 2, y: from?.y ?? height * center - dy / 2, dx, dy, multi });
+    }
+    const session = await page.context().newCDPSession(page);
     for (let i = 0; i <= 6; i++) {
         const x = (from?.x ?? (width - dx) / 2) + dx * i / 6;
         const y = (from?.y ?? height * center - dy / 2) + dy * i / 6;
