@@ -1,3 +1,4 @@
+import { resumeState } from './continue';
 import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
 import { advance, initial } from './konami';
@@ -137,7 +138,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const settings = preferences(() => window.localStorage);
     const sound = effects(settings, options);
     let cleared = settings.cleared;
-    let level = cleared === 1 ? 1 : 0;
+    let level = resumeState(cleared).index;
     const tileGrid = new TileGrid(scene);
     tileGrid.build(levels[level]);
     const panels = createPanels();
@@ -274,7 +275,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         controls.disabled = view.disabled = !active;
         if (active) {
             focus();
-            screens.start(level, hintsByLevel[level]);
+            if (resumeState(cleared).complete) screens.open();
+            else screens.start(level, hintsByLevel[level]);
         } else {
             screens.hide();
             reader.close();

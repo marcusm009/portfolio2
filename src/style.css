@@ -369,6 +369,7 @@ main > h1 { position: relative; z-index: 3; background: black; }
 #catalog > div { width: min(100%, 840px); }
 #catalog h2 { font: bold 30px/44px var(--display); margin: 0 0 12px; }
 #close-levels { float: right; padding-inline: 16px; }
+#continue { width: 100%; margin-bottom: 12px; background: var(--action); border-color: red; }
 #grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 #grid button { min-height: clamp(64px, 11dvh, 108px); font-size: 13px; }
 #grid b { display: block; font-size: 18px; }
