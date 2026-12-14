@@ -19,7 +19,7 @@ export const levels = [
         '..###',
         '####G',
         '#S###',
-    ]),
+    ], 'First Steps'),
     board([
         '...###G',
         '...####',
@@ -27,7 +27,7 @@ export const levels = [
         '.###...',
         '####...',
         'S##....',
-    ]),
+    ], 'Narrow Crossing'),
     board([
         '.FF###.',
         'S##F##G',
@@ -92,4 +92,8 @@ export function complete(cleared: number, level: number) {
 
 export function completeAll(cleared: number) {
     return levels.reduce((count, _, index) => complete(count, index), cleared);
+}
+
+export function levelStatus(index: number, cleared: number) {
+    return index < cleared ? 'cleared' : index === cleared ? 'available' : 'locked';
 }

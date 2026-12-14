@@ -49,7 +49,9 @@ for (const path of pages) {
         for (const dest of destinations) {
             for (const section of [noScript, fallback]) contains(section, 'href="' + base + dest + '"');
         }
-        const visible = html.replace(noScript, '').replace(fallback, '');
+        // The closed help dialog contains control definitions, hidden at startup.
+        const visible = html.replace(noScript, '').replace(fallback, '')
+            .replace(/<dialog id="hints" aria-labelledby="help-title">[\s\S]*?<\/dialog>/, '');
         assert.doesNotMatch(visible, /<(header|nav|dl|ul|article)\b/i);
         assert.equal(visible.match(/<a\s/g)?.length, 1);
         assert.doesNotMatch(html, /id="plain"|Plain view/i);

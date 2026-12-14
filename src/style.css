@@ -195,17 +195,41 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 @media (max-width: 365px) { #view button { font-size: 12px; } }
 #hints {
   color: white;
-  max-height: 85dvh;
+  max-height: 90dvh;
   box-sizing: border-box;
   background: #202020;
   border: 1px solid red;
-  width: min(320px, 90vw);
-  padding: 10px;
-  font-size: 14px;
+  width: min(48rem, 94vw);
+  padding: 0;
+  font: 400 14px/1.4 var(--body);
 }
+#hints[open] { display: flex; flex-direction: column; }
 #hints::backdrop { background: #000b; }
-#dismiss { display: block; margin: 0 0 8px auto; }
-#clear { display: block; margin-top: 8px; }
+.help-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px;
+  border-bottom: 1px solid #555;
+}
+.help-title h2 { margin: 0; }
+.help-body { overflow: auto; overscroll-behavior: contain; padding: 0 14px 14px; outline-offset: -3px; }
+.help-body h3 { margin: 14px 0 6px; font-size: 18px; }
+.help-body dl { display: grid; grid-template-columns: 7em 1fr; gap: 5px 8px; margin: 0; }
+.help-body dt { font-weight: bold; }
+.help-body dd { margin: 0; color: #eee; }
+.help-body kbd {
+  display: inline-block;
+  background: #101010;
+  border: 1px solid #777;
+  border-radius: 4px;
+  padding: 0 4px;
+  font: 600 13px/1.5 var(--body);
+}
+.help-reset { grid-column: 1 / -1; margin-top: 16px; padding-top: 12px; border-top: 1px solid #666; }
+@media (min-width: 760px) {
+  .help-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+}
 #controls {
   bottom: max(10px, env(safe-area-inset-bottom));
   right: max(10px, env(safe-area-inset-right));
@@ -254,7 +278,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
   #view { top: 8px; right: 8px; transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
-  #view #level { width: 100%; }
+  #levels, #swipe { width: 76px; }
+  #levels:has(+ [hidden]) { width: 100%; }
   #home, #reset, #quality, #help { width: 76px; padding-inline: 0; font-size: 12px; }
   #objective, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
   #objective { top: 155px; bottom: auto; }
@@ -321,28 +346,45 @@ main > h1 { position: relative; z-index: 3; background: black; }
   .scene[data-view=play] #jump { grid-template-rows: repeat(3, 44px); }
 }
 
-#puzzles {
+#swap { grid-area: 1 / 1; padding: 0; font-size: 13px; }
+@media (max-width: 849px) and (orientation: portrait), (max-width: 849px) and (min-height: 601px) {
+  #view button { flex: 1 1 54px; }
+  #view { width: min(430px, 100% - 12px); }
+}
+.screen {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  display: flex;
-  gap: 8px;
-}
-#picker, #swap {
-  min-height: 44px;
-  min-width: 52px;
+  inset: 144px 0 0;
+  z-index: 3;
+  overflow: auto;
+  background: radial-gradient(ellipse at center, #2b0b0b, #080808 75%);
   color: white;
-  background: #191919;
-  border: 1px solid #adadad;
-  border-radius: 5px;
+  padding: 12px;
 }
-#picker { width: 160px; }
-#view:has(#swap:not([hidden])) #picker { width: 100px; }
-@media (orientation: portrait) and (max-width: 849px) {
-  .scene:has(#picker:not([hidden])) #feedback { top: 260px; }
+.screen:not([hidden]) { display: flex; }
+.screen > div { margin: auto; }
+#intro { text-align: center; cursor: pointer; outline-offset: -4px; }
+#intro strong { background: var(--action); padding: 6px 16px; letter-spacing: .12em; text-transform: uppercase; }
+#intro h2 { font: bold clamp(32px, 6vw, 72px) var(--display); margin: 24px 0 0; }
+#intro small { display: block; margin-top: 32px; color: #bbb; }
+#catalog > div { width: min(100%, 840px); }
+#catalog h2 { font: bold 30px/44px var(--display); margin: 0 0 12px; }
+#close-levels { float: right; padding-inline: 16px; }
+#grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+#grid button { min-height: clamp(64px, 11dvh, 108px); font-size: 13px; }
+#grid b { display: block; font-size: 18px; }
+#grid [aria-current] { border: 2px solid red; background: #510909; }
+#grid button:disabled { background: #131313; border-color: #383838; }
+@media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
+  .screen { inset: 0 0 0 clamp(282px, 32vw, 400px); }
+  #grid { grid-template-columns: repeat(5, 1fr); }
+  #grid button { padding: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen > div { animation: arrive .22s ease-out; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 }
 
-@media (pointer: coarse) and (max-width: 849px) {
+@media (pointer: coarse) and ((max-width: 849px) or (max-height: 600px)) {
   #controls {
     grid-template-columns: repeat(3, 56px);
     grid-auto-rows: 56px;
@@ -350,7 +392,9 @@ main > h1 { position: relative; z-index: 3; background: black; }
   }
   [data-roll] { font-size: 27px; }
   #swipe { padding: 2px; font-size: 13px; }
-  .scene[data-view=play]:has(#swipe[aria-pressed=true]) .face:not(.expanded) .reading { touch-action: none; }
+  .scene[data-view=play]:has(#swipe[aria-pressed=true]):not(:has(.expanded, dialog[open], .screen:not([hidden]))) {
+    &, #stage, .reading { touch-action: none; overscroll-behavior: none; }
+  }
   @media (orientation: portrait), (min-height: 601px) {
     #stage { bottom: max(142px, calc(132px + env(safe-area-inset-bottom))); }
     #objective, #explored { max-width: calc(100% - 234px); }
@@ -363,3 +407,11 @@ main > h1 { position: relative; z-index: 3; background: black; }
     #stage { right: max(206px, calc(196px + env(safe-area-inset-right))); }
   }
 }
+
+/* The inset focus ring used to paint over the scrollport. Reserve its
+   footprint in the border box without moving text or changing scroll range. */
+.face:not(.expanded) #page:focus-visible {
+  border: 4px solid black;
+  padding: calc(1rem + var(--header) - 4px) calc(5% - 4px) calc(4rem - 4px);
+}
+.face.expanded .reading { contain: paint; }

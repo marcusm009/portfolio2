@@ -1,6 +1,7 @@
-import { hud, resetState, shouldRecover, type Phase } from '../gameState';
+import { Plane } from '@babylonjs/core/Maths/math.plane';
+import { goalDrop, hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
-import { start, step } from '../puzzle';
+import { start, step, type TileCue } from '../puzzle';
 import { applyRoll, planRoll, type Direction } from '../Utilities';
 
 import type { TileGrid } from '../ground/TileGrid';
@@ -19,12 +20,16 @@ export class HtmlRectangularPrism {
     private direction!: Direction;
     private moving!: B.Mesh;
     private elapsed = 0;
+    private dropStart = 0;
 
     private phase: Phase = 'ready';
     private readonly onChange: (phase: Phase) => void;
 
+    private readonly cue: (cue: TileCue) => void;
+
     constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
-        onView: (index: number, camera: B.Vector3) => void) {
+        cue: (cue: TileCue) => void, onView: (index: number, camera: B.Vector3) => void) {
+        this.cue = cue;
         this.onChange = onChange;
         this.grid = grid;
         grid.sync(this.state,true);
@@ -75,11 +80,19 @@ export class HtmlRectangularPrism {
             }
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera));
+            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera),
+                () => this.phase === 'dropping');
         });
 
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         scene.onBeforeAnimationsObservable.add(() => {
+            if (this.phase === 'dropping') {
+                const drop = goalDrop(performance.now() - this.dropStart, reduced.matches);
+                mesh.position.y = drop.y;
+                mesh.setEnabled(drop.visible);
+                if (drop.complete) this.setPhase('complete');
+                return;
+            }
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
@@ -91,9 +104,10 @@ export class HtmlRectangularPrism {
             if (progress < 1) return;
             this.roll = undefined;
             const split = this.split;
-            const { state, fall } = step(grid.level,this.state,this.direction);
+            const { state, fall, cues } = step(grid.level,this.state,this.direction);
             this.state = state;
             grid.sync(state);
+            cues.forEach(this.cue);
             if (split !== this.split) {
                 this.paintCubes();
                 mesh.setEnabled(!this.split);
@@ -144,7 +158,15 @@ export class HtmlRectangularPrism {
         this.onChange(phase);
     }
 
+    drop() {
+        this.dropStart = performance.now();
+        // Clip only the prism frame. The goal ring stays on the board.
+        this.colors[0].clipPlane = new Plane(0, -1, 0, 0);
+        this.setPhase('dropping');
+    }
+
     reset(automatic = false) {
+        this.colors[0].clipPlane = null;
         this.roll = undefined;
         this.falling?.dispose();
         this.falling = undefined;
@@ -168,7 +190,9 @@ export class HtmlRectangularPrism {
 
     swap() {
         if (!this.split || !hud(this.phase).canRoll) return;
-        this.state = step(this.grid.level,this.state,'swap').state;
+        const { state, cues } = step(this.grid.level,this.state,'swap');
+        this.state = state;
+        cues.forEach(this.cue);
         this.paintCubes();
         this.setPhase('ready');
     }

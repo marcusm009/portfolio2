@@ -1,3 +1,4 @@
+import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
 import { advance, initial } from './konami';
 import { complete, completeAll, levels } from './levels';
@@ -140,9 +141,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const tileGrid = new TileGrid(scene);
     tileGrid.build(levels[level]);
     const panels = createPanels();
-    const switchLevel = document.querySelector<HTMLButtonElement>('#level')!;
     const objective = document.getElementById('objective')!;
-    const picker = document.querySelector<HTMLSelectElement>('#picker')!;
     const swap = document.querySelector<HTMLButtonElement>('#swap')!;
     const hintsByLevel = ['Stand upright on the red ring','Stand upright on the red ring',
         'Cross cracks lying flat','Touch the circle to build a bridge','Stand on X to toggle the bridge',
@@ -150,18 +149,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         'Send a cube to the circle','Toggle the bridge · Rejoin to finish'];
     function refreshProgress() {
         showProgress(panels, cleared);
-        switchLevel.disabled = !cleared;
-        switchLevel.textContent = cleared ? 'Play L' + (level ? 1 : 2) : 'Level 2 🔒';
-        picker.hidden = cleared < 2;
-        picker.replaceChildren(...levels.map((board,i) => {
-            const option = new Option(`${i+1} · ${board.name || (i ? 'Bridge' : 'Start')}${i < cleared ? ' ✓' : i > cleared ? ' 🔒' : ''}`,String(i));
-            option.disabled = i > cleared;
-            return option;
-        }));
-        picker.value = String(level);
+        screens.refresh(level, cleared);
         objective.textContent = `Level ${level + 1} · ${hintsByLevel[level]}`;
     }
-    refreshProgress();
     const feedback = document.getElementById('feedback')!;
     const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
     const arrows = controls.querySelectorAll('button[data-roll]');
@@ -180,8 +170,24 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     const update = (phase: Phase) => {
+        if (phase === 'ready' && finished(level, box.state)) {
+            box.drop();
+            return;
+        }
+        if (phase === 'complete') {
+            if (!screens.active && !hints.open && level + 1 < levels.length) {
+                loadLevel(level + 1);
+            } else {
+                // Leave a playable board behind the catalog or an open dialog.
+                box.reset();
+                clearTimeout(timer);
+                feedback.textContent = '';
+                if (!screens.active && !hints.open) screens.open();
+            }
+            return;
+        }
         if (phase !== 'rolling') {
-            settled = box.split || phase === "falling" ? undefined : box.mesh.position.clone();
+            settled = box.split || phase === 'falling' || phase === 'dropping' ? undefined : box.mesh.position.clone();
             refreshTiles();
         }
         const state = hud(phase);
@@ -193,12 +199,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         feedback.classList.remove('win');
         feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
         if (phase === 'rolling') sound('roll');
-        if (phase === 'ready' && finished(level, box.state)) {
+        if (phase === 'falling') sound('fall');
+        if (phase === 'recovered') sound('thud');
+        if (phase === 'dropping') {
             sound('complete');
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
             if (saveUnlock(complete(cleared, level))) {
-                feedback.textContent += level === 0 ? ' · Top unlocked! Choose Play L2'
+                feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
             }
         }
@@ -216,13 +224,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         progress.classList.toggle('complete', count === faces.length);
     };
     showCount();
-    const phone = matchMedia('(pointer: coarse) and (max-width: 849px)');
+    const phone = matchMedia('(pointer: coarse) and ((max-width: 849px) or (max-height: 600px))');
     const gesture = playSwipe();
     const toggle = document.getElementById('swipe')!;
     let swiping = settings.swipe;
     const locked = () => phone.matches && swiping;
     function cameraInput(reading: boolean) {
-        if (reading || locked() || !tour.playing) {
+        if (reading || screens.active || locked() || !tour.playing) {
             camera.detachControl();
             camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         } else {
@@ -230,7 +238,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }
     const reader = readerFor(panels, cameraInput, options);
-    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, (index, local) => {
+    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, sound, (index, local) => {
         const next = explore(visited, index, local);
         if (visited === next) return;
         visited = next;
@@ -249,20 +257,26 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
     let sequence = initial;
+    const screens = levelScreens(loadLevel, sound, active => {
+        sequence = initial;
+        gesture.cancel();
+        if (active) camera.detachControl();
+        else if (!options.signal?.aborted) cameraInput(reader.reading);
+    }, options);
+    refreshProgress();
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
         sequence = initial;
         gesture.cancel();
+        sound.ambient(active);
         if (!active) hints.close();
         canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
         if (active) {
             focus();
-            cameraInput(reader.reading);
-            canvas.focus({ preventScroll: true });
-            feedback.textContent = level ? 'Cross the bridge · WASD or tap arrows' : 'Start by rolling right · WASD or tap arrows';
-            timer = window.setTimeout(() => { feedback.textContent = ''; }, 3600);
+            screens.start(level, hintsByLevel[level]);
         } else {
+            screens.hide();
             reader.close();
             camera.detachControl();
             camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
@@ -299,14 +313,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         box.reset();
         refreshProgress();
         focus();
-        canvas.focus({ preventScroll: true });
+        clearTimeout(timer);
+        feedback.textContent = '';
+        screens.start(level, hintsByLevel[level]);
     }
-    switchLevel.addEventListener('click', () => {
-        if (cleared) loadLevel(level ? 0 : 1);
-    }, options);
-    picker.addEventListener('change', () => {
-        if (picker.selectedIndex >= 0 && picker.selectedIndex <= cleared) loadLevel(picker.selectedIndex);
-    }, options);
     swap.addEventListener('click', () => {
         box.swap();
         canvas.focus({ preventScroll: true });
@@ -323,15 +333,15 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         help.setAttribute('aria-expanded', 'false');
         // Native dialog focus restoration precedes this queued event. The user
         // may already be pressing Space on another control by the time it runs.
-        if (tour.playing && (document.activeElement === document.body || document.activeElement === canvas)) {
+        if (playing() && (document.activeElement === document.body || document.activeElement === canvas)) {
             help.focus({ preventScroll: true });
         }
     }, options);
     document.getElementById('clear')!.addEventListener('click', () => {
         cleared = 0;
         settings.saveProgress(0);
-        loadLevel(0);
         hints.close();
+        loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
     help.addEventListener('click', () => {
@@ -343,7 +353,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         window.clearTimeout(timer);
         feedback.textContent = '';
     });
-    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); box.reset(); }, options);
+    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); sound('reset'); box.reset(); }, options);
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {
@@ -376,7 +386,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     function playing() {
-        return tour.playing && !reader.expanded && !document.querySelector('dialog[open]');
+        return tour.playing && !screens.active && !reader.expanded && !document.querySelector('dialog[open]');
     }
     // Observe arrows before Babylon handles canvas orbit. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
@@ -420,13 +430,19 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const touchOptions = { ...options, passive: true, capture: true };
     window.addEventListener('touchstart', event => {
         const target = event.target;
-        const surface = target instanceof Element && target.closest('#stage') && !target.closest('button,a');
+        const surface = target instanceof Element && target.closest('.scene') && !target.closest('#toolbar,button,a,dialog');
         gesture.start(locked() && playing() && surface && event.touches.length === 1 ? event.touches[0] : undefined);
     }, touchOptions);
+    window.addEventListener('touchmove', event => {
+        if (gesture.active && locked() && playing() && event.cancelable) event.preventDefault();
+    }, { ...touchOptions, passive: false });
     window.addEventListener('touchcancel', gesture.cancel, touchOptions);
     window.addEventListener('touchend', event => {
         const key = gesture.end(!event.touches.length && event.changedTouches.length === 1 ? event.changedTouches[0] : undefined);
-        if (locked() && key) arrow(key);
-    }, touchOptions);
+        if (locked() && key) {
+            if (event.cancelable) event.preventDefault();
+            arrow(key);
+        }
+    }, { ...touchOptions, passive: false });
     return { camera, background, tour };
 }

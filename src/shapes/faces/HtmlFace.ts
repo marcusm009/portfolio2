@@ -14,7 +14,8 @@ export function cssMatrix(clip: Matrix, pixelScale: number, width: number, heigh
     return 'translate(-50%, -50%) matrix3d(' + values.join(',') + ')';
 }
 
-export function attachHtmlFace(node: TransformNode, element: HTMLElement, width: number, height: number, onView: (camera: Vector3) => void) {
+export function attachHtmlFace(node: TransformNode, element: HTMLElement, width: number, height: number, onView: (camera: Vector3) => void,
+    dropping = () => false) {
     const scene = node.getScene();
     const canvas = scene.getEngine().getRenderingCanvas()!;
     const stage = canvas.parentElement!;
@@ -82,7 +83,15 @@ export function attachHtmlFace(node: TransformNode, element: HTMLElement, width:
         world.invertToRef(inverse);
         Vector3.TransformCoordinatesToRef(camera.globalPosition, inverse, localCamera);
         // The prism is convex. Only outward (-Z) faces can be seen or hit.
-        element.hidden = !w || !h || localCamera.z >= 0 || node.absolutePosition.y < 0;
+        // Side faces may be upside down at the goal. Clip their submerged
+        // portion in local coordinates so text never projects over the floor.
+        const sink = dropping();
+        const y = node.absolutePosition.y;
+        element.hidden = !w || !h || localCamera.z >= 0 || y < (sink ? -height / 2 : 0);
+        if (sink) {
+            const cut = Math.max(0, .5 - y / height) * 100;
+            element.style.clipPath = world.m[5] > 0 ? `inset(0 0 ${cut}% 0)` : `inset(${cut}% 0 0)`;
+        } else element.style.clipPath = '';
         if (!element.hidden) {
             project();
             onView(localCamera);

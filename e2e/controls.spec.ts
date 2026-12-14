@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { drag, expectReading, openHome, waitForBlock, waitForRender } from './helpers';
+import { dismissIntro, drag, expectReading, openHome, waitForBlock, waitForRender } from './helpers';
 
 test('Play keeps both resets together and at least 24px from the arrows', async ({ page, isMobile }) => {
     await openHome(page);
     await page.click('#unlock');
+    await dismissIntro(page);
     await expect(page.locator('#reset')).toBeVisible();
     for (const [width, height] of isMobile ? [[412,838], [360,640], [375,667], [838,412]] : [[1440,900]]) {
         await page.setViewportSize({ width, height });
-        const boxes = await page.locator('#view > button, #controls button:visible, #jump button:visible')
+        const boxes = await page.locator('#view > button:visible, #controls button:visible, #jump button:visible')
             .evaluateAll(nodes => nodes.map(node => ({ id: node.id, ...node.getBoundingClientRect().toJSON() })));
         const reset = boxes.find(b => b.id === 'reset')!;
         const home = boxes.find(b => b.id === 'home')!;
@@ -20,6 +21,7 @@ test('Play keeps both resets together and at least 24px from the arrows', async 
             expect([b.width, b.height]).toEqual(isMobile ? [56,56] : [46,44]);
             expect(Math.max(b.left - stage.x - stage.width, b.top - stage.y - stage.height)).toBeGreaterThanOrEqual(0);
         }
+        if (isMobile) expect(boxes.find(b => b.id === 'swipe')!.top).toBeLessThanOrEqual(home.top);
         expect(reset.top).toBe(home.top);
         expect(reset.left - home.right).toBeCloseTo(8);
         for (const [i, b] of boxes.entries()) {
@@ -39,6 +41,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
     await page.tap('#unlock');
+    await dismissIntro(page);
     const toggle = page.locator('#swipe');
     // Swipe is initialized before the transition to Play enables the controls.
     await expect(toggle).toBeEnabled();
@@ -60,15 +63,21 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     }
     for (const rotated of [false, true]) {
         if (rotated) {
-            await toggle.tap();
-            await drag(page, -160, 0);
+            await toggle.click();
+            if (page.context().browser()?.browserType().name() === 'webkit') {
+                // Synthetic touch events do not generate Babylon pointer events.
+                await page.mouse.move(290, 290);
+                await page.mouse.down();
+                await page.mouse.move(130, 290, { steps: 6 });
+                await page.mouse.up();
+            } else await drag(page, -160, 0);
             // Allow Babylon's inertial orbit to reach the next quadrant.
             await page.evaluate(async () => {
                 for (let i = 0; i < 35; i++) await new Promise(requestAnimationFrame);
             });
             expect(await projection()).not.toEqual(home);
         }
-        await toggle.tap();
+        await toggle.click();
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
         await waitForRender(page);
         const locked = await projection();
@@ -102,13 +111,12 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         const moved = await projection();
         expect(moved).not.toEqual(locked);
         await resetBlock(locked);
-        await page.tap(rotated ? '#s' : '#d');
+        await page.click(rotated ? '#s' : '#d');
         await waitForBlock(page);
         expect(await projection()).toEqual(moved);
         await drag(page, up[0], up[1]);
         await waitForBlock(page);
         await drag(page, right[0], right[1]);
-        await waitForBlock(page);
         await expect(page.locator('#feedback')).toContainText('Level 1 complete', { timeout: 3000 });
         await resetBlock(locked);
         await page.locator('#home').click();
@@ -123,7 +131,28 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     // The first Play activation covers touch. Check persistence after the
     // reader drag independently of Chromium synthesizing a click from a tap.
     await page.locator('#unlock').click();
+    await dismissIntro(page, 2);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
+    test('swipe from ' + surface, async ({ page, isMobile }) => {
+        test.skip(!isMobile);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await openHome(page);
+        await page.click('#unlock');
+        await dismissIntro(page);
+        await page.tap('#swipe');
+        if (surface === 'wide landscape') await page.setViewportSize({ width: 852, height: 393 });
+        await waitForRender(page);
+        const stage = (await page.locator('#stage').boundingBox())!;
+        const from = surface === 'lower HUD' ? { x: 50, y: stage.y + stage.height + 45 }
+            : { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+        console.log(surface, await page.evaluate(({ x,y }) => document.elementFromPoint(x,y)?.outerHTML.slice(0,70), from));
+        await drag(page, 90, 0, false, from);
+        await expect(page.locator('#d')).toHaveAttribute('aria-disabled', 'false', { timeout: 3000 });
+        await waitForBlock(page);
+    });
+}

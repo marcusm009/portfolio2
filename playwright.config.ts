@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const desktop = { width: 1440, height: 900 };
 const pixel = devices['Pixel 7'];
+const iphone = devices['iPhone 15'];
 const site = new URL(process.env.SITE_URL || 'https://new.mmills.io');
 if (!site.pathname.endsWith('/')) site.pathname += '/';
 
@@ -29,5 +30,6 @@ export default defineConfig({
             name: 'mobile',
             use: { ...pixel, browserName: 'chromium', video: { mode: 'on', size: pixel.viewport } },
         },
+        { name: "iphone", use: { ...iphone, browserName: "webkit", hasTouch: true, launchOptions: { args: [] }, video: { mode: "on", size: iphone.viewport } } },
     ],
 });
