@@ -257,8 +257,11 @@ test('Continue returns from replay to the first uncleared level', async ({ page,
     await page.click('#levels');
     const resume = page.getByRole('button', { name: 'Continue — Level 6 · Twins', exact: true });
     await expect(resume).toBeFocused();
-    const bounds = (await resume.boundingBox())!;
-    expect(Math.min(bounds.height, bounds.width)).toBeGreaterThanOrEqual(44);
+    // The catalog entrance translation can briefly produce fractional pixel rounding.
+    await expect.poll(async () => {
+        const bounds = (await resume.boundingBox())!;
+        return Math.min(bounds.height, bounds.width);
+    }, { timeout: 2000 }).toBeGreaterThanOrEqual(44);
     await activate(resume, isMobile);
     await dismissIntro(page, 6);
     await expect(page.locator('#objective')).toContainText('Level 6');

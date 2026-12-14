@@ -111,12 +111,12 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #unlock { opacity: calc(1 - var(--board, 0)); }
 .scene:not([data-view=play]) .face > button { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .scene[data-view=play] :is(#controls, #feedback, #objective, #view, #explored, .face > button) {
+  .scene[data-view=play] :is(#controls, #feedback, #level-info, #view, #explored, .face > button) {
     animation: appear .2s ease-out;
   }
   @keyframes appear { from { opacity: 0; } }
 }
-.scene:not([data-view=play]) :is(#explored, #controls, #feedback, #view, #objective) { display: none; }
+.scene:not([data-view=play]) :is(#explored, #controls, #feedback, #view, #level-info) { display: none; }
 .scene:not([data-view=play]) canvas { pointer-events: none; }
 #fallback { max-width: 42rem; }
 #fallback dl > div { padding: .7em .85em; background: #202020; }
@@ -162,8 +162,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   font-size: clamp(1rem, 2vw, 1.25rem);
 }
 
-.scene:has(.expanded) :is(#view, #controls, #toolbar, #feedback, #objective, #explored) { visibility: hidden; }
-#status, #feedback, #objective, #explored {
+.scene:has(.expanded) :is(#view, #controls, #toolbar, #feedback, #level-info, #explored) { visibility: hidden; }
+#status, #feedback, #level-info, #explored {
   position: absolute;
   pointer-events: none;
   padding: 6px 10px;
@@ -240,10 +240,10 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #w { grid-column: 2; }
 #a { grid-column: 1; }
 
-#explored, #objective, #feedback { left: 8px; max-width: calc(100% - 200px); }
+#explored, #level-info, #feedback { left: 8px; max-width: calc(100% - 200px); }
 #explored { bottom: max(10px, env(safe-area-inset-bottom)); }
 #explored.complete::after { content: ' ✓'; }
-#objective { bottom: 77px; }
+#level-info { bottom: 77px; }
 #feedback {
   top: 209px;
   left: 50%;
@@ -281,9 +281,9 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #levels, #swipe { width: 76px; }
   #levels:has(+ [hidden]) { width: 100%; }
   #home, #reset, #quality, #help { width: 76px; padding-inline: 0; font-size: 12px; }
-  #objective, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
-  #objective { top: 155px; bottom: auto; }
-  #feedback { top: 194px; }
+  #level-info, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
+  #level-info { top: 155px; bottom: auto; }
+  #feedback { top: 233px; }
 }
 
 @media (max-height: 350px) {
@@ -293,7 +293,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 @media (orientation: portrait) and (max-height: 660px) {
   #stage { inset: 205px 0 116px; }
   #controls { grid-template-columns: repeat(3, 44px); }
-  #objective { bottom: 8px; max-width: calc(100% - 236px); }
+  #level-info { bottom: 8px; max-width: calc(100% - 236px); }
   #explored { display: none; }
 }
 
@@ -398,10 +398,10 @@ main > h1 { position: relative; z-index: 3; background: black; }
   }
   @media (orientation: portrait), (min-height: 601px) {
     #stage { bottom: max(142px, calc(132px + env(safe-area-inset-bottom))); }
-    #objective, #explored { max-width: calc(100% - 234px); }
-    #objective { bottom: 68px; }
+    #level-info, #explored { max-width: calc(100% - 234px); }
+    #level-info { bottom: 68px; }
     @media (max-height: 660px) {
-      #objective { bottom: 10px; }
+      #level-info { bottom: 10px; }
     }
   }
   @media (orientation: landscape) and (max-height: 600px) {
@@ -416,3 +416,23 @@ main > h1 { position: relative; z-index: 3; background: black; }
   padding: calc(1rem + var(--header) - 4px) calc(5% - 4px) calc(4rem - 4px);
 }
 .face.expanded .reading { contain: paint; }
+
+#level-info { padding: 0; }
+#objective { padding: 6px 10px; }
+#counters {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--action);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+.scene:has(.screen:not([hidden]), dialog[open]) #level-info { visibility: hidden; }
+@media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
+  #level-info { width: 258px; max-width: 258px; }
+}
+#result:empty, #result:not(:empty) + #objective { display: none; }
+#result { background: #510909; color: white; padding: 6px; }
+#grid small { display: block; color: #ffbaba; font-size: 12px; }
+@media (orientation: landscape) and (max-height: 390px) {
+  .scene:has(#feedback:not(:empty)) #explored { display: none; }
+}

@@ -3,7 +3,7 @@ import type { Cue } from './sound';
 import { levels, levelStatus } from './levels';
 
 export function levelScreens(load: (index: number) => void, sound: (cue: Cue) => void, pause: (active: boolean) => void,
-    options: AddEventListenerOptions) {
+    options: AddEventListenerOptions, best: (index: number) => number | undefined) {
     const intro = document.getElementById('intro')!;
     const catalog = document.getElementById('catalog')!;
     const opener = document.getElementById('levels')!;
@@ -57,11 +57,18 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
                 const button = document.createElement('button');
                 const status = levelStatus(index, cleared);
                 button.disabled = status === 'locked';
-                button.setAttribute('aria-label', `Level ${index + 1}, ${name}, ${status}`);
+                const moves = best(index);
+                const label = moves ? `Best ${moves}` : '';
+                button.setAttribute('aria-label', `Level ${index + 1}, ${name}, ${label ? label + ', ' : ''}${status}`);
                 if (current === index) button.setAttribute('aria-current', 'true');
                 const number = document.createElement('b');
                 number.textContent = String(index + 1) + (button.disabled ? ' 🔒' : status === 'cleared' ? ' ✓' : '');
                 button.append(number, name);
+                if (label) {
+                    const badge = document.createElement('small');
+                    badge.textContent = label;
+                    button.append(badge);
+                }
                 button.addEventListener('click', () => { sound('select'); load(index); });
                 button.addEventListener('pointerenter', () => { if (!button.disabled) sound('tick'); });
                 return button;

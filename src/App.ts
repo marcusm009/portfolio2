@@ -1,4 +1,5 @@
 import { resumeState } from './continue';
+import { recordHud } from './record-hud';
 import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
 import { advance, initial } from './konami';
@@ -135,6 +136,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     light.intensity = .88;
     light.groundColor = new BABYLON.Color3(.25, .22, .22);
 
+    const counters = recordHud();
     const settings = preferences(() => window.localStorage);
     const sound = effects(settings, options);
     let cleared = settings.cleared;
@@ -171,6 +173,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     const update = (phase: Phase) => {
+        counters.update(phase);
         if (phase === 'ready' && finished(level, box.state)) {
             box.drop();
             return;
@@ -181,6 +184,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             } else {
                 // Leave a playable board behind the catalog or an open dialog.
                 box.reset();
+                counters.start();
                 clearTimeout(timer);
                 feedback.textContent = '';
                 if (!screens.active && !hints.open) screens.open();
@@ -206,10 +210,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             sound('complete');
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
+            const improved = counters.finish(level);
             if (saveUnlock(complete(cleared, level))) {
                 feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
-            }
+            } else if (improved) screens.refresh(level, cleared);
         }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
 
@@ -263,7 +268,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         gesture.cancel();
         if (active) camera.detachControl();
         else if (!options.signal?.aborted) cameraInput(reader.reading);
-    }, options);
+    }, options, counters.best);
     refreshProgress();
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
         nav.cancel();
@@ -274,6 +279,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         canvas.tabIndex = active ? 0 : -1;
         controls.disabled = view.disabled = !active;
         if (active) {
+            counters.start();
             focus();
             if (resumeState(cleared).complete) screens.open();
             else screens.start(level, hintsByLevel[level]);
@@ -313,6 +319,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         level = index;
         tileGrid.build(levels[level]);
         box.reset();
+        counters.start();
         refreshProgress();
         focus();
         clearTimeout(timer);
@@ -342,6 +349,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     document.getElementById('clear')!.addEventListener('click', () => {
         cleared = 0;
         settings.saveProgress(0);
+        counters.clear();
         hints.close();
         loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
