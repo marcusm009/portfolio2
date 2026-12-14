@@ -69,6 +69,11 @@ export function attachHtmlFace(node: TransformNode, element: HTMLElement, width:
         element.style.setProperty('--extra', (size - slot) + 'px');
     }
     scene.onAfterCameraRenderObservable.add(camera => {
+        if (!node.isEnabled()) {
+            element.hidden = true;
+            dirty = true;
+            return;
+        }
         const world = node.computeWorldMatrix();
         world.multiplyToRef(scene.getTransformMatrix(), clip);
         if (!dirty && previous.equals(clip) && lastDock === Number(element.style.getPropertyValue('--dock'))) return;

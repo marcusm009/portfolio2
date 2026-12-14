@@ -56,10 +56,10 @@ export function step(level: typeof levels[number], previous: State, key: Action)
         state.closed = level.action === 'toggle' ? !state.closed : level.action === 'close';
     }
     if (p.y === 1 && tiles.includes('T')) {
-        state.pieces = ['1','2'].map(id => {
+        pieces.splice(0,1,...['1','2'].map(id => {
             const { x,z } = level.cells.find(c => c.tile === id)!;
             return { x, y: .5, z };
-        });
+        }));
     } else if (pieces.length === 2) {
         const [a,b] = pieces;
         if (Math.abs(a.x-b.x) + Math.abs(a.z-b.z) === 1) {

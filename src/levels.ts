@@ -1,5 +1,5 @@
 // Rows run north (+X) to south. Columns run west to east (-Z) at the home camera.
-export function board(rows: string[], name = "", action: "toggle" | "open" | "close" = "toggle") {
+export function board(rows: string[], name = '', action: 'toggle' | 'open' | 'close' = 'toggle') {
     const start = rows.findIndex(row => row.includes('S'));
     const left = rows[start].indexOf('S');
     const cells = rows.flatMap((row, i) => [...row].flatMap((tile, j) =>
@@ -7,7 +7,7 @@ export function board(rows: string[], name = "", action: "toggle" | "open" | "cl
     const goal = cells.find(cell => cell.tile === 'G')!;
     return {
         cells, goal, name, action,
-        radius: Math.max(7.5, rows[0].length * 1.32, rows.length * 1.5),
+        radius: Math.max(7.5, rows[0].length * 1.4, rows.length * 1.5),
         at: (x: number, z: number) => cells.find(c => c.x === x && c.z === z)?.tile,
         center: { x: start - (rows.length - 1) / 2, z: left - (rows[0].length - 1) / 2 },
         hasTile: (x: number, z: number) => cells.some(cell => cell.x === x && cell.z === z),

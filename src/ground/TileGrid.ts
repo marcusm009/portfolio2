@@ -1,5 +1,7 @@
 import * as BABYLON from '../babylon'
 import { footprint } from './footprint'
+import type { State } from '../puzzle'
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import type { levels } from '../levels'
 
 export class TileGrid {
@@ -7,7 +9,14 @@ export class TileGrid {
     private readonly materials: Record<string, BABYLON.StandardMaterial>;
 
     private readonly scene: BABYLON.Scene;
-    private level?: typeof levels[number];
+    level!: typeof levels[number];
+    private updates: ((state: State, instant: boolean) => void)[] = [];
+    private motions = new Map<BABYLON.AbstractMesh, number>();
+
+    sync(state: State, reset = false) {
+        const instant = reset || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.updates.forEach(update => update(state, instant));
+    }
 
     hasTile(x: number, z: number) {
         return this.level?.hasTile(x, z) ?? false;
@@ -21,7 +30,75 @@ export class TileGrid {
             return material;
         };
         this.materials = { '#': tile('stone', .95), S: tile('spawn', .6), G: tile('goal', 0) };
+        this.materials.dark = tile('graphite', .12);
+        this.materials.F = tile('glass', 0);
+        this.materials.F.emissiveColor = new BABYLON.Color3(1,.32,.18);
+        this.materials.B = tile('steel', .35);
         this.materials.G.emissiveColor = BABYLON.Color3.Red();
+        scene.onBeforeAnimationsObservable.add(() => {
+            const dt = Math.min(50, scene.getEngine().getDeltaTime()) / 240;
+            for (const [mesh,target] of this.motions) {
+                const delta = target - mesh.scaling.z;
+                mesh.scaling.z += Math.sign(delta) * Math.min(dt,Math.abs(delta));
+                if (Math.abs(delta) <= dt) this.motions.delete(mesh);
+            }
+        });
+    }
+
+    private decorate(base: BABYLON.AbstractMesh, tile: string) {
+        const { x,z } = base.position;
+        const mark = (dx: number,dz: number,length: number,angle: number, color = 'dark') => {
+            const bar = BABYLON.CreateBox('mark',{width:length,height:.018,depth:.095},this.scene);
+            bar.position.set(x+dx,.012,z+dz);
+            bar.rotation.y = angle;
+            bar.material = this.materials[color];
+            bar.isPickable = false;
+            this.meshes.push(bar);
+            return bar;
+        };
+        if (tile === 'F' || tile === 'B') {
+            const cracks = tile === 'F' ? [mark(-.28,0,.44,.5),mark(0,0,.28,-.95),mark(.26,0,.43,.55)] : [];
+            if (tile === 'B') {
+                for (const sign of [-1,1]) mark(sign*.4,0,.87,Math.PI/2,'G');
+            }
+            this.updates.push((state, instant) => {
+                const broken = state.broken?.x === x && state.broken.z === z;
+                const target = tile === 'B' ? (state.closed ? .96 : .025) : (broken ? 0 : .96);
+                cracks.forEach(c => c.isVisible = !broken);
+                if (instant) {
+                    this.motions.delete(base);
+                    base.scaling.z = target;
+                } else this.motions.set(base,target);
+            });
+        }
+        if (tile === 'O' || tile === 'X') {
+            const symbols: BABYLON.Mesh[] = [];
+            if (tile === 'O') {
+                const ring = CreateTorus('soft',{diameter:.54, thickness:.1,tessellation:32},this.scene);
+                ring.position.set(x,.02,z);
+                ring.isPickable = false;
+                this.meshes.push(ring);
+                symbols.push(ring);
+            } else {
+                for (const sign of [-1,1]) symbols.push(mark(0,0,.72,sign*Math.PI/4));
+            }
+            const stripe = mark(.4,0,.87,Math.PI/2,'G');
+            this.updates.push(state => {
+                const pressed = state.pieces.some(p => (tile === 'O' || p.y === 1)
+                    && footprint(p).some(c => c.x === x && c.z === z));
+                stripe.scaling.x = pressed ? .45 : 1;
+                for (const symbol of symbols) {
+                    symbol.material = this.materials[state.closed ? 'G' : 'dark'];
+                    symbol.position.y = pressed ? .003 : .025;
+                }
+            });
+        }
+        if (tile === 'T' || tile === '1' || tile === '2') {
+            for (const sign of [-1,1]) {
+                mark(0,.21*sign,tile === 'T' ? .6 : .18,0,tile === 'T' ? 'G' : 'S');
+                if (tile === 'T') mark(0,.32*sign,.6,0);
+            }
+        }
     }
 
     private markers?: BABYLON.AbstractMesh[];
@@ -46,11 +123,13 @@ export class TileGrid {
 
     build(level: typeof levels[number]) {
         this.level = level;
+        this.updates = [];
+        this.motions.clear();
         this.meshes.reverse().forEach(mesh => mesh.dispose());
         this.meshes = [];
         const sources = new Map<BABYLON.Material, BABYLON.Mesh>();
         for (const { x, z, tile } of level.cells) {
-            const material = this.materials[tile];
+            const material = this.materials[tile] ?? this.materials['#'];
             const name = 'tile_' + x + ',' + z;
             const source = sources.get(material);
             const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, {}, this.scene);
@@ -62,7 +141,10 @@ export class TileGrid {
             mesh.position.set(x, -.07, z);
             mesh.isPickable = false;
             this.meshes.push(mesh);
-            new BABYLON.PhysicsAggregate(mesh, BABYLON.PhysicsShapeType.BOX, { mass: 0 }, this.scene);
+            this.decorate(mesh,tile);
+            // Dynamic support is resolved by step(). A static collider here
+            // would catch the falling piece after the floor retracts.
+            if (tile !== 'B' && tile !== 'F') new BABYLON.PhysicsAggregate(mesh, BABYLON.PhysicsShapeType.BOX, { mass: 0 }, this.scene);
             if (tile === 'G') {
                 const inset = BABYLON.CreateBox('goal inset', { width: .65, depth: .65, height: .004 }, this.scene);
                 inset.position.set(x, 0, z);

@@ -1,6 +1,7 @@
 import { hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
-import { applyRoll, landing, planRoll, type Direction } from '../Utilities';
+import { start, step } from '../puzzle';
+import { applyRoll, planRoll, type Direction } from '../Utilities';
 
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
@@ -11,6 +12,12 @@ export class HtmlRectangularPrism {
     private readonly size = new B.Vector3(1, 2, 1);
     private roll?: ReturnType<typeof planRoll>;
     private falling?: B.PhysicsAggregate;
+    state = start();
+    private readonly grid: TileGrid;
+    private readonly colors: B.StandardMaterial[];
+    private readonly cubes: B.Mesh[];
+    private direction!: Direction;
+    private moving!: B.Mesh;
     private elapsed = 0;
 
     private phase: Phase = 'ready';
@@ -19,6 +26,8 @@ export class HtmlRectangularPrism {
     constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
         onView: (index: number, camera: B.Vector3) => void) {
         this.onChange = onChange;
+        this.grid = grid;
+        grid.sync(this.state,true);
         const mesh = this.mesh = B.CreateBox('prism', { height: 2 }, scene);
         mesh.position.y = 1;
         mesh.rotationQuaternion = B.Quaternion.Identity();
@@ -28,6 +37,16 @@ export class HtmlRectangularPrism {
         const red = new B.StandardMaterial('scarlet', scene);
         red.emissiveColor = B.Color3.Red();
         red.diffuseColor = B.Color3.Black();
+        const idle = new B.StandardMaterial('idle cube',scene);
+        idle.diffuseColor = new B.Color3(.24,.24,.24);
+        this.colors = [red,idle];
+        this.cubes = this.colors.map(material => {
+            const cube = B.CreateBox('cube',{size:.97},scene);
+            cube.material = material;
+            cube.rotationQuaternion = B.Quaternion.Identity();
+            cube.setEnabled(false);
+            return cube;
+        });
         const edge = 0.025;
         for (const sign of [-1, 1]) {
             const cap = B.CreateBox('cap', { height: edge }, scene);
@@ -64,19 +83,41 @@ export class HtmlRectangularPrism {
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
-                if (shouldRecover(mesh.position.y, this.elapsed, reduced.matches)) this.reset(true);
+                if (shouldRecover(this.moving.position.y, this.elapsed, reduced.matches)) this.reset(true);
                 return;
             }
             const progress = reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
-            applyRoll(this.roll!, progress, mesh.position, mesh.rotationQuaternion!);
+            applyRoll(this.roll!, progress, this.moving.position, this.moving.rotationQuaternion!);
             if (progress < 1) return;
             this.roll = undefined;
-            const result = landing(mesh.position, grid);
-            if (result.kind !== 'supported') {
+            const split = this.split;
+            const { state, fall } = step(grid.level,this.state,this.direction);
+            this.state = state;
+            grid.sync(state);
+            if (split !== this.split) {
+                this.paintCubes();
+                mesh.setEnabled(!this.split);
+                this.cubes.forEach((cube,i) => {
+                    cube.setEnabled(this.split);
+                    if (this.split) {
+                        const p = state.pieces[i];
+                        cube.position.set(p.x,p.y,p.z);
+                    }
+                });
+                if (!this.split) {
+                    const p = state.pieces[0];
+                    mesh.position.set(p.x,p.y,p.z);
+                    mesh.rotationQuaternion = B.Quaternion.RotationAxis(
+                        Number.isInteger(p.x) ? B.Vector3.Right() : B.Vector3.Forward(), Math.PI/2);
+                }
+            }
+            if (fall) {
+                const { result } = fall;
+                this.moving = this.split ? this.cubes[fall.index] : mesh;
                 this.setPhase('falling');
                 this.elapsed = 0;
-                mesh.computeWorldMatrix(true);
-                this.falling = new B.PhysicsAggregate(mesh, B.PhysicsShapeType.BOX, { mass: 1 }, scene);
+                this.moving.computeWorldMatrix(true);
+                this.falling = new B.PhysicsAggregate(this.moving, B.PhysicsShapeType.BOX, { mass: 1 }, scene);
                 if (result.kind === 'overhang') {
                     // Release the edge contact, including any opposite lip of a narrow gap.
                     this.falling.shape.filterCollideMask = 0;
@@ -108,16 +149,37 @@ export class HtmlRectangularPrism {
         this.falling?.dispose();
         this.falling = undefined;
         this.elapsed = 0;
+        this.state = start();
+        this.grid.sync(this.state,true);
+        this.mesh.setEnabled(true);
+        this.paintCubes();
+        this.cubes.forEach(cube => cube.setEnabled(false));
         const state = resetState(automatic);
         this.mesh.position.set(...state.position);
         this.mesh.rotationQuaternion!.copyFromFloats(...state.rotation);
         this.setPhase(state.phase);
     }
 
+    get split() { return this.state.pieces.length === 2; }
+
+    private paintCubes() {
+        this.cubes.forEach((cube,i) => cube.material = this.colors[i === this.state.active ? 0 : 1]);
+    }
+
+    swap() {
+        if (!this.split || !hud(this.phase).canRoll) return;
+        this.state = step(this.grid.level,this.state,'swap').state;
+        this.paintCubes();
+        this.setPhase('ready');
+    }
+
     move(key: Direction) {
         if (!hud(this.phase).canRoll) return;
         this.setPhase('rolling');
         this.elapsed = 0;
-        this.roll = planRoll(this.mesh.position, this.mesh.rotationQuaternion!, this.size, key);
+        this.direction = key;
+        this.moving = this.split ? this.cubes[this.state.active] : this.mesh;
+        this.roll = planRoll(this.moving.position, this.moving.rotationQuaternion!,
+            this.split ? B.Vector3.One() : this.size, key);
     }
 }
