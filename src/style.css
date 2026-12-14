@@ -193,7 +193,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 }
 #view button { overflow-wrap: normal; padding-inline: 3px; font-size: 13px; }
 @media (max-width: 365px) { #view button { font-size: 12px; } }
-#objectives {
+#hints {
   color: white;
   max-height: 90dvh;
   box-sizing: border-box;
@@ -203,8 +203,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   padding: 0;
   font: 400 14px/1.4 var(--body);
 }
-#objectives[open] { display: flex; flex-direction: column; }
-#objectives::backdrop { background: #000b; }
+#hints[open] { display: flex; flex-direction: column; }
+#hints::backdrop { background: #000b; }
 .help-title {
   display: flex;
   align-items: center;
