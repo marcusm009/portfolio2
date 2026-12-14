@@ -1,6 +1,6 @@
 import { hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
-import { applyRoll, hasSupport, planRoll, type Direction } from '../Utilities';
+import { applyRoll, landing, planRoll, type Direction } from '../Utilities';
 
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
@@ -71,12 +71,21 @@ export class HtmlRectangularPrism {
             applyRoll(this.roll!, progress, mesh.position, mesh.rotationQuaternion!);
             if (progress < 1) return;
             this.roll = undefined;
-            // Require support under every occupied cell. Let gravity resolve a missed landing.
-            if (!hasSupport(mesh.position, grid)) {
+            const result = landing(mesh.position, grid);
+            if (result.kind !== 'supported') {
                 this.setPhase('falling');
                 this.elapsed = 0;
                 mesh.computeWorldMatrix(true);
                 this.falling = new B.PhysicsAggregate(mesh, B.PhysicsShapeType.BOX, { mass: 1 }, scene);
+                if (result.kind === 'overhang') {
+                    // Release the edge contact, including any opposite lip of a narrow gap.
+                    this.falling.shape.filterCollideMask = 0;
+                    // Start tangent to the supporting edge, half a unit below the center.
+                    const speed = 3.2; // radians per second
+                    const axis = B.Vector3.Cross(B.Vector3.Up(), result.direction);
+                    this.falling.body.setAngularVelocity(axis.scale(speed));
+                    this.falling.body.setLinearVelocity(result.direction.scale(speed * .5));
+                }
             } else {
                 this.setPhase('ready');
             }
