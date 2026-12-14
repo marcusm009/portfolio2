@@ -48,13 +48,69 @@
         <button id="home">Reset View</button>
         <button id="reset">Reset Block</button>
         <button id="quality" aria-label="Eco mode (low power)" aria-pressed="false" title="Toggle low power / high quality">Eco</button>
-        <button id="help" aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-controls="hints" aria-expanded="false">?</button>
-        <dialog id="hints"  aria-label="Keyboard shortcuts">
-          <button id="dismiss" autofocus>Close</button>
-          W A S D · Roll block<br>Arrow keys · Orbit with canvas focused<br>Drag · Orbit &nbsp; Pinch or scroll · Zoom<br>Stand upright on the red ring. Both ends need support.<br>
-          Cross orange cracks lying flat. Touch a circle or stand on an X to extend the striped bridge. A toggle reverses on return.<br>
-          Stand on twin bars to split. Move the red cube. Space or Swap changes cubes. Meet side by side to merge.
-          <button id="clear">Reset level progress</button>
+        <button id="help" aria-label="Help" aria-haspopup="dialog" aria-controls="hints" aria-expanded="false">?</button>
+        <dialog id="hints" aria-labelledby="help-title">
+          <div class="help-title">
+            <h2 id="help-title">Help</h2>
+            <button id="dismiss" autofocus>Close</button>
+          </div>
+          <div class="help-body" tabindex="0">
+            <section>
+              <h3>Reading</h3>
+              <dl>
+                <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Change page on desktop.</dd>
+                <dt>On phones</dt><dd>Swipe left or right to change page.</dd>
+                <dt><kbd>Play</kbd></dt><dd>Start the game.</dd>
+              </dl>
+            </section>
+            <section>
+              <h3>Play on desktop</h3>
+              <dl>
+                <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Roll the block.</dd>
+                <dt><kbd>Space</kbd></dt><dd>Switch cubes when split.</dd>
+                <dt>Drag</dt><dd>Orbit the board.</dd>
+                <dt>Scroll or pinch</dt><dd>Zoom in or out.</dd>
+                <dt>Arrow keys</dt><dd>Orbit when the board has focus.</dd>
+              </dl>
+            </section>
+            <section>
+              <h3>Play on phones</h3>
+              <dl>
+                <dt>Screen arrows</dt><dd>Roll the block.</dd>
+                <dt><kbd>Swipe on</kbd></dt><dd>Swipe the board to roll. Camera locked.</dd>
+                <dt><kbd>Swipe off</kbd></dt><dd>Pinch to zoom. Drag to orbit.</dd>
+              </dl>
+            </section>
+            <section>
+              <h3>Goal &amp; tiles</h3>
+              <dl>
+                <dt>Red ring</dt><dd>Stand upright to drop through the hole and finish.</dd>
+                <dt>Orange cracks</dt><dd>Cross lying flat. Both ends need support.</dd>
+                <dt>Round switch</dt><dd>Touch to activate.</dd>
+                <dt>X switch</dt><dd>Stand upright to activate.</dd>
+                <dt>Striped bridge</dt><dd>Use its switch to toggle it.</dd>
+                <dt>Twin bars</dt><dd>Stand upright to split. Move the red cube. Meet side by side to merge.</dd>
+              </dl>
+            </section>
+            <section>
+              <h3>Buttons</h3>
+              <dl>
+                <dt><kbd>Levels</kbd></dt><dd>Choose a level.</dd>
+                <dt><kbd>Reset View</kbd></dt><dd>Recenter the camera.</dd>
+                <dt><kbd>Reset Block</kbd></dt><dd>Restart this level.</dd>
+                <dt><kbd>Swap</kbd></dt><dd>Switch cubes when split.</dd>
+              </dl>
+            </section>
+            <section>
+              <h3>Settings</h3>
+              <dl>
+                <dt><kbd>Eco</kbd></dt><dd>Low-power graphics. Renders at lower resolution on sharp screens, turns off shadows and effects, and stops the animated background to save battery. Your choice is remembered.</dd>
+                <dt><kbd>Swipe</kbd></dt><dd>Phones only. Off by default. Your choice is remembered.</dd>
+                <dt><kbd>Sound</kbd></dt><dd>Off by default. Tap to turn on. Your choice is remembered. The iPhone ring/silent switch also mutes sound.</dd>
+              </dl>
+            </section>
+            <div class="help-reset"><button id="clear">Reset level progress</button></div>
+          </div>
         </dialog>
       </fieldset>
       <fieldset id="controls" aria-label="Block controls" disabled>
