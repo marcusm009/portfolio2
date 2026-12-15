@@ -394,8 +394,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         nav.cancel();
         resetCode();
         gesture.cancel();
-        if (active) help.before(soundButton);
-        else document.getElementById('unlock')!.before(soundButton);
         sound.ambient(active);
         if (!active) hints.close();
         canvas.tabIndex = active ? 0 : -1;

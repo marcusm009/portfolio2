@@ -152,6 +152,11 @@ test('caps align with the leftmost About button in every menu state', async ({ p
             if (cap === 'top') expect(box!.y + box!.height).toBeLessThan(about.y);
             else expect(box!.y).toBeGreaterThan(about.y + about.height);
         }
-        await expect(page.locator('#jump button:visible')).toHaveCount(state === 'locked' ? 6 : state === 'both' ? 8 : 7);
+        await expect(page.locator('#sound')).toBeHidden();
+        await expect(page.locator('#jump button:visible')).toHaveCount(state === 'locked' ? 5 : state === 'both' ? 7 : 6);
+        const play = (await page.locator('#unlock').boundingBox())!;
+        const start = state === 'both' || state === 'bottom' ? 'projects' : 'about';
+        expect(play.x).toBeCloseTo((await button(start).boundingBox())!.x, 0);
+        expect(play.x + play.width).toBeCloseTo(previous.x + previous.width, 0);
     }
 });

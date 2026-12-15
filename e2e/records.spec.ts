@@ -71,6 +71,8 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     await page.click('#pause');
     await page.click('#levels');
     const first = page.locator('#grid button').first();
+    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 1 of 10');
+    await expect(page.locator('#bests .earned')).toHaveText(['1']);
     await expect(first).toContainText('Best 3');
     await expect(first).toHaveAccessibleName(/Best 3/);
     await first.click();
@@ -89,6 +91,7 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     expect(await saved()).toBe('{}');
     await page.click('#pause');
     await page.click('#levels');
+    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 0 of 10');
     await expect(first).not.toContainText('Best');
 });
 
@@ -124,4 +127,24 @@ test('replay improves a best without moving Continue, which starts a fresh visit
     await resume.click();
     await dismissIntro(page, 6);
     await expect(counters).toHaveText('Moves 0 · Attempts 1');
+});
+
+test('personal best tiles follow saved scores independently of unlocked levels', async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('portfolio-levels-v1', '10');
+        if (!localStorage.getItem('portfolio-records-v1')) localStorage.setItem('portfolio-records-v1', '{"2":4,"9":14}');
+    });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openHome(page);
+    await page.click('#unlock');
+    const tiles = page.locator('#bests .earned');
+    await expect(tiles).toHaveText(['3', '10']);
+    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 2 of 10');
+    await page.evaluate(() => localStorage.setItem('portfolio-records-v1',
+        JSON.stringify(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 10])))));
+    await openHome(page);
+    await page.click('#unlock');
+    await expect(page.locator('#bests strong')).toHaveText('Full set! All 10 personal bests');
+    await expect(tiles).toHaveCount(10);
+    expect(await tiles.evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
 });

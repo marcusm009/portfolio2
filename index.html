@@ -35,7 +35,6 @@
           <button data-face="resume">Résumé</button>
           <button data-face="contact">Contact</button>
           <button hidden data-face="bottom">Bottom</button>
-          <button id="sound" aria-pressed="false">Sound off</button>
           <button id="unlock">Play</button>
         </div>
       </div>
@@ -44,6 +43,7 @@
       <div id="explored" role="status"></div>
       <fieldset id="view" aria-label="Play controls" disabled>
         <button id="pause" aria-haspopup="dialog" aria-controls="pause-menu">Pause</button>
+        <button id="sound" aria-pressed="false">Sound off</button>
         <button id="help" aria-label="Help" aria-haspopup="dialog" aria-controls="hints" aria-expanded="false">?</button>
         <dialog id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <small id="pause-level"></small>
@@ -112,7 +112,7 @@
               <dl>
                 <dt><kbd>Graphics</kbd></dt><dd>Switch between High (default) and Low. Low saves battery by reducing resolution on sharp screens and turning off shadows, effects and tile highlights. Your choice is remembered.</dd>
                 <dt><kbd>Swipe</kbd></dt><dd>Phones only. Off by default. Your choice is remembered.</dd>
-                <dt><kbd>Sound</kbd></dt><dd>Between Pause and ?. Off by default. Tap to turn on. Your choice is remembered. The iPhone ring/silent switch also mutes sound.</dd>
+                <dt><kbd>Sound</kbd></dt><dd>In Play, between Pause and ?. Off by default. Tap to turn on. Your choice is remembered. The iPhone ring/silent switch also mutes sound.</dd>
               </dl>
             </section>
             <div class="help-reset"><button id="clear">Reset level progress and personal records</button></div>
@@ -138,6 +138,10 @@
         <div>
           <button id="close-levels">Close</button>
           <h2 id="catalog-title">Levels</h2>
+          <div id="bests">
+            <strong></strong>
+            <div aria-hidden="true"></div>
+          </div>
           <button id="continue" hidden></button>
           <div id="grid"></div>
         </div>

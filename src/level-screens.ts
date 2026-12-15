@@ -7,6 +7,7 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
     const intro = document.getElementById('intro')!;
     const catalog = document.getElementById('catalog')!;
     const resume = document.getElementById('continue')!;
+    const bests = document.getElementById('bests')!;
     const grid = document.getElementById('grid')!;
     const canvas = document.getElementById('renderCanvas')!;
     const play = document.querySelectorAll<HTMLElement>('#stage, #view, #controls');
@@ -52,11 +53,22 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
             resume.hidden = !label;
             resume.textContent = label;
             resume.onclick = label ? () => { sound('select'); load(index); } : null;
+            const scores = levels.map((_, i) => best(i));
+            const count = scores.filter(Boolean).length;
+            bests.querySelector('strong')!.textContent = count === levels.length
+                ? 'Full set! All ' + count + ' personal bests'
+                : `Personal bests · ${count} of ${levels.length}`;
+            bests.querySelector('div')!.replaceChildren(...scores.map((moves, i) => {
+                const tile = document.createElement('span');
+                tile.textContent = String(i + 1);
+                tile.classList.toggle('earned', !!moves);
+                return tile;
+            }));
             grid.replaceChildren(...levels.map(({ name }, index) => {
                 const button = document.createElement('button');
                 const status = levelStatus(index, cleared);
                 button.disabled = status === 'locked';
-                const moves = best(index);
+                const moves = scores[index];
                 const label = moves ? `Best ${moves}` : '';
                 button.setAttribute('aria-label', `Level ${index + 1}, ${name}, ${label ? label + ', ' : ''}${status}`);
                 if (current === index) button.setAttribute('aria-current', 'true');

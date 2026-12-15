@@ -68,7 +68,7 @@ test('About header fits the viewport with usable controls', async ({ page, isMob
     if (isMobile) expect(await heading.innerText()).toMatch(/Marcus Mills\s+Software Engineer/);
     await expect(page.locator('#jump')).not.toContainText(/Beat Level|unlock/i);
     const controls = page.locator('#jump button:visible');
-    await expect(controls).toHaveCount(6);
+    await expect(controls).toHaveText(['About', 'Projects', 'Résumé', 'Contact', 'Play']);
     for (const control of await controls.all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
         const box = (await control.boundingBox())!;
