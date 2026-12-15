@@ -133,7 +133,7 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     await dismissIntro(page);
     await page.click('#pause');
     await page.click('#levels');
-    await expect(page.locator('#grid button:disabled')).toHaveCount(9);
+    await expect(page.locator('#grid button:disabled')).toHaveCount(14);
     await expect(page.locator('#continue')).toBeHidden();
     await reload(page);
     await caps(0);
@@ -227,7 +227,7 @@ test('intro consumes a roll key, catalog protects the board and selection replay
         await page.click('#pause');
         await levels.click();
         await expect(page.locator('#continue')).toBeHidden();
-        await expect(grid.locator('button')).toHaveCount(10);
+        await expect(grid.locator('button')).toHaveCount(15);
         const current = grid.getByRole('button', { name: 'Level 1, First Steps, available' });
         await expect(current).toHaveAttribute('aria-current', 'true');
         await expect(current).toBeFocused();
@@ -264,7 +264,7 @@ test('Continue returns from replay to the first uncleared level', async ({ page,
     await page.click('#levels');
     const grid = page.locator('#grid');
     await expect(grid.locator('[aria-current]')).toHaveAccessibleName('Level 6, Twins, available');
-    await expect(grid.locator('button:disabled')).toHaveCount(4);
+    await expect(grid.locator('button:disabled')).toHaveCount(9);
     await activate(grid.locator('button').first(), isMobile);
     await dismissIntro(page);
     await page.click('#pause');

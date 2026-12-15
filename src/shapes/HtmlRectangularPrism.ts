@@ -24,11 +24,11 @@ export class HtmlRectangularPrism {
     private readonly now: () => number;
 
     private phase: Phase = 'ready';
-    private readonly onChange: (phase: Phase) => void;
+    private readonly onChange: (phase: Phase, message?: string) => void;
 
     private readonly cue: (cue: TileCue) => void;
 
-    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
+    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase, message?: string) => void,
         cue: (cue: TileCue) => void, onView: (index: number, camera: B.Vector3) => void,
         now = () => performance.now()) {
         this.now = now;
@@ -107,9 +107,9 @@ export class HtmlRectangularPrism {
             if (progress < 1) return;
             this.roll = undefined;
             const split = this.split;
-            const { state, fall, cues } = step(grid.level,this.state,this.direction);
+            const { state, fall, cues, fired } = step(grid.level,this.state,this.direction);
             this.state = state;
-            grid.sync(state);
+            grid.sync(state, false, fired);
             cues.forEach(this.cue);
             if (split !== this.split) {
                 this.paintCubes();
@@ -145,7 +145,8 @@ export class HtmlRectangularPrism {
                     this.falling.body.setLinearVelocity(result.direction.scale(speed * .5));
                 }
             } else {
-                this.setPhase('ready');
+                const message = fired.map(id => `Bridge ${id} ${state.open[id] ? 'opened' : 'closed'}`).join(' · ');
+                this.setPhase('ready', message);
             }
         });
     }
@@ -156,9 +157,9 @@ export class HtmlRectangularPrism {
         return face.getDirection(new B.Vector3(0, 0, -1));
     }
 
-    private setPhase(phase: Phase) {
+    private setPhase(phase: Phase, ...feedback: [string?]) {
         this.phase = phase;
-        this.onChange(phase);
+        this.onChange(phase, ...feedback);
     }
 
     drop() {

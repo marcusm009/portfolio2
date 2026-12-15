@@ -63,8 +63,8 @@ it('unlocks the same levels as consecutive wins from any saved progress', () => 
     }
 });
 
-it('names all ten stages and marks the progress boundary', () => {
-    expect(new Set(levels.map(level => level.name.trim()).filter(Boolean)).size).toBe(10);
+it('names all fifteen stages and marks the progress boundary', () => {
+    expect(new Set(levels.map(level => level.name.trim()).filter(Boolean)).size).toBe(15);
     expect([0,1,2].map(i => levelStatus(i,1))).toEqual(['cleared','available','locked']);
-    expect(levels.every((_,i) => levelStatus(i,10) === 'cleared')).toBe(true);
+    expect(levels.every((_,i) => levelStatus(i,15) === 'cleared')).toBe(true);
 });

@@ -66,23 +66,24 @@ test('goal locks rolls, sinks the prism and accepts reset during and after desce
     await waitForBlock(page);
 });
 
-test('reduced motion clears all ten boards and returns to the cleared catalog', async ({ page }) => {
+test('reduced motion clears all fifteen boards and returns to the cleared catalog', async ({ page }) => {
     test.setTimeout(150_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
     await page.click('#unlock');
     const paths = ['dwd', 'dwwdwwdd', 'dwddsd', 'dddd', 'ddwwssdd', 'ddddsssad',
-        'wwssddddww', 'ddwwddssss', 'ddddaas d ssd', 'ddddaas ddd ssddd'];
+        'wwssddddww', 'ddwwddssss', 'ddddaas d ssd', 'ddddaas ddd ssddd',
+        'dddaww', 'aaddwwssdd', 'ddddwaaasaaww', 'ddddswaaw ddd wwddd', 'aaddwwssddwwssaaaassdddd'];
     for (const [index, path] of paths.entries()) {
         await dismissIntro(page, index + 1);
         await solve(page, path);
         const message = index === 0 ? 'Top unlocked!' : index === 1 ? 'Bottom unlocked!'
-            : index === 9 ? 'All clear!' : 'Next level unlocked';
+            : index === 14 ? 'All clear!' : 'Next level unlocked';
         await expect(page.locator('#feedback')).toHaveText(`Level ${index + 1} complete · ${message}`);
         await expect(page.locator('.face:not([hidden])')).toHaveCount(0, { timeout: 600 });
     }
     await expect(page.locator('#catalog')).toBeVisible();
-    await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(10);
+    await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(15);
     await page.keyboard.press('Escape');
     await waitForBlock(page);
 });
