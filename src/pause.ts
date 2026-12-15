@@ -1,0 +1,47 @@
+export function pauseMenu(canOpen: () => boolean, changed: (paused: boolean) => void, options: AddEventListenerOptions) {
+    const menu = document.querySelector<HTMLDialogElement>('#pause-menu')!;
+    const button = document.getElementById('pause')!;
+    const resume = document.getElementById('resume-game')!;
+    let started = 0;
+    let pausedMs = 0;
+
+    function open() {
+        if (!canOpen()) return;
+        started = performance.now();
+        menu.showModal();
+        resume.focus();
+        changed(true);
+    }
+    function close() {
+        if (!menu.open) return;
+        pausedMs += performance.now() - started;
+        menu.close();
+        button.focus({ preventScroll: true });
+        changed(false);
+    }
+    button.addEventListener('click', open, options);
+    resume.addEventListener('click', close, options);
+    menu.addEventListener('cancel', event => {
+        event.preventDefault();
+        close();
+    }, options);
+    window.addEventListener('keydown', event => {
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (menu.open && event.key === 'Tab') {
+            const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not([hidden]):enabled'));
+            const index = items.indexOf(document.activeElement as HTMLButtonElement);
+            event.preventDefault();
+            items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+        } else if ((event.key === 'Escape' || event.key.toLowerCase() === 'p') && (menu.open || canOpen())) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!event.repeat) menu.open ? close() : open();
+        }
+    }, { ...options, capture: true });
+    options.signal?.addEventListener('abort', close, { once: true });
+    return {
+        close,
+        get paused() { return menu.open; },
+        now: () => (menu.open ? started : performance.now()) - pausedMs,
+    };
+}

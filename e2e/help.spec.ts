@@ -13,7 +13,7 @@ test('help fits the screen and keeps Close available throughout the guide', asyn
     await expect(help.locator('h3')).toHaveText([
         'Reading', 'Play on desktop', 'Play on phones', 'Goal & tiles', 'Buttons', 'Settings',
     ]);
-    await expect(help).toContainText('Low-power graphics. Renders at lower resolution on sharp screens, turns off shadows and effects, and stops the animated background to save battery. Your choice is remembered.');
+    await expect(help).toContainText('Switch between High (default) and Low. Low saves battery by reducing resolution on sharp screens and turning off shadows, effects and tile highlights. Your choice is remembered.');
     const sizes = [page.viewportSize()!];
     if (isMobile) sizes.push({ width: 360, height: 640 }, { width: 412, height: 838 });
     for (const size of sizes) {

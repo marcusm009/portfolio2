@@ -124,6 +124,7 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     await activate(page.locator('#clear'), isMobile);
     await caps(0);
     await dismissIntro(page);
+    await page.click('#pause');
     await page.click('#levels');
     await expect(page.locator('#grid button:disabled')).toHaveCount(9);
     await expect(page.locator('#continue')).toBeHidden();
@@ -131,6 +132,7 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     await caps(0);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page);
+    await page.click('#pause');
     await page.click('#levels');
     await expect(page.locator('#continue')).toBeHidden();
 });
@@ -155,6 +157,7 @@ test('face navigation, board and help return keyboard focus', async ({ page }) =
     await expect(page.locator('#dismiss')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('#help')).toBeFocused();
+    await page.click('#pause');
     await page.locator('#reset').press('Space');
     await expect(page.locator('#feedback')).toHaveText('Block reset');
 });
@@ -214,6 +217,7 @@ test('intro consumes a roll key, catalog protects the board and selection replay
     const levels = page.locator('#levels');
     const grid = page.locator('#grid');
     for (const action of ['Close', 'Escape', 'outside', 'choose']) {
+        await page.click('#pause');
         await levels.click();
         await expect(page.locator('#continue')).toBeHidden();
         await expect(grid.locator('button')).toHaveCount(10);
@@ -233,9 +237,10 @@ test('intro consumes a roll key, catalog protects the board and selection replay
             if (action === 'Close') await page.click('#close-levels');
             if (action === 'Escape') await page.keyboard.press('Escape');
             if (action === 'outside') await page.locator('#catalog').click({ position: { x: 4, y: 4 } });
-            await expect(levels).toBeFocused();
+            await expect(page.locator('#pause')).toBeFocused();
         }
     }
+    await page.click('#pause');
     await levels.click();
     await grid.locator('button').first().click();
     await expect(intro).toBeFocused();
@@ -248,12 +253,14 @@ test('Continue returns from replay to the first uncleared level', async ({ page,
     await reload(page);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page, 6);
+    await page.click('#pause');
     await page.click('#levels');
     const grid = page.locator('#grid');
     await expect(grid.locator('[aria-current]')).toHaveAccessibleName('Level 6, Twins, available');
     await expect(grid.locator('button:disabled')).toHaveCount(4);
     await activate(grid.locator('button').first(), isMobile);
     await dismissIntro(page);
+    await page.click('#pause');
     await page.click('#levels');
     const resume = page.getByRole('button', { name: 'Continue — Level 6 · Twins', exact: true });
     await expect(resume).toBeFocused();

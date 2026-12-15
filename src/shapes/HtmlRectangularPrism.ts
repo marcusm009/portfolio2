@@ -21,6 +21,7 @@ export class HtmlRectangularPrism {
     private moving!: B.Mesh;
     private elapsed = 0;
     private dropStart = 0;
+    private readonly now: () => number;
 
     private phase: Phase = 'ready';
     private readonly onChange: (phase: Phase) => void;
@@ -28,7 +29,9 @@ export class HtmlRectangularPrism {
     private readonly cue: (cue: TileCue) => void;
 
     constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase) => void,
-        cue: (cue: TileCue) => void, onView: (index: number, camera: B.Vector3) => void) {
+        cue: (cue: TileCue) => void, onView: (index: number, camera: B.Vector3) => void,
+        now = () => performance.now()) {
+        this.now = now;
         this.cue = cue;
         this.onChange = onChange;
         this.grid = grid;
@@ -87,7 +90,7 @@ export class HtmlRectangularPrism {
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         scene.onBeforeAnimationsObservable.add(() => {
             if (this.phase === 'dropping') {
-                const drop = goalDrop(performance.now() - this.dropStart, reduced.matches);
+                const drop = goalDrop(this.now() - this.dropStart, reduced.matches);
                 mesh.position.y = drop.y;
                 mesh.setEnabled(drop.visible);
                 if (drop.complete) this.setPhase('complete');
@@ -159,7 +162,7 @@ export class HtmlRectangularPrism {
     }
 
     drop() {
-        this.dropStart = performance.now();
+        this.dropStart = this.now();
         // Clip only the prism frame. The goal ring stays on the board.
         this.colors[0].clipPlane = new Plane(0, -1, 0, 0);
         this.setPhase('dropping');

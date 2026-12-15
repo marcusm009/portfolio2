@@ -110,6 +110,7 @@ export async function dismissIntro(page: Page, number = 1) {
 }
 
 export async function chooseLevel(page: Page, number: number) {
+    await page.click('#pause');
     await page.click('#levels');
     await page.locator('#grid button').nth(number - 1).click();
     await dismissIntro(page, number);

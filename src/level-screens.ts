@@ -6,7 +6,6 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
     options: AddEventListenerOptions, best: (index: number) => number | undefined) {
     const intro = document.getElementById('intro')!;
     const catalog = document.getElementById('catalog')!;
-    const opener = document.getElementById('levels')!;
     const resume = document.getElementById('continue')!;
     const grid = document.getElementById('grid')!;
     const canvas = document.getElementById('renderCanvas')!;
@@ -21,7 +20,7 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
     }
     function close() {
         if (!catalog.hidden) sound('close');
-        const target = catalog.hidden ? canvas : opener;
+        const target = catalog.hidden ? canvas : document.getElementById('pause')!;
         show();
         target.focus({ preventScroll: true });
     }
@@ -31,7 +30,7 @@ export function levelScreens(load: (index: number) => void, sound: (cue: Cue) =>
         const target = resume.hidden ? grid.querySelector<HTMLElement>('[aria-current]')! : resume;
         target.focus();
     }
-    opener.addEventListener('click', open, options);
+
     catalog.addEventListener('click', event => {
         if (event.target === catalog || event.target === document.getElementById('close-levels')) close();
     }, options);

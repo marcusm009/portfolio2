@@ -96,6 +96,8 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
     let context: AudioContext | undefined;
     let audio: ReturnType<typeof mixer> | undefined;
     function render() {
+        button.removeAttribute('aria-label');
+        button.disabled = !window.AudioContext;
         button.textContent = enabled ? 'Sound on' : 'Sound off';
         button.setAttribute('aria-pressed', String(enabled));
     }
@@ -121,7 +123,6 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
         audio = context = undefined;
     }
     render();
-    button.disabled = !window.AudioContext;
     button.addEventListener('click', () => {
         enabled = !enabled;
         settings.saveSound(enabled);
@@ -138,7 +139,7 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
         if (event.target instanceof Element && event.target.closest('#quality,#help,#sound,#dismiss,#clear,#home')) play('tap');
     }, options);
     options.signal?.addEventListener('abort', close, { once: true });
-    return Object.assign(play, { ambient(active: boolean) {
+    return Object.assign(play, { render, ambient(active: boolean) {
         playing = active;
         audio?.ambient(active);
     } });

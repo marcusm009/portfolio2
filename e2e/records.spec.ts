@@ -38,6 +38,7 @@ test('only landed rolls count across falls, resets, blocked inputs and swaps', a
     await expect(counters).toHaveText('Moves 1 · Attempts 1');
     await roll(page, 's');
     await expect(counters).toHaveText('Moves 0 · Attempts 2');
+    await page.click('#pause');
     await page.click('#reset');
     await expect(counters).toHaveText('Moves 0 · Attempts 3');
     await chooseLevel(page, 6);
@@ -58,6 +59,7 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     await page.click('#unlock');
     await dismissIntro(page);
     await roll(page, 'd');
+    await page.click('#pause');
     await page.click('#reset');
     await roll(page, 'dw');
     await page.keyboard.press('d');
@@ -66,6 +68,7 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     await expect(result).toBeVisible();
     expect(await saved()).toBe('{"0":3}');
     await dismissIntro(page, 2);
+    await page.click('#pause');
     await page.click('#levels');
     const first = page.locator('#grid button').first();
     await expect(first).toContainText('Best 3');
@@ -77,12 +80,14 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     await expect(result).toHaveText('Cleared in 5 moves (best 3)');
     expect(await saved()).toBe('{"0":3}');
     await dismissIntro(page, 2);
+    await page.click('#pause');
     await page.click('#reset');
     await page.click('#help');
     await page.click('#clear');
     await dismissIntro(page);
     await expect(page.locator('#counters')).toHaveText('Moves 0 · Attempts 1');
     expect(await saved()).toBe('{}');
+    await page.click('#pause');
     await page.click('#levels');
     await expect(first).not.toContainText('Best');
 });
@@ -103,8 +108,10 @@ test('replay improves a best without moving Continue, which starts a fresh visit
     await page.keyboard.press('d');
     await expect(page.locator('#result')).toHaveText('New best! 3 moves');
     await dismissIntro(page, 2);
+    await page.click('#pause');
     await page.click('#reset');
     await expect(counters).toHaveText('Moves 0 · Attempts 2');
+    await page.click('#pause');
     await page.click('#levels');
     const resume = page.locator('#continue');
     await expect(resume).toHaveText('Continue — Level 6 · Twins');

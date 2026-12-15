@@ -5,16 +5,16 @@ test('Play keeps the toolbar in order and at least 24px from the arrows', async 
     await openHome(page);
     await page.click('#unlock');
     await dismissIntro(page);
-    await expect(page.locator('#reset')).toBeVisible();
+    await expect(page.locator('#pause')).toBeVisible();
     for (const [width, height] of isMobile ? [[412,838], [360,640], [375,667], [838,412]] : [[1440,900]]) {
         await page.setViewportSize({ width, height });
         const boxes = await page.locator('#view > button:visible, #controls button:visible, #jump button:visible')
             .evaluateAll(nodes => nodes.map(node => ({ id: node.id, ...node.getBoundingClientRect().toJSON() })));
-        const reset = boxes.find(b => b.id === 'reset')!;
-        await expect(page.locator('#view > button')).toHaveText(['Levels','Swipe off','Reset Block','Eco','?']);
+        const sound = boxes.find(b => b.id === 'sound')!;
+        await expect(page.locator('#view > button')).toHaveText(['Pause','Sound off','?']);
         await expect(page.locator('#explored')).toBeVisible({ visible: !isMobile });
-        if (width < height) expect(new Set(boxes.filter(b => ['levels','swipe','reset','quality','help'].includes(b.id)).map(b => b.top)).size).toBe(1);
-        expect(boxes.some(b => b.id === 'swipe')).toBe(isMobile);
+        if (width < height) expect(new Set(boxes.filter(b => ['pause','sound','help'].includes(b.id)).map(b => b.top)).size).toBe(1);
+        expect(boxes.some(b => b.id === 'swipe')).toBe(false);
         const [up, left, down] = ['w','a','s'].map(id => boxes.find(b => b.id === id)!);
         expect(down.left - left.right).toBe(isMobile ? 10 : 8);
         expect(down.top - up.bottom).toBe(isMobile ? 10 : 8);
@@ -30,7 +30,7 @@ test('Play keeps the toolbar in order and at least 24px from the arrows', async 
                 expect(Math.max(other.left - b.right, b.left - other.right,
                     other.top - b.bottom, b.top - other.bottom)).toBeGreaterThanOrEqual(0);
             }
-            if (['w','a','s','d'].includes(b.id)) expect(b.top - reset.bottom).toBeGreaterThanOrEqual(24);
+            if (['w','a','s','d'].includes(b.id)) expect(b.top - sound.bottom).toBeGreaterThanOrEqual(24);
         }
     }
 });
@@ -42,6 +42,11 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await page.tap('#unlock');
     await dismissIntro(page);
     const toggle = page.locator('#swipe');
+    async function toggleSwipe() {
+        await page.click('#pause');
+        await toggle.click();
+        await page.click('#resume-game');
+    }
     // Swipe is initialized before the transition to Play enables the controls.
     await expect(toggle).toBeEnabled();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -53,6 +58,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     // Keep touch coverage before the first drag. After dragging, activate
     // resets independently of Chromium synthesizing a click from a tap.
     async function resetBlock(expected: string[], tap = false) {
+        await page.click('#pause');
         const reset = page.locator('#reset');
         if (tap) await reset.tap();
         else await reset.click();
@@ -62,7 +68,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     }
     for (const rotated of [false, true]) {
         if (rotated) {
-            await toggle.click();
+            await toggleSwipe();
             if (page.context().browser()?.browserType().name() === 'webkit') {
                 // Synthetic touch events do not generate Babylon pointer events.
                 await page.mouse.move(290, 290);
@@ -76,7 +82,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
             });
             expect(await projection()).not.toEqual(home);
         }
-        await toggle.click();
+        await toggleSwipe();
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
         await waitForRender(page);
         const locked = await projection();
@@ -92,7 +98,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
                 return changed;
             };
         });
-        for (const control of [toggle, page.locator('#d')]) {
+        for (const control of [page.locator('#sound'), page.locator('#d')]) {
             const { x, y } = (await control.boundingBox())!;
             await drag(page, 0, -125, false, { x: x + 28, y: y + 28 });
             await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -118,12 +124,12 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
         await drag(page, right[0], right[1]);
         await expect(page.locator('#feedback')).toContainText('Level 1 complete', { timeout: 3000 });
         await resetBlock(locked);
-        if (rotated) await toggle.click();
+        if (rotated) await toggleSwipe();
         await waitForBlock(page);
         await expect.poll(projection, { timeout: 5000 }).toEqual(home);
     }
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
-    await toggle.click();
+    await toggleSwipe();
     await page.reload();
     await expectReading(page, 'about');
     await drag(page, -160, 0);
@@ -133,6 +139,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await page.locator('#unlock').click();
     await dismissIntro(page, 2);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    await page.click('#pause');
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });
@@ -144,7 +151,9 @@ for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
         await openHome(page);
         await page.click('#unlock');
         await dismissIntro(page);
+        await page.tap('#pause');
         await page.tap('#swipe');
+        await page.tap('#resume-game');
         if (surface === 'wide landscape') await page.setViewportSize({ width: 852, height: 393 });
         await waitForRender(page);
         const stage = (await page.locator('#stage').boundingBox())!;

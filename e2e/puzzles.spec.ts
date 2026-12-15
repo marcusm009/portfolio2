@@ -25,12 +25,14 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await expect(feedback).toHaveText('Off the edge · Block reset');
     await chooseLevel(page, 4);
     await moves('d');
+    await page.click('#pause');
     await page.click('#reset');
     await moves('dddd', true);
     await expect(feedback).toHaveText('Level 4 complete');
     await chooseLevel(page, 6);
     await moves('dd');
     await expect(swap).toBeVisible();
+    await page.click('#pause');
     await page.click('#reset');
     await expect(swap).toBeHidden();
     await page.locator('#renderCanvas').focus();
