@@ -25,9 +25,9 @@ it('round trips only improvements per level and clears every score', () => {
 
 it('keeps valid entries only', () => {
     for (const raw of ['{', 'null', '[3]', 'true', '"3"']) expect(store(raw)().best(0)).toBeUndefined();
-    const scores = store('{"0":3,"1":-1,"2":0,"3":2.5,"4":"6","5":1e30,"-1":2,"10":3,"1.2":4}')();
+    const scores = store('{"0":3,"1":-1,"2":0,"3":2.5,"4":"6","5":1e30,"-1":2,"15":3,"1.2":4}')();
     expect(scores.best(0)).toBe(3);
-    for (const index of [1,2,3,4,5,-1,10,1.2]) expect(scores.best(index)).toBeUndefined();
+    for (const index of [1,2,3,4,5,-1,15,1.2]) expect(scores.best(index)).toBeUndefined();
 });
 
 it('keeps scores in memory when storage throws', () => {

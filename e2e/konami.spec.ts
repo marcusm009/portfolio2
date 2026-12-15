@@ -59,8 +59,8 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(available).toHaveCount(1);
         await input(true);
         await expect(page.locator('#feedback')).toContainText('All levels unlocked', { timeout: 2000 });
-        await expect(available).toHaveCount(10);
-        await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(10);
+        await expect(available).toHaveCount(15);
+        await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(15);
         const about = (await page.locator('[data-face=about]').boundingBox())!;
         for (const cap of [top, bottom]) {
             await expect(cap).toBeVisible();
@@ -76,8 +76,8 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(page.locator('#continue')).toBeHidden();
         await page.click('#close-levels');
         await expect(page.locator('#pause')).toBeFocused();
-        await expect(available).toHaveCount(10);
-        await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(10);
+        await expect(available).toHaveCount(15);
+        await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(15);
         for (const number of [2, 1]) {
             await chooseLevel(page, number);
             await expect(page.locator('#objective')).toContainText('Level ' + number);

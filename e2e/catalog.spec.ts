@@ -2,12 +2,12 @@ import { expect, test } from '@playwright/test';
 import { openHome } from './helpers';
 
 test('level cards stay readable after rotating a small phone', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '10'));
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
     await openHome(page);
     await page.click('#unlock');
     const catalog = page.locator('#catalog');
     await expect(catalog).toBeVisible();
-    for (const [width, height] of [[320, 568], [568, 320], [667, 375]]) {
+    for (const [width, height] of [[393, 852], [320, 568], [568, 320], [667, 375]]) {
         await page.setViewportSize({ width, height });
         expect(await catalog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
         expect(await catalog.locator('#grid button').evaluateAll(cards =>

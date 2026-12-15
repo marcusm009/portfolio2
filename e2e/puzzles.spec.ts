@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { dismissIntro, chooseLevel, openHome } from './helpers';
 
 test('break fragile floor, operate bridge and reunite cubes', async ({ page, isMobile }) => {
-    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1','10'));
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1','15'));
     await openHome(page);
     await page.click('#unlock');
     await expect(page.locator('#grid [aria-current]')).toBeFocused();
@@ -50,4 +50,17 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await expect(swap).toBeHidden();
     await moves('d', true);
     await expect(feedback).toHaveText('Level 6 complete');
+});
+
+test('ten saved clears resume at the first paired bridges', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '10'));
+    await openHome(page);
+    await page.click('#unlock');
+    await dismissIntro(page, 11);
+    await page.keyboard.press('d');
+    await expect(page.locator('#feedback')).toHaveText('Bridge A opened');
+    await page.keyboard.press('d');
+    await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
+    await page.keyboard.press('d');
+    await expect(page.locator('#feedback')).toHaveText('Bridge B opened');
 });

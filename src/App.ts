@@ -152,7 +152,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const hintsByLevel = ['Stand upright on the red ring','Stand upright on the red ring',
         'Cross cracks lying flat','Touch the circle to build a bridge','Stand on X to toggle the bridge',
         'Stand on twin bars to split','Touch the circle · Cross cracks flat','Stand on X · Avoid weak spots',
-        'Send a cube to the circle','Toggle the bridge · Rejoin to finish'];
+        'Send a cube to the circle','Toggle the bridge · Rejoin to finish',
+        'Match circles to bridges A and B', 'Open A · Stand on X for B',
+        'Avoid the B circle on your return', 'One circle for each cube', 'Open A · Toggle B · Reach C'];
     function refreshProgress() {
         showProgress(panels, cleared);
         screens.refresh(level, cleared);
@@ -164,7 +166,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const arrows = controls.querySelectorAll('button[data-roll]');
     const view = document.querySelector<HTMLFieldSetElement>('#view')!;
     const nav = navigatorFor(camera);
-    const defaultView = () => ({ ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius });
+    const defaultView = () => {
+        // A steeper view keeps the span behind the starting block visible.
+        if (level >= 10) return { ...home, beta: .36, radius: levels[level].radius };
+        return { ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius };
+    };
     const pause = pauseMenu(playing, paused => {
         resetCode();
         held.clear();
@@ -187,7 +193,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (audible) sound('unlock');
         return true;
     }
-    const update = (phase: Phase) => {
+    const update = (phase: Phase, message?: string) => {
         dropping = phase === 'dropping';
         counters.update(phase);
         if (phase === 'ready' && finished(level, box.state)) {
@@ -220,7 +226,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (!announcing) {
             feedbackUntil = Infinity;
             feedback.classList.remove('win');
-            feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
+            feedback.textContent = phase === 'ready'
+                ? message || (box.split ? 'Red cube moves · Space or Swap' : state.message)
+                : state.message;
         }
         if (phase === 'rolling') sound('roll');
         if (phase === 'falling') sound('fall');

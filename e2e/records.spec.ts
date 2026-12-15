@@ -22,7 +22,7 @@ async function checkLayout(page: Page) {
 }
 
 test('only landed rolls count across falls, resets, blocked inputs and swaps', async ({ page, isMobile }) => {
-    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '10'));
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
     await openHome(page);
     await page.click('#unlock');
     await page.locator('#grid button').first().click();
@@ -71,7 +71,7 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     await page.click('#pause');
     await page.click('#levels');
     const first = page.locator('#grid button').first();
-    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 1 of 10');
+    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 1 of 15');
     await expect(page.locator('#bests .earned')).toHaveText(['1']);
     await expect(first).toContainText('Best 3');
     await expect(first).toHaveAccessibleName(/Best 3/);
@@ -91,7 +91,7 @@ test('save on the winning roll, keep the best on replay and clear with progress'
     expect(await saved()).toBe('{}');
     await page.click('#pause');
     await page.click('#levels');
-    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 0 of 10');
+    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 0 of 15');
     await expect(first).not.toContainText('Best');
 });
 
@@ -131,7 +131,7 @@ test('replay improves a best without moving Continue, which starts a fresh visit
 
 test('personal best tiles follow saved scores independently of unlocked levels', async ({ page }) => {
     await page.addInitScript(() => {
-        localStorage.setItem('portfolio-levels-v1', '10');
+        localStorage.setItem('portfolio-levels-v1', '15');
         if (!localStorage.getItem('portfolio-records-v1')) localStorage.setItem('portfolio-records-v1', '{"2":4,"9":14}');
     });
     await page.setViewportSize({ width: 320, height: 568 });
@@ -139,12 +139,12 @@ test('personal best tiles follow saved scores independently of unlocked levels',
     await page.click('#unlock');
     const tiles = page.locator('#bests .earned');
     await expect(tiles).toHaveText(['3', '10']);
-    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 2 of 10');
+    await expect(page.locator('#bests strong')).toHaveText('Personal bests · 2 of 15');
     await page.evaluate(() => localStorage.setItem('portfolio-records-v1',
-        JSON.stringify(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 10])))));
+        JSON.stringify(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i, 10])))));
     await openHome(page);
     await page.click('#unlock');
-    await expect(page.locator('#bests strong')).toHaveText('Full set! All 10 personal bests');
-    await expect(tiles).toHaveCount(10);
+    await expect(page.locator('#bests strong')).toHaveText('Full set! All 15 personal bests');
+    await expect(tiles).toHaveCount(15);
     expect(await tiles.evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
 });

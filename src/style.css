@@ -483,3 +483,34 @@ main > h1 { position: relative; z-index: 3; background: black; }
   #pause-title { font-size: 24px; margin: 0; }
   #pause-menu:has(#swipe:not([hidden])) :is(#quality, #swipe) { grid-column: auto; }
 }
+
+@media (max-width: 849px) {
+  #bests > div { display: grid; grid-template-columns: repeat(5, 1fr); }
+  #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #grid button { padding: 3px; min-height: 68px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #catalog { inset: 0; z-index: 5; padding: 6px 12px; }
+  #catalog h2 { font-size: 22px; margin: 0; }
+  #bests { margin-bottom: 6px; }
+  #bests > div { display: flex; margin-top: 3px; }
+  #grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  #grid button { min-height: 54px; padding: 2px; font-size: 12px; }
+  #grid b { font-size: 15px; }
+}
+
+/* Leave enough room for the board between the face picker and the D-pad. */
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 600px) {
+  .scene[data-view=play] #stage { left: 148px; }
+  .scene[data-view=play] #jump {
+    width: 136px;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(3, 44px);
+  }
+  .scene[data-view=play] #jump [data-face] { grid-area: auto !important; }
+  .scene[data-view=play] #unlock { display: none; }
+  #level-info, #feedback { width: 136px; max-width: 136px; font-size: 12px; box-sizing: border-box; }
+  #level-info { top: 144px; }
+  #feedback { top: 8px; left: 150px; width: calc(100% - 330px); max-width: none; }
+  #intro { left: 148px; }
+}
