@@ -20,3 +20,12 @@ it('expires after three seconds between inputs', () => {
     expect(run([up, up, ...tail], 2500).matched).toBe(true);
     expect(run([up, up, ...tail], 2501).matched).toBe(false);
 });
+
+it('requires two actual resets after the directions for the screen alternative', () => {
+    const directions = [up, up, ...tail.slice(0, 6)];
+    expect(run([...directions, 'reset', 'reset']).matched).toBe(true);
+    for (const suffix of [['b','b'], ['reset','a'], ['b','reset'], ['reset']]) {
+        expect(run([...directions, ...suffix]).matched).toBe(false);
+    }
+    expect(run(['reset','reset']).matched).toBe(false);
+});

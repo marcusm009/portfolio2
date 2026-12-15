@@ -1,3 +1,4 @@
+import { autoSnap } from './auto-snap';
 import { resumeState } from './continue';
 import { recordHud } from './record-hud';
 import { levelScreens } from './level-screens';
@@ -160,6 +161,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const arrows = controls.querySelectorAll('button[data-roll]');
     const view = document.querySelector<HTMLFieldSetElement>('#view')!;
     const nav = navigatorFor(camera);
+    const defaultView = () => ({ ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius });
+    const snap = autoSnap(camera, defaultView, () => performance.now());
+    let dropping = false;
     let timer: number | undefined;
     let highlights = false;
     let settled: BABYLON.Vector3 | undefined = new BABYLON.Vector3(0, 1, 0);
@@ -173,6 +177,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     const update = (phase: Phase) => {
+        dropping = phase === 'dropping';
         counters.update(phase);
         if (phase === 'ready' && finished(level, box.state)) {
             box.drop();
@@ -198,7 +203,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         const state = hud(phase);
         swap.hidden = !box.split;
         swap.disabled = !state.canRoll;
-        nav.cancel();
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
         window.clearTimeout(timer);
         feedback.classList.remove('win');
@@ -235,10 +239,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const toggle = document.getElementById('swipe')!;
     let swiping = settings.swipe;
     const locked = () => phone.matches && swiping;
+    function stopInertia() {
+        camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+    }
     function cameraInput(reading: boolean) {
         if (reading || screens.active || locked() || !tour.playing) {
             camera.detachControl();
-            camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+            stopInertia();
         } else {
             camera.attachControl(false);
         }
@@ -251,13 +258,47 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         showCount();
     });
     const canvas = scene.getEngine().getRenderingCanvas()!;
-    for (const event of ['pointerdown', 'wheel']) canvas.addEventListener(event, nav.cancel, options);
-    canvas.addEventListener('keydown', event => {
-        if (event.key.startsWith('Arrow')) nav.cancel();
+    // Count from release, including Babylon's inertia in the quiet period.
+    const held = new Set<number | string>();
+    function interact() {
+        nav.cancel();
+        snap.interact();
+    }
+    function release(input: number | string) {
+        if (held.delete(input)) snap.interact();
+    }
+    canvas.addEventListener('pointerdown', event => {
+        if (locked() || !tour.playing) return;
+        held.add(event.pointerId);
+        interact();
     }, options);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+        window.addEventListener(type, event => release(event.pointerId), { ...options, capture: true });
+    }
+    canvas.addEventListener('wheel', () => {
+        if (!locked() && tour.playing) interact();
+    }, options);
+    canvas.addEventListener('keydown', event => {
+        if (!locked() && event.key.startsWith('Arrow')) {
+            held.add(event.key);
+            interact();
+        }
+    }, options);
+    window.addEventListener('keyup', event => release(event.key), options);
+    window.addEventListener('blur', () => held.forEach(release), options);
+    canvas.addEventListener('blur', () => {
+        for (const key of held) if (typeof key === 'string') release(key);
+    }, options);
+    if (navigator.webdriver) {
+        Object.defineProperty(window, '__camera', { configurable: true, get: () => ({
+            alpha: camera.alpha, beta: camera.beta, radius: camera.radius,
+            phase: snap.phase, due: snap.due, target: defaultView(),
+        }) });
+    }
     const focus = () => {
-        camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-        nav.focus({ ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius });
+        stopInertia();
+        snap.clear();
+        nav.focus(defaultView());
         if (locked()) nav.advance(0, true);
     };
     const help = document.getElementById('help')!;
@@ -271,6 +312,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }, options, counters.best);
     refreshProgress();
     const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
+        held.clear();
+        snap.clear();
         nav.cancel();
         sequence = initial;
         gesture.cancel();
@@ -287,7 +330,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             screens.hide();
             reader.close();
             camera.detachControl();
-            camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+            stopInertia();
             box.reset();
             window.clearTimeout(timer);
             feedback.textContent = '';
@@ -301,7 +344,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         toggle.setAttribute('aria-pressed', String(swiping));
         canvas.setAttribute('aria-label', locked() ? 'Camera locked. Swipe or use WASD to roll' : orbitLabel);
         if (tour.playing) {
-            nav.cancel();
+            if (locked()) nav.advance(0, true);
             cameraInput(reader.reading);
         }
     }
@@ -336,10 +379,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
                 !event.target.closest('a,button') && !window.getSelection()?.toString()) tour.select(index);
         }, options);
     });
-    document.getElementById('home')!.addEventListener('click', () => { reader.close(); focus(); }, options);
     document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
     hints.addEventListener('close', () => {
         help.setAttribute('aria-expanded', 'false');
+        // Clearing progress transfers focus to the intro, then to the board.
+        // A queued close event must not reclaim it after a fast dismissal.
+        if (hints.returnValue === 'clear') return;
         // Native dialog focus restoration precedes this queued event. The user
         // may already be pressing Space on another control by the time it runs.
         if (playing() && (document.activeElement === document.body || document.activeElement === canvas)) {
@@ -350,11 +395,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         cleared = 0;
         settings.saveProgress(0);
         counters.clear();
-        hints.close();
+        hints.close('clear');
         loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
     help.addEventListener('click', () => {
+        hints.returnValue = '';
         hints.showModal();
         help.setAttribute('aria-expanded', 'true');
     }, options);
@@ -377,6 +423,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         const position = levels[level].center;
         const dt = scene.getEngine().getDeltaTime();
         nav.advance(dt, reduced.matches);
+        if (snap.due !== undefined && !held.size && !dropping && !screens.active && !locked()) {
+            snap.advance(reduced.matches, stopInertia);
+        }
         const instant = reduced.matches || locked();
         target.set(
             follow(target.x, position.x, dt, instant),
@@ -404,11 +453,9 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) return;
         if (enter(event.key)) event.preventDefault(); // Final A would otherwise roll left.
     }, { ...options, capture: true });
-    for (const [id, key] of Object.entries({ reset: 'b', home: 'a' })) {
-        document.getElementById(id)!.addEventListener('click', () => {
-            if (playing()) enter(key);
-        }, options);
-    }
+    document.getElementById('reset')!.addEventListener('click', () => {
+        if (playing()) enter('reset');
+    }, options);
 
     window.addEventListener('keydown', event => {
         if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||

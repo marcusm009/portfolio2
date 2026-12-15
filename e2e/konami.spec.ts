@@ -28,12 +28,12 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
                     else await waitForRender(page);
                 }
             } else {
-                for (const id of ['w','w','s','s','a','d','a', correct ? 'd' : 'a','reset','home']) {
+                for (const id of ['w','w','s','s','a','d','a', correct ? 'd' : 'a','reset','reset']) {
                     if (mode === 'swipes' && id.length === 1) {
                         await drag(page, id === 'a' ? -90 : id === 'd' ? 90 : 0, id === 'w' ? -90 : id === 's' ? 90 : 0);
                     } else if (isMobile && mode === 'buttons') await page.tap('#' + id);
                     else await page.locator('#' + id).click();
-                    if (id === 'reset') await expect(page.locator('#feedback')).toHaveText('Block reset');
+                    if (id === 'reset' && !correct) await expect(page.locator('#feedback')).toHaveText('Block reset');
                     await waitForBlock(page);
                 }
             }

@@ -243,7 +243,10 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #explored, #level-info, #feedback { left: 8px; max-width: calc(100% - 200px); }
 #explored { bottom: max(10px, env(safe-area-inset-bottom)); }
 #explored.complete::after { content: ' ✓'; }
-#level-info { bottom: 77px; }
+@media (max-width: 849px), (pointer: coarse), (max-height: 350px) {
+  #explored { display: none; }
+}
+#level-info { bottom: max(10px, env(safe-area-inset-bottom)); }
 #feedback {
   top: 209px;
   left: 50%;
@@ -278,23 +281,22 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
   #view { top: 8px; right: 8px; transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
+  #reset { width: 100%; }
   #levels, #swipe { width: 76px; }
   #levels:has(+ [hidden]) { width: 100%; }
-  #home, #reset, #quality, #help { width: 76px; padding-inline: 0; font-size: 12px; }
+  #quality, #help { width: 76px; padding-inline: 0; font-size: 12px; }
   #level-info, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
   #level-info { top: 155px; bottom: auto; }
   #feedback { top: 233px; }
 }
 
 @media (max-height: 350px) {
-  #explored { display: none; }
   #controls { bottom: 4px; }
 }
 @media (orientation: portrait) and (max-height: 660px) {
   #stage { inset: 205px 0 116px; }
   #controls { grid-template-columns: repeat(3, 44px); }
   #level-info { bottom: 8px; max-width: calc(100% - 236px); }
-  #explored { display: none; }
 }
 
 /* Extend the docked scrollport upwards behind the nav. Matching padding
@@ -348,7 +350,7 @@ main > h1 { position: relative; z-index: 3; background: black; }
 
 #swap { grid-area: 1 / 1; padding: 0; font-size: 13px; }
 @media (max-width: 849px) and (orientation: portrait), (max-width: 849px) and (min-height: 601px) {
-  #view button { flex: 1 1 54px; }
+  #view button { flex: 1 1 auto; white-space: nowrap; }
   #view { width: min(430px, 100% - 12px); }
 }
 .screen {
@@ -398,11 +400,7 @@ main > h1 { position: relative; z-index: 3; background: black; }
   }
   @media (orientation: portrait), (min-height: 601px) {
     #stage { bottom: max(142px, calc(132px + env(safe-area-inset-bottom))); }
-    #level-info, #explored { max-width: calc(100% - 234px); }
-    #level-info { bottom: 68px; }
-    @media (max-height: 660px) {
-      #level-info { bottom: 10px; }
-    }
+    #level-info { max-width: calc(100% - 234px); }
   }
   @media (orientation: landscape) and (max-height: 600px) {
     #stage { right: max(206px, calc(196px + env(safe-area-inset-right))); }

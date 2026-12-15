@@ -8,6 +8,10 @@ Press Right or swipe left for the next page. Press Left or swipe right for the p
 
 Visiting the fourth distinct portfolio page through the menu opens the board automatically. Reader arrows and swipes keep the article open. **Play** skips ahead. Roll with WASD or the on-screen arrows, drag to orbit and pinch or scroll to zoom. Unsupported landings reset the block. **Expand** and Escape read a panel in place. Selecting a face from play resets the block and restores full-page reading. Choose **Play** to return to the board.
 
+With the board focused, physical arrow keys orbit the camera. About 1.5 seconds after you release a drag, pinch or arrow key, or stop scrolling, the camera returns to the level view. **Swipe on** locks the current angle for rolling. Switch it off to resume camera control and recentering.
+
+To unlock every level in Play, enter ↑ ↑ ↓ ↓ ← → ← → on the pad or with swipes, then press **Reset Block** twice. Keep each gap under three seconds. The keyboard version ends with **B A** after the same arrows. The final A is consumed only on a match. Otherwise A rolls left.
+
 Stand upright on the red ring to finish a level. Level 1 opens **Top** (the original board format) and **Play L2**. Level 2 opens **Bottom** (how the prism works). Locked pages are hidden from the menu. Loading a locked hash opens About. **Reset Block** restarts the current puzzle. Use **? → Reset level progress** to relock both caps. **Sound off** toggles optional Web Audio cues. The browser stores completed levels and sound separately in `portfolio-levels-v1` and `portfolio-sound-v1` when storage is available.
 
 Without JavaScript, home shows the full articles and links to the standalone pages. A failed entry module or graphics startup reveals the fallback directory and articles. The standalone pages share `header.html`, link back via **View in 3D** and include the HTML résumé at `/about/#resume` and PDF at `/resume.pdf`. Vite inserts `content/*.html` into both surfaces.
