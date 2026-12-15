@@ -65,7 +65,8 @@ for (const path of pages) {
         assert.ok(net);
         assert.equal(net.match(/<button data-face=/g)?.length, 4);
         assert.doesNotMatch(net, /id="progress"|Beat Level/i);
-        contains(net, 'id="sound" aria-pressed="false">Sound off</button>');
+        assert.doesNotMatch(net, /id="sound"/); // Sound lives only in the Play toolbar.
+        contains(visible, 'id="sound" aria-pressed="false">Sound off</button>');
         for (const label of ['About', 'Projects', 'Contact', 'Résumé', 'Top', 'Bottom']) {
             const slug = label === 'Résumé' ? 'resume' : label.toLowerCase();
             const hidden = ['top', 'bottom'].includes(slug) ? ' hidden' : '';
