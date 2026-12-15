@@ -21,11 +21,13 @@ it('expires after three seconds between inputs', () => {
     expect(run([up, up, ...tail], 2501).matched).toBe(false);
 });
 
-it('requires two actual resets after the directions for the screen alternative', () => {
-    const directions = [up, up, ...tail.slice(0, 6)];
-    expect(run([...directions, 'reset', 'reset']).matched).toBe(true);
-    for (const suffix of [['b','b'], ['reset','a'], ['b','reset'], ['reset']]) {
-        expect(run([...directions, ...suffix]).matched).toBe(false);
-    }
-    expect(run(['reset','reset']).matched).toBe(false);
+it('arms only for the final two letters and resets on any wrong input', () => {
+    const armed = run([up, up, ...tail.slice(0, 6)]);
+    expect(armed.armed).toBe(true);
+    const last = advance(armed, 'b', 4000);
+    expect(last.armed).toBe(true);
+    expect(advance(last, 'a', 7000)).toMatchObject({ matched: true, armed: false });
+    expect(advance(last, 'a', 7001).matched).toBe(false);
+    for (const key of ['a', 'reset', up, 'Tab', 'p']) expect(advance(armed, key, 4000)).toEqual(initial);
+    expect(advance(last, 'b', 4500)).toEqual(initial);
 });

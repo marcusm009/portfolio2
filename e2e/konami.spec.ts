@@ -14,9 +14,11 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(top).toBeHidden();
         await page.click('#unlock');
         await dismissIntro(page);
-        await expect(page.locator('#reset')).toBeVisible();
+        await expect(page.locator('#pause')).toBeVisible();
         if (mode === 'swipes') {
+            await page.tap('#pause');
             await page.tap('#swipe');
+            await page.tap('#resume-game');
             await expect(page.locator('#swipe')).toHaveAttribute('aria-pressed', 'true');
         }
         async function input(correct: boolean) {
@@ -28,14 +30,27 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
                     else await waitForRender(page);
                 }
             } else {
-                for (const id of ['w','w','s','s','a','d','a', correct ? 'd' : 'a','reset','reset']) {
-                    if (mode === 'swipes' && id.length === 1) {
+                for (const id of ['w','w','s','s','a','d','a', 'd']) {
+                    if (mode === 'swipes') {
                         await drag(page, id === 'a' ? -90 : id === 'd' ? 90 : 0, id === 'w' ? -90 : id === 's' ? 90 : 0);
                     } else if (isMobile && mode === 'buttons') await page.tap('#' + id);
                     else await page.locator('#' + id).click();
-                    if (id === 'reset' && !correct) await expect(page.locator('#feedback')).toHaveText('Block reset');
                     await waitForBlock(page);
                 }
+                const help = page.locator('#help');
+                const sound = page.locator('#sound');
+                await expect(help).toHaveAccessibleName('B');
+                await expect(sound).toHaveAccessibleName('A');
+                await expect(page.locator('#view > button')).toHaveText(['Pause','A','B']);
+                if (correct) {
+                    await help.click();
+                    await expect(page.locator('#hints')).toBeHidden();
+                    await expect(sound).toHaveAccessibleName('A');
+                }
+                await sound.click();
+                await expect(help).toHaveAccessibleName('Help');
+                await expect(sound).toHaveAccessibleName('Sound off');
+                await expect(sound).toHaveAttribute('aria-pressed', 'false');
             }
         }
         await input(false);
@@ -60,7 +75,7 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(page.locator('#grid button').last()).toBeFocused();
         await expect(page.locator('#continue')).toBeHidden();
         await page.click('#close-levels');
-        await expect(page.locator('#levels')).toBeFocused();
+        await expect(page.locator('#pause')).toBeFocused();
         await expect(available).toHaveCount(10);
         await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(10);
         for (const number of [2, 1]) {

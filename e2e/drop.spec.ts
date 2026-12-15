@@ -32,6 +32,7 @@ test('goal locks rolls, sinks the prism and accepts reset during and after desce
                     .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
                 document.getElementById('a')!.click();
                 result.message = win.textContent!;
+                document.getElementById('pause')!.click();
                 document.getElementById('reset')!.click();
                 result.reset = true;
             });
@@ -53,6 +54,13 @@ test('goal locks rolls, sinks the prism and accepts reset during and after desce
     await solve(page, 'dwd');
     await expect(feedback).toHaveText('Level 1 complete');
     await expect(faces).toHaveCount(0);
+    // Hold beyond the entire 1.6s descent. The first frame after Resume
+    // must still be on this level, with time left on the win message.
+    await page.keyboard.press('p');
+    await expect(page.locator('#pause-menu')).toBeVisible();
+    await page.waitForTimeout(1800);
+    await page.keyboard.press('p');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(feedback).toHaveText('Level 1 complete');
     await dismissIntro(page, 2);
     await waitForBlock(page);

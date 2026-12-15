@@ -3,7 +3,8 @@ import { resumeState } from './continue';
 import { recordHud } from './record-hud';
 import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
-import { advance, initial } from './konami';
+import { pauseMenu } from './pause';
+import { advance, initial, timeout } from './konami';
 import { complete, completeAll, levels } from './levels';
 import { finished } from './puzzle';
 import { preferences } from './preferences';
@@ -39,12 +40,12 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     };
     try {
         scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.HavokPlugin(true, havok));
-        const { camera, background, tour } = createScene(scene, options);
+        const { camera, background, tour, pause } = createScene(scene, options);
         const preference = qualityPreference(() => window.localStorage);
         let low = preference.lowPower();
         const quality = document.getElementById('quality')!;
         const applyQuality = () => {
-            quality.setAttribute('aria-pressed', String(low));
+            quality.querySelector('strong')!.textContent = low ? 'Low' : 'High';
             scene.shadowsEnabled = scene.postProcessesEnabled = !low;
             background(!low);
         };
@@ -74,6 +75,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
         const render = () => {
             try {
                 if (engine.getHardwareScalingLevel() !== hardwareScale(window.devicePixelRatio, low)) resize();
+                if (pause.paused && !awaitingFrame) return;
                 scene.render();
                 if (awaitingFrame && !lost) {
                     awaitingFrame = false;
@@ -154,6 +156,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     function refreshProgress() {
         showProgress(panels, cleared);
         screens.refresh(level, cleared);
+        document.getElementById('pause-level')!.textContent = `Level ${level + 1} · ${levels[level].name}`;
         objective.textContent = `Level ${level + 1} · ${hintsByLevel[level]}`;
     }
     const feedback = document.getElementById('feedback')!;
@@ -162,18 +165,25 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const view = document.querySelector<HTMLFieldSetElement>('#view')!;
     const nav = navigatorFor(camera);
     const defaultView = () => ({ ...home, radius: level < 2 ? (level ? 10.5 : 7.5) : levels[level].radius });
-    const snap = autoSnap(camera, defaultView, () => performance.now());
+    const pause = pauseMenu(playing, paused => {
+        resetCode();
+        held.clear();
+        gesture.cancel();
+        cameraInput(reader.reading);
+        if (!paused && locked()) nav.advance(0, true);
+    }, options);
+    const snap = autoSnap(camera, defaultView, pause.now);
     let dropping = false;
-    let timer: number | undefined;
+    let feedbackUntil = Infinity;
     let highlights = false;
     let settled: BABYLON.Vector3 | undefined = new BABYLON.Vector3(0, 1, 0);
     const refreshTiles = () => tileGrid.highlight(highlights ? settled : undefined);
-    function saveUnlock(next: number) {
+    function saveUnlock(next: number, audible = true) {
         if (next === cleared) return false;
         cleared = next;
         settings.saveProgress(cleared);
         refreshProgress();
-        sound('unlock');
+        if (audible) sound('unlock');
         return true;
     }
     const update = (phase: Phase) => {
@@ -190,7 +200,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
                 // Leave a playable board behind the catalog or an open dialog.
                 box.reset();
                 counters.start();
-                clearTimeout(timer);
+                feedbackUntil = Infinity;
                 feedback.textContent = '';
                 if (!screens.active && !hints.open) screens.open();
             }
@@ -204,7 +214,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         swap.hidden = !box.split;
         swap.disabled = !state.canRoll;
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
-        window.clearTimeout(timer);
+        feedbackUntil = Infinity;
         feedback.classList.remove('win');
         feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
         if (phase === 'rolling') sound('roll');
@@ -223,7 +233,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
 
         if (phase === 'reset' || phase === 'recovered') {
-            timer = window.setTimeout(() => { feedback.textContent = ''; }, 1800);
+            feedbackUntil = pause.now() + 1800;
         }
     };
     const progress = document.getElementById('explored')!;
@@ -243,7 +253,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
     }
     function cameraInput(reading: boolean) {
-        if (reading || screens.active || locked() || !tour.playing) {
+        if (pause.paused || reading || screens.active || locked() || !tour.playing) {
             camera.detachControl();
             stopInertia();
         } else {
@@ -256,7 +266,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (visited === next) return;
         visited = next;
         showCount();
-    });
+    }, pause.now);
     const canvas = scene.getEngine().getRenderingCanvas()!;
     // Count from release, including Babylon's inertia in the quiet period.
     const held = new Set<number | string>();
@@ -268,7 +278,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (held.delete(input)) snap.interact();
     }
     canvas.addEventListener('pointerdown', event => {
-        if (locked() || !tour.playing) return;
+        if (pause.paused || locked() || !tour.playing) return;
         held.add(event.pointerId);
         interact();
     }, options);
@@ -276,10 +286,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         window.addEventListener(type, event => release(event.pointerId), { ...options, capture: true });
     }
     canvas.addEventListener('wheel', () => {
-        if (!locked() && tour.playing) interact();
+        if (!pause.paused && !locked() && tour.playing) interact();
     }, options);
     canvas.addEventListener('keydown', event => {
-        if (!locked() && event.key.startsWith('Arrow')) {
+        if (!pause.paused && !locked() && event.key.startsWith('Arrow')) {
             held.add(event.key);
             interact();
         }
@@ -299,13 +309,43 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         stopInertia();
         snap.clear();
         nav.focus(defaultView());
-        if (locked()) nav.advance(0, true);
+        if (!pause.paused && locked()) nav.advance(0, true);
     };
     const help = document.getElementById('help')!;
     const hints = document.querySelector<HTMLDialogElement>('#hints')!;
+    const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
     let sequence = initial;
+    let expiry: number | undefined;
+    function showCode(next: typeof initial) {
+        clearTimeout(expiry);
+        if (next.armed) expiry = window.setTimeout(resetCode, timeout);
+        if (next.armed !== sequence.armed) {
+            view.toggleAttribute('data-armed', next.armed);
+            help.textContent = next.armed ? 'B' : '?';
+            help.setAttribute('aria-label', next.armed ? 'B' : 'Help');
+            if (next.armed) {
+                soundButton.textContent = 'A';
+                soundButton.setAttribute('aria-label', 'A');
+                soundButton.removeAttribute('aria-pressed');
+                soundButton.disabled = false;
+            } else sound.render();
+        }
+        sequence = next;
+    }
+    function resetCode() { showCode(initial); }
+    // Consume letter taps before either control or the document's tap sound fires.
+    window.addEventListener('click', event => {
+        if (!sequence.prefix || !(event.target instanceof Element)) return;
+        const button = event.target.closest('button');
+        if (!button || button.matches('[data-roll]')) return;
+        if (sequence.armed && (button === help || button === soundButton)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            enter(button === help ? 'b' : 'a', false);
+        } else resetCode();
+    }, { ...options, capture: true });
     const screens = levelScreens(loadLevel, sound, active => {
-        sequence = initial;
+        resetCode();
         gesture.cancel();
         if (active) camera.detachControl();
         else if (!options.signal?.aborted) cameraInput(reader.reading);
@@ -315,8 +355,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         held.clear();
         snap.clear();
         nav.cancel();
-        sequence = initial;
+        resetCode();
         gesture.cancel();
+        if (active) help.before(soundButton);
+        else document.getElementById('unlock')!.before(soundButton);
         sound.ambient(active);
         if (!active) hints.close();
         canvas.tabIndex = active ? 0 : -1;
@@ -332,7 +374,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             camera.detachControl();
             stopInertia();
             box.reset();
-            window.clearTimeout(timer);
+            feedbackUntil = Infinity;
             feedback.textContent = '';
         }
     }, () => sound('face'), options);
@@ -340,11 +382,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     function syncSwipe() {
         gesture.cancel();
         toggle.hidden = !phone.matches;
-        toggle.textContent = swiping ? 'Swipe on' : 'Swipe off';
+        toggle.querySelector('strong')!.textContent = swiping ? 'On' : 'Off';
         toggle.setAttribute('aria-pressed', String(swiping));
         canvas.setAttribute('aria-label', locked() ? 'Camera locked. Swipe or use WASD to roll' : orbitLabel);
         if (tour.playing) {
-            if (locked()) nav.advance(0, true);
+            if (!pause.paused && locked()) nav.advance(0, true);
             cameraInput(reader.reading);
         }
     }
@@ -357,7 +399,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }, options);
 
     function loadLevel(index: number) {
-        sequence = initial;
+        resetCode();
         reader.close();
         level = index;
         tileGrid.build(levels[level]);
@@ -365,11 +407,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         counters.start();
         refreshProgress();
         focus();
-        clearTimeout(timer);
+        feedbackUntil = Infinity;
         feedback.textContent = '';
         screens.start(level, hintsByLevel[level]);
     }
     swap.addEventListener('click', () => {
+        if (!playing()) return;
         box.swap();
         canvas.focus({ preventScroll: true });
     }, options);
@@ -405,17 +448,31 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         help.setAttribute('aria-expanded', 'true');
     }, options);
     scene.onDisposeObservable.addOnce(() => {
+        resetCode();
         view.disabled = controls.disabled = true;
-        window.clearTimeout(timer);
+        feedbackUntil = Infinity;
         feedback.textContent = '';
     });
-    document.getElementById('reset')!.addEventListener('click', () => { reader.close(); sound('reset'); box.reset(); }, options);
+    document.getElementById('levels')!.addEventListener('click', () => {
+        pause.close();
+        screens.open();
+    }, options);
+    document.getElementById('reset')!.addEventListener('click', () => {
+        pause.close();
+        reader.close();
+        sound('reset');
+        box.reset();
+    }, options);
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {
         if (!tour.playing) {
             tour.advance(scene.getEngine().getDeltaTime(), reduced.matches);
             return;
+        }
+        if (pause.now() >= feedbackUntil) {
+            feedback.textContent = '';
+            feedbackUntil = Infinity;
         }
         reader.refresh();
         if (reader.expanded) return;
@@ -434,14 +491,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         );
     });
 
-    function enter(key: string) {
-        sequence = advance(sequence, key, performance.now());
+    function enter(key: string, audible = true) {
+        showCode(advance(sequence, key, performance.now()));
         if (!sequence.matched) return false;
-        const unlocked = saveUnlock(completeAll(cleared));
-        window.clearTimeout(timer);
+        const unlocked = saveUnlock(completeAll(cleared), audible);
         feedback.classList.remove('win');
         feedback.textContent = unlocked ? 'Konami code accepted · All levels unlocked' : 'All levels already unlocked';
-        timer = window.setTimeout(() => { feedback.textContent = ''; }, 3000);
+        feedbackUntil = pause.now() + 3000;
         return true;
     }
     function playing() {
@@ -450,12 +506,12 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     // Observe arrows before Babylon handles canvas orbit. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
         if (!playing() || event.repeat || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
-            (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) return;
+            (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) {
+            if (sequence.armed) resetCode();
+            return;
+        }
         if (enter(event.key)) event.preventDefault(); // Final A would otherwise roll left.
     }, { ...options, capture: true });
-    document.getElementById('reset')!.addEventListener('click', () => {
-        if (playing()) enter('reset');
-    }, options);
 
     window.addEventListener('keydown', event => {
         if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
@@ -501,5 +557,5 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             arrow(key);
         }
     }, { ...touchOptions, passive: false });
-    return { camera, background, tour };
+    return { camera, background, tour, pause };
 }
