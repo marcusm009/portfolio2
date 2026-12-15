@@ -86,3 +86,55 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         }
     });
 }
+
+for (const mode of ['buttons', 'swipes', 'keyboard']) {
+    test('rapid Konami via ' + mode, async ({ page, isMobile }) => {
+        if (mode === 'swipes') {
+            await page.addInitScript(desktop => {
+                localStorage.setItem('portfolio-swipe-v1', 'true');
+                // Exercise the phone-only gesture path on desktop Chromium too.
+                if (desktop) {
+                    const match = window.matchMedia.bind(window);
+                    window.matchMedia = q => match(q.startsWith('(pointer: coarse)') ? 'all' : q);
+                }
+            }, !isMobile);
+        }
+        await openHome(page);
+        await page.click('#unlock');
+        await dismissIntro(page);
+        for (const delay of [0, 20]) {
+            await page.evaluate(async ({ mode, arrows, delay }) => {
+                function touch(target: Element, type: string, x: number, y: number) {
+                    const point = { clientX: x, clientY: y };
+                    return target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+                        touches: type === 'touchend' ? [] : [point], changedTouches: [point],
+                    }));
+                }
+                for (const [i, id] of ['w','w','s','s','a','d','a','d','help','sound'].entries()) {
+                    if (delay && i) await new Promise(resolve => setTimeout(resolve, delay));
+                    if (mode === 'keyboard') {
+                        const key = [...arrows, 'b', 'a'][i];
+                        for (const repeat of [false, true]) window.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, cancelable: true }));
+                    } else if (mode === 'swipes' && i < 8) {
+                        const canvas = document.querySelector('#renderCanvas')!;
+                        touch(canvas, 'touchstart', 150, 200);
+                        touch(canvas, 'touchend', 150 + (id === 'a' ? -90 : id === 'd' ? 90 : 0),
+                            200 + (id === 'w' ? -90 : id === 's' ? 90 : 0));
+                    } else {
+                        const button = document.getElementById(id)!;
+                        const rect = button.getBoundingClientRect();
+                        const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+                        touch(button, 'touchstart', x, y);
+                        if (touch(button, 'touchend', x, y)) throw new Error('Unconsumed tap on ' + id);
+                        // Include a compatibility click even when touchend was canceled.
+                        button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+                    }
+                }
+            }, { mode, arrows, delay });
+            await waitForBlock(page);
+            await expect(page.locator('#feedback')).toContainText(delay ? 'already unlocked' : 'Konami code accepted', { timeout: 1500 });
+            await expect(page.locator('#sound')).toHaveText('Sound off');
+            await expect(page.locator('#hints')).toBeHidden();
+        }
+    });
+}

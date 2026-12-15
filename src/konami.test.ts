@@ -31,3 +31,12 @@ it('arms only for the final two letters and resets on any wrong input', () => {
     for (const key of ['a', 'reset', up, 'Tab', 'p']) expect(advance(armed, key, 4000)).toEqual(initial);
     expect(advance(last, 'b', 4500)).toEqual(initial);
 });
+
+it.each([0, 10, 20, 30])('accepts consecutive inputs %i ms apart', delay => {
+    const result = [up, up, ...tail].reduce((state, key, i) => {
+        const next = advance(state, key, i * delay);
+        expect(next.armed).toBe(i === 7 || i === 8);
+        return next;
+    }, initial);
+    expect(result.matched).toBe(true);
+});
