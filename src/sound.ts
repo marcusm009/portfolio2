@@ -20,8 +20,19 @@ const voices = {
 } satisfies Record<string, Voice>;
 export type Cue = keyof typeof voices;
 
-export function resume(ctx: AudioContext) {
-    if (['suspended', 'interrupted'].includes(ctx.state)) void ctx.resume().catch(() => {});
+function isRunning(ctx: AudioContext) {
+    return ctx.state === 'running';
+}
+
+export async function resume(ctx: AudioContext) {
+    if (ctx.state === 'running') return true;
+    if (ctx.state === 'closed') return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([ctx.resume(), new Promise(resolve => { timer = setTimeout(resolve, 250); })]);
+    } catch { /* Check the actual state even on rejection. */ }
+    finally { clearTimeout(timer); }
+    return isRunning(ctx);
 }
 
 export function mixer(ctx: AudioContext) {
@@ -89,12 +100,76 @@ export function mixer(ctx: AudioContext) {
     };
 }
 
+export function audioSession(create: () => AudioContext, visible: () => boolean) {
+    let context: AudioContext | undefined;
+    let audio: ReturnType<typeof mixer> | undefined;
+    let playing = false;
+    let rebuild = false;
+    let pending: Cue | undefined;
+
+    function close() {
+        context?.removeEventListener('statechange', wake);
+        const old = audio;
+        audio = context = undefined;
+        pending = undefined;
+        rebuild = false;
+        old?.close();
+    }
+    function replace() {
+        const cue = pending;
+        close();
+        pending = cue;
+        context = create();
+        audio = mixer(context);
+        context.addEventListener('statechange', wake);
+        audio.ambient(playing);
+    }
+    function flush() {
+        if (pending && context?.state === 'running') {
+            const cue = pending;
+            pending = undefined;
+            audio?.play(cue);
+        }
+    }
+    async function recover(gesture: boolean) {
+        if (!visible()) return;
+        try {
+            if (!context || context.state === 'closed' || (gesture && rebuild)) replace();
+            const current = context!;
+            if (current.state === 'running') return flush();
+            const running = await resume(current);
+            if (context !== current || !visible()) return;
+            if (!running && gesture && !isRunning(current)) {
+                replace();
+                await resume(context!);
+            }
+            flush();
+        } catch { rebuild = true; }
+    }
+    function wake() {
+        if (context) void recover(false);
+    }
+    return {
+        wake, close,
+        activate() { void recover(true); },
+        stale() { if (context) rebuild = true; },
+        ambient(active: boolean) {
+            playing = active;
+            audio?.ambient(active);
+        },
+        play(effect: Cue) {
+            if (!context) return;
+            if (context.state !== 'running') pending = effect;
+            else audio?.play(effect);
+        },
+    };
+}
+
 export function effects(settings: ReturnType<typeof preferences>, options: AddEventListenerOptions) {
     const button = document.querySelector<HTMLButtonElement>('#sound')!;
     let enabled = settings.enabled;
-    let playing = false;
-    let context: AudioContext | undefined;
-    let audio: ReturnType<typeof mixer> | undefined;
+    const session = audioSession(() => new AudioContext(), () => !document.hidden);
+    let hiddenAt: number | undefined;
     function render() {
         button.removeAttribute('aria-label');
         button.disabled = !window.AudioContext;
@@ -102,45 +177,38 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
         button.setAttribute('aria-pressed', String(enabled));
     }
     function wake() {
-        if (context && enabled && !document.hidden) resume(context);
+        if (document.hidden) {
+            hiddenAt ??= Date.now();
+            return;
+        }
+        // Safari can report running even when its output route has died.
+        if (hiddenAt !== undefined && Date.now() - hiddenAt > 1000) session.stale();
+        hiddenAt = undefined;
+        session.wake();
     }
     function activate() {
-        if (!enabled || !window.AudioContext) return;
-        try {
-            if (!context) {
-                context = new AudioContext();
-                audio = mixer(context);
-                audio.ambient(playing);
-            }
-            wake();
-        } catch { /* Audio is optional. */ }
+        if (enabled && window.AudioContext) session.activate();
     }
     function play(effect: Cue) {
-        try { audio?.play(effect); } catch { /* Keep navigation and play available. */ }
-    }
-    function close() {
-        audio?.close();
-        audio = context = undefined;
+        try { session.play(effect); } catch { /* Keep navigation and play available. */ }
     }
     render();
     button.addEventListener('click', () => {
         enabled = !enabled;
         settings.saveSound(enabled);
         render();
-        if (!enabled) close();
+        if (!enabled) session.close();
+        else activate();
     }, options);
     document.addEventListener('visibilitychange', wake, options);
+    document.addEventListener('resume', wake, options);
     for (const event of ['pageshow', 'focus']) window.addEventListener(event, wake, options);
-    for (const event of ['keydown', 'pointerdown', 'touchend']) {
+    for (const event of ['keydown', 'pointerdown', 'touchend', 'click']) {
         window.addEventListener(event, activate, { ...options, capture: true, passive: true });
     }
     document.addEventListener('click', event => {
-        activate();
         if (event.target instanceof Element && event.target.closest('#quality,#help,#sound,#dismiss,#clear,#home')) play('tap');
     }, options);
-    options.signal?.addEventListener('abort', close, { once: true });
-    return Object.assign(play, { render, ambient(active: boolean) {
-        playing = active;
-        audio?.ambient(active);
-    } });
+    options.signal?.addEventListener('abort', session.close, { once: true });
+    return Object.assign(play, { render, ambient: session.ambient });
 }

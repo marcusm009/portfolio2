@@ -175,6 +175,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const snap = autoSnap(camera, defaultView, pause.now);
     let dropping = false;
     let feedbackUntil = Infinity;
+    let codeUntil = 0;
     let highlights = false;
     let settled: BABYLON.Vector3 | undefined = new BABYLON.Vector3(0, 1, 0);
     const refreshTiles = () => tileGrid.highlight(highlights ? settled : undefined);
@@ -214,9 +215,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         swap.hidden = !box.split;
         swap.disabled = !state.canRoll;
         arrows.forEach(button => button.setAttribute('aria-disabled', String(!state.canRoll)));
-        feedbackUntil = Infinity;
-        feedback.classList.remove('win');
-        feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
+        // A roll or fall can finish just after a fast code succeeds.
+        const announcing = feedbackUntil === codeUntil && phase !== 'dropping';
+        if (!announcing) {
+            feedbackUntil = Infinity;
+            feedback.classList.remove('win');
+            feedback.textContent = box.split && phase === 'ready' ? 'Red cube moves · Space or Swap' : state.message;
+        }
         if (phase === 'rolling') sound('roll');
         if (phase === 'falling') sound('fall');
         if (phase === 'recovered') sound('thud');
@@ -232,7 +237,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
         panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
 
-        if (phase === 'reset' || phase === 'recovered') {
+        if (!announcing && (phase === 'reset' || phase === 'recovered')) {
             feedbackUntil = pause.now() + 1800;
         }
     };
@@ -333,11 +338,43 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         sequence = next;
     }
     function resetCode() { showCode(initial); }
+    // Touch releases are synchronous. Suppress their compatibility clicks,
+    // while preserving mouse and keyboard activation (detail zero).
+    const touched = new WeakMap<Element, number>();
+    window.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'mouse' && event.target instanceof Element) {
+            const button = event.target.closest('button');
+            if (button) touched.delete(button);
+        }
+    }, { ...options, capture: true });
+    window.addEventListener('touchend', event => {
+        if (!playing() || event.touches.length || event.changedTouches.length !== 1 ||
+            !(event.target instanceof Element)) return;
+        const button = event.target.closest('button');
+        if (!button || button.disabled) return;
+        const direction = button.matches('[data-roll]');
+        if (!direction && !(sequence.armed && (button === help || button === soundButton))) {
+            touched.delete(button); // A new, ordinary Help or Sound tap owns its click.
+            return;
+        }
+        const point = event.changedTouches[0];
+        if (!button.contains(document.elementFromPoint(point.clientX, point.clientY))) return;
+        event.preventDefault();
+        touched.set(button, event.timeStamp);
+        if (direction) arrow(button.id as keyof typeof arrowKeys);
+        else enter(button === help ? 'b' : 'a', false);
+    }, { ...options, capture: true, passive: false });
     // Consume letter taps before either control or the document's tap sound fires.
     window.addEventListener('click', event => {
-        if (!sequence.prefix || !(event.target instanceof Element)) return;
+        if (!(event.target instanceof Element)) return;
         const button = event.target.closest('button');
-        if (!button || button.matches('[data-roll]')) return;
+        if (!button) return;
+        if (event.detail && event.timeStamp - (touched.get(button) ?? -Infinity) < 800) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (!sequence.prefix || button.matches('[data-roll]')) return;
         if (sequence.armed && (button === help || button === soundButton)) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -497,7 +534,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         const unlocked = saveUnlock(completeAll(cleared), audible);
         feedback.classList.remove('win');
         feedback.textContent = unlocked ? 'Konami code accepted · All levels unlocked' : 'All levels already unlocked';
-        feedbackUntil = pause.now() + 3000;
+        codeUntil = feedbackUntil = pause.now() + 3000;
         return true;
     }
     function playing() {
@@ -505,7 +542,8 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }
     // Observe arrows before Babylon handles canvas orbit. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
-        if (!playing() || event.repeat || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+        if (event.repeat) return;
+        if (!playing() || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
             (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) {
             if (sequence.armed) resetCode();
             return;
