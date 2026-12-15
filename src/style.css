@@ -81,10 +81,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   gap: 4px;
 }
 #jump button { padding: 0 2px; font-size: clamp(12px, 3.5vw, 15px); }
-#jump:has([data-face=bottom][hidden]) #unlock { grid-area: 3 / 1 / 4 / 3; }
-#jump:has([data-face=bottom][hidden]) #sound { grid-area: 3 / 3 / 4 / 5; }
-#sound { grid-area: 3 / 4; }
-#unlock { grid-area: 3 / 3; }
+#unlock { grid-area: 3 / 1 / 4 / -1; }
+#jump:has([data-face=bottom]:not([hidden])) #unlock { grid-column-start: 2; }
 .face:not(.expanded) .reading {
   box-sizing: border-box;
   width: 100%;

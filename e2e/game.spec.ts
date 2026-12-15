@@ -62,13 +62,20 @@ test('sound requires interaction and remembers both settings', async ({ page, is
         await expect(sound).toHaveAccessibleName(enabled ? 'Sound on' : 'Sound off');
         await expect(sound).toHaveAttribute('aria-pressed', String(enabled));
     }
+    async function enterPlay() {
+        await expect(sound).toBeHidden();
+        await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
+        await activate(page.locator('#unlock'), isMobile);
+        await dismissIntro(page);
+    }
+    await enterPlay();
     await check(false);
     for (const enabled of [true, false]) {
-        await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
         await activate(sound, isMobile);
         await check(enabled);
         await expect(page.locator('html')).toHaveAttribute('data-audio', 'started');
         await reload(page);
+        await enterPlay();
         await check(enabled);
     }
     await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
