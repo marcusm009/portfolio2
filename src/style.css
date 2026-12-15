@@ -374,7 +374,7 @@ main > h1 { position: relative; z-index: 3; background: black; }
 #grid button:disabled { background: #131313; border-color: #383838; }
 @media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
   .screen { inset: 0 0 0 clamp(282px, 32vw, 400px); }
-  #grid { grid-template-columns: repeat(5, 1fr); }
+  #grid { grid-template-columns: repeat(auto-fit, minmax(max(96px, 18%), 1fr)); }
   #grid button { padding: 4px; }
 }
 @media (prefers-reduced-motion: no-preference) {
