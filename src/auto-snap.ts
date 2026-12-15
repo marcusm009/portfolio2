@@ -1,7 +1,7 @@
 import type { home } from './navigation';
 
 type View = typeof home;
-const idleMs = 3000;
+const idleMs = 1500;
 const duration = 650;
 
 export function autoSnap(view: View, defaults: () => View, now: () => number) {

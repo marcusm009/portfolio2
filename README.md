@@ -8,7 +8,7 @@ Press Right or swipe left for the next page. Press Left or swipe right for the p
 
 Visiting the fourth distinct portfolio page through the menu opens the board automatically. Reader arrows and swipes keep the article open. **Play** skips ahead. Roll with WASD or the on-screen arrows, drag to orbit and pinch or scroll to zoom. Unsupported landings reset the block. **Expand** and Escape read a panel in place. Selecting a face from play resets the block and restores full-page reading. Choose **Play** to return to the board.
 
-With the board focused, physical arrow keys orbit the camera. Three seconds after you release a drag, pinch or arrow key, or stop scrolling, the camera returns to the level view. **Swipe on** locks the current angle for rolling. Switch it off to resume camera control and recentering.
+With the board focused, physical arrow keys orbit the camera. About 1.5 seconds after you release a drag, pinch or arrow key, or stop scrolling, the camera returns to the level view. **Swipe on** locks the current angle for rolling. Switch it off to resume camera control and recentering.
 
 To unlock every level in Play, enter ↑ ↑ ↓ ↓ ← → ← → on the pad or with swipes, then press **Reset Block** twice. Keep each gap under three seconds. The keyboard version ends with **B A** after the same arrows. The final A is consumed only on a match. Otherwise A rolls left.
 
