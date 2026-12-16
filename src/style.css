@@ -233,7 +233,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #view > button:active { filter: brightness(1.2); }
 #view svg { pointer-events: none; }
 #view:not([data-armed]) > button span,
-#view[data-armed] > button svg,
+#view[data-armed] > :is(#sound, #help) svg,
 #sound[aria-pressed=true] .mute,
 #sound[aria-pressed=false] .waves { display: none; }
 #hints {
