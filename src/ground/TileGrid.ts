@@ -236,26 +236,6 @@ export class TileGrid {
         }
     }
 
-    private markers?: BABYLON.AbstractMesh[];
-
-    highlight(position?: BABYLON.Vector3) {
-        if (position && !this.markers) {
-            const material = new BABYLON.StandardMaterial('footprint', this.scene);
-            material.disableLighting = true;
-            material.emissiveColor = BABYLON.Color3.Red();
-            const first = BABYLON.CreateBox('active tile', { width: 1.06, depth: 1.06, height: .002 }, this.scene);
-            first.material = material;
-            this.markers = [first, first.createInstance('second active tile')];
-            this.markers.forEach(marker => marker.isPickable = false);
-        }
-        const cells = position ? footprint(position) : [];
-        this.markers?.forEach((marker, i) => {
-            const cell = cells[i];
-            marker.isVisible = !!cell;
-            if (cell) marker.position.set(cell.x, .002, cell.z);
-        });
-    }
-
     build(level: typeof levels[number]) {
         this.level = level;
         this.updates = [];

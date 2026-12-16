@@ -40,14 +40,13 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     };
     try {
         scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.HavokPlugin(true, havok));
-        const { camera, background, tour, pause } = createScene(scene, options);
+        const { camera, tour, pause } = createScene(scene, options);
         const preference = qualityPreference(() => window.localStorage);
         let low = preference.lowPower();
         const quality = document.getElementById('quality')!;
         const applyQuality = () => {
             quality.querySelector('strong')!.textContent = low ? 'Low' : 'High';
             scene.shadowsEnabled = scene.postProcessesEnabled = !low;
-            background(!low);
         };
         applyQuality();
         quality.addEventListener('click', () => {
@@ -129,10 +128,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
 
     // The transparent canvas reveals a static CSS horizon behind the board.
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    function background(enabled: boolean) {
-        highlights = enabled;
-        refreshTiles();
-    }
     const light = new BABYLON.HemisphericLight("light",
         new BABYLON.Vector3(.4, 1, -.3),
         scene
@@ -197,9 +192,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     let dropping = false;
     let feedbackUntil = Infinity;
     let codeUntil = 0;
-    let highlights = false;
-    let settled: BABYLON.Vector3 | undefined = new BABYLON.Vector3(0, 1, 0);
-    const refreshTiles = () => tileGrid.highlight(highlights ? settled : undefined);
     function saveUnlock(next: number, audible = true) {
         if (next === cleared) return false;
         cleared = next;
@@ -227,10 +219,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
                 if (!screens.active && !hints.open) screens.open();
             }
             return;
-        }
-        if (phase !== 'rolling') {
-            settled = box.split || phase === 'falling' || phase === 'dropping' ? undefined : box.mesh.position.clone();
-            refreshTiles();
         }
         const state = hud(phase);
         swap.hidden = !box.split;
@@ -601,5 +589,5 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             arrow(key);
         }
     }, { ...touchOptions, passive: false });
-    return { camera, background, tour, pause };
+    return { camera, tour, pause };
 }
