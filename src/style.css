@@ -111,7 +111,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   justify-content: center;
   padding: 6px;
   z-index: 3;
-  background: black;
+  background: #202020;
   border-bottom: 2px solid red;
 }
 #jump {
@@ -311,7 +311,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
     --rail: clamp(270px, 30vw, 380px);
     position: absolute;
     inset: 0 0 auto;
-    background: rgb(0 0 0 / calc(1 - var(--travel)));
+    background: rgb(32 32 32 / calc(1 - var(--travel)));
     border-color: rgb(255 0 0 / calc(1 - var(--travel)));
     pointer-events: none;
   }
@@ -376,7 +376,6 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
     top: 3px;
     height: 40px;
   }
-  #toolbar { background: linear-gradient(#202020 44px, black 44px); }
   #brand { gap: 6px; font-size: clamp(1.25rem, 8vw, 1.875rem); }
   #brand img { width: 36px; }
   body[data-state=ready]:has([data-face=top]:not([hidden])) main > h1 {
