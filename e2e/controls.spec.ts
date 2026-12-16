@@ -16,7 +16,6 @@ test('Play keeps the toolbar in order and at least 24px from the arrows', async 
             await expect(button).toHaveAttribute('title', name);
             await expect(button.locator('svg')).toBeVisible();
         }
-
         if (width < height) expect(new Set(boxes.filter(b => ['pause','sound','help'].includes(b.id)).map(b => b.top)).size).toBe(1);
         expect(boxes.some(b => b.id === 'swipe')).toBe(false);
         const [up, left, down] = ['w','a','s'].map(id => boxes.find(b => b.id === id)!);
@@ -184,6 +183,12 @@ test('Play keeps the canvas outline hidden for automatic, keyboard and pointer f
         await waitForRender(page);
         await canvas.press('d');
         await expect(canvas).toHaveCSS('outline-style', 'none');
+        for (const selector of ['#stage', '.scene']) {
+            const container = page.locator(selector);
+            await expect(container).toHaveCSS('outline-style', 'none');
+            await expect(container).toHaveCSS('box-shadow', 'none');
+            await expect(container).toHaveCSS('border-width', '0px');
+        }
         await canvas[activate]({ position: { x: 20, y: 20 } });
         await expect(canvas).toHaveCSS('outline-style', 'none');
     }
