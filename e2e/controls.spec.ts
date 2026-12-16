@@ -6,12 +6,16 @@ test('Play keeps the toolbar in order and at least 24px from the arrows', async 
     await page.click('#unlock');
     await dismissIntro(page);
     await expect(page.locator('#pause')).toBeVisible();
-    for (const [width, height] of isMobile ? [[412,838], [360,640], [375,667], [838,412]] : [[1440,900]]) {
+    for (const [width, height] of isMobile ? [[412,838], [360,640], [375,667], [838,412], [393,852], [852,393], [320,568]] : [[1440,900]]) {
         await page.setViewportSize({ width, height });
         const boxes = await page.locator('#view > button:visible, #controls button:visible, #jump button:visible')
             .evaluateAll(nodes => nodes.map(node => ({ id: node.id, ...node.getBoundingClientRect().toJSON() })));
         const sound = boxes.find(b => b.id === 'sound')!;
-        await expect(page.locator('#view > button')).toHaveText(['Pause','Sound off','?']);
+        for (const name of ['Menu', 'Sound off', 'Help']) {
+            const button = page.getByRole('button', { name, exact: true });
+            await expect(button).toHaveAttribute('title', name);
+            await expect(button.locator('svg')).toBeVisible();
+        }
         await expect(page.locator('#explored')).toBeVisible({ visible: !isMobile });
         if (width < height) expect(new Set(boxes.filter(b => ['pause','sound','help'].includes(b.id)).map(b => b.top)).size).toBe(1);
         expect(boxes.some(b => b.id === 'swipe')).toBe(false);

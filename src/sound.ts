@@ -171,9 +171,9 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
     const session = audioSession(() => new AudioContext(), () => !document.hidden);
     let hiddenAt: number | undefined;
     function render() {
-        button.removeAttribute('aria-label');
         button.disabled = !window.AudioContext;
-        button.textContent = enabled ? 'Sound on' : 'Sound off';
+        button.title = enabled ? 'Sound on' : 'Sound off';
+        button.setAttribute('aria-label', button.title);
         button.setAttribute('aria-pressed', String(enabled));
     }
     function wake() {

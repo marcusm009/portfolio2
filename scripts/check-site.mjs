@@ -34,8 +34,8 @@ for (const path of pages) {
         contains(html, prefix + 'description" content="' + description + '"');
         contains(html, prefix + 'image" content="' + production + 'images/headshot.jpg"');
     }
-    contains(html, 'rel="icon" href="' + base + 'favicon.png"');
-    contains(html, 'rel="apple-touch-icon" href="' + base + 'apple-touch-icon.png"');
+    contains(html, 'rel="icon" type="image/png" sizes="32x32" href="' + base + 'favicon-32x32.png"');
+    contains(html, 'rel="apple-touch-icon" sizes="180x180" href="' + base + 'apple-touch-icon.png"');
     assert.equal(html.includes('<meta name="robots" content="noindex">'), noindex, path);
     const names = ids(html);
     assert.equal(new Set(names).size, names.length, 'Duplicate IDs on /' + path);
@@ -53,7 +53,7 @@ for (const path of pages) {
         const visible = html.replace(noScript, '').replace(fallback, '')
             .replace(/<dialog id="hints" aria-labelledby="help-title">[\s\S]*?<\/dialog>/, '');
         assert.doesNotMatch(visible, /<(header|nav|dl|ul|article)\b/i);
-        assert.equal(visible.match(/<a\s/g)?.length, 1);
+        assert.equal(visible.match(/<a\s/g)?.length, 2);
         assert.doesNotMatch(html, /id="plain"|Plain view/i);
         assert.match(noScript, /#fallback\[hidden\]\s*\{\s*display:\s*block/);
         contains(visible, '<div class="scene" inert>');
@@ -66,7 +66,7 @@ for (const path of pages) {
         assert.equal(net.match(/<button data-face=/g)?.length, 4);
         assert.doesNotMatch(net, /id="progress"|Beat Level/i);
         assert.doesNotMatch(net, /id="sound"/); // Sound lives only in the Play toolbar.
-        contains(visible, 'id="sound" aria-pressed="false">Sound off</button>');
+        contains(visible, 'id="sound" aria-pressed="false" type="button" aria-label="Sound off"');
         for (const label of ['About', 'Projects', 'Contact', 'Résumé', 'Top', 'Bottom']) {
             const slug = label === 'Résumé' ? 'resume' : label.toLowerCase();
             const hidden = ['top', 'bottom'].includes(slug) ? ' hidden' : '';

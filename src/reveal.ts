@@ -16,6 +16,14 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         header = { hidden: false, anchor: scene.querySelector('#page')?.scrollTop ?? 0 };
         document.body.classList.remove('header-hidden');
     }
+    const brand = document.getElementById('brand')!;
+    brand.addEventListener('focusin', showHeader, options);
+    brand.addEventListener('click', event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        bodies[0].scrollTop = 0;
+        select(0);
+    }, options);
     toolbar.addEventListener('focusin', showHeader, options);
     for (const body of bodies) {
         body.addEventListener('scroll', () => {

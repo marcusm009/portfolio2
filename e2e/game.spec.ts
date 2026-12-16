@@ -61,6 +61,8 @@ test('sound requires interaction and remembers both settings', async ({ page, is
     async function check(enabled: boolean) {
         await expect(sound).toHaveAccessibleName(enabled ? 'Sound on' : 'Sound off');
         await expect(sound).toHaveAttribute('aria-pressed', String(enabled));
+        await expect(sound.locator('.waves')).toBeVisible({ visible: enabled });
+        await expect(sound.locator('.mute')).toBeVisible({ visible: !enabled });
     }
     async function enterPlay() {
         await expect(sound).toBeHidden();

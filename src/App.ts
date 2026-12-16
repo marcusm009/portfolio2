@@ -334,10 +334,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (next.armed) expiry = window.setTimeout(resetCode, timeout);
         if (next.armed !== sequence.armed) {
             view.toggleAttribute('data-armed', next.armed);
-            help.textContent = next.armed ? 'B' : '?';
-            help.setAttribute('aria-label', next.armed ? 'B' : 'Help');
+            help.title = next.armed ? 'B' : 'Help';
+            help.setAttribute('aria-label', help.title);
             if (next.armed) {
-                soundButton.textContent = 'A';
+                soundButton.title = 'A';
                 soundButton.setAttribute('aria-label', 'A');
                 soundButton.removeAttribute('aria-pressed');
                 soundButton.disabled = false;

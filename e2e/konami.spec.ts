@@ -41,7 +41,8 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
                 const sound = page.locator('#sound');
                 await expect(help).toHaveAccessibleName('B');
                 await expect(sound).toHaveAccessibleName('A');
-                await expect(page.locator('#view > button')).toHaveText(['Pause','A','B']);
+                await expect(page.locator('#view > button span:visible')).toHaveText(['A', 'B']);
+                await expect(page.locator('#view > button svg:visible')).toHaveCount(1);
                 if (correct) {
                     await help.click();
                     await expect(page.locator('#hints')).toBeHidden();
@@ -49,6 +50,7 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
                 }
                 await sound.click();
                 await expect(help).toHaveAccessibleName('Help');
+                await expect(page.locator('#view > button svg:visible')).toHaveCount(3);
                 await expect(sound).toHaveAccessibleName('Sound off');
                 await expect(sound).toHaveAttribute('aria-pressed', 'false');
             }
@@ -133,7 +135,7 @@ for (const mode of ['buttons', 'swipes', 'keyboard']) {
             }, { mode, arrows, delay });
             await waitForBlock(page);
             await expect(page.locator('#feedback')).toContainText(delay ? 'already unlocked' : 'Konami code accepted', { timeout: 1500 });
-            await expect(page.locator('#sound')).toHaveText('Sound off');
+            await expect(page.locator('#sound')).toHaveAccessibleName('Sound off');
             await expect(page.locator('#hints')).toBeHidden();
         }
     });
