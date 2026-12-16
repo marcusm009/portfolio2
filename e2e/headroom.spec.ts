@@ -65,7 +65,8 @@ test('About header fits the viewport with usable controls', async ({ page, isMob
     expect(height).toBeLessThanOrEqual(isMobile ? 132 : 160);
     const heading = page.locator('main > h1');
     await expect(heading).toBeInViewport({ ratio: 1 });
-    if (isMobile) expect(await heading.innerText()).toMatch(/Marcus Mills\s+Software Engineer/);
+    await expect(heading).toHaveAccessibleName(/Marcus Mills, Software Engineer/);
+    await expect(heading).toHaveText('Marcus Mills');
     await expect(page.locator('#jump')).not.toContainText(/Beat Level|unlock/i);
     const controls = page.locator('#jump button:visible');
     await expect(controls).toHaveText(['About', 'Projects', 'Résumé', 'Contact', 'Play']);

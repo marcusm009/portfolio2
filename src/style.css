@@ -1,6 +1,47 @@
 body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 main { flex: 1; display: flex; flex-direction: column; }
-main > h1 { text-align: center; font-size: 1.1rem; padding: .5rem; margin: 0; }
+/* Scope the highlight to the brand so article headings keep their existing type. */
+/* latin-ext */
+@font-face {
+  font-family: "Zilla Slab Highlight Brand";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/ZillaSlabHighlight-Bold-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: "Zilla Slab Highlight Brand";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/ZillaSlabHighlight-Bold-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+main > h1 {
+  position: relative;
+  z-index: 3;
+  margin: 0;
+  background: #202020;
+  display: grid;
+  place-items: center;
+  height: 50px;
+}
+#brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 2rem/1 "Zilla Slab Highlight Brand", Georgia, serif;
+  white-space: nowrap;
+  text-decoration: none;
+}
+#brand:focus-visible { outline-offset: 0; }
+#brand img { width: 48px; height: auto; }
+main:has(.scene[data-view=play]) > h1 { height: 2.32rem; }
+main:has(.scene[data-view=play]) #brand { font-size: 1.5rem; }
+main:has(.scene[data-view=play]) #brand img { width: 34px; }
 .scene {
   position: relative;
   flex: 1;
@@ -14,7 +55,7 @@ main > h1 { text-align: center; font-size: 1.1rem; padding: .5rem; margin: 0; }
 }
 [data-state=fallback] .scene { display: none; }
 noscript nav { justify-content: center; border-bottom: 2px solid red; }
-@media (max-width: 420px) { main > h1 { font-size: .85rem; } }
+
 canvas {
   position: absolute;
   inset: 0;
@@ -188,8 +229,13 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   width: max-content;
   max-width: calc(100% - 12px);
 }
-#view > button { overflow-wrap: normal; padding-inline: 3px; font-size: 13px; }
-@media (max-width: 365px) { #view > button { font-size: 12px; } }
+#view > button { display: grid; place-items: center; padding: 0; }
+#view > button:active { filter: brightness(1.2); }
+#view svg { pointer-events: none; }
+#view:not([data-armed]) > button span,
+#view[data-armed] > :is(#sound, #help) svg,
+#sound[aria-pressed=true] .mute,
+#sound[aria-pressed=false] .waves { display: none; }
 #hints {
   color: white;
   max-height: 90dvh;
@@ -274,10 +320,12 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
     width: calc(27rem + (var(--rail) - 27rem) * var(--travel));
     transform: translateX(calc((50% + 6px - 50vw) * var(--travel)));
   }
+  /* Fit the unlocked third row within the portfolio header height budget. */
+  .scene[data-view=page] #toolbar:has([data-face=top]:not([hidden])) { padding-block: 4px; }
   #jump:has([data-face=top][hidden]) { grid-template-rows: 0 44px 44px; }
   #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
-  #view { top: 8px; right: 8px; transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
+  #view { top: 8px; right: max(8px, env(safe-area-inset-right)); transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
   #pause { width: 100%; }
   #view > :is(#sound, #help) { width: 76px; }
   #level-info, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
@@ -304,7 +352,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   scroll-padding-top: var(--header);
   overflow-anchor: none;
 }
-main > h1 { position: relative; z-index: 3; background: black; }
+
 .header-hidden .face #page { scroll-padding-top: 0; }
 .header-hidden :is(main > h1, #toolbar) { transform: translateY(calc(-1 * var(--header))); }
 @media (prefers-reduced-motion: no-preference) {
@@ -319,7 +367,6 @@ main > h1 { position: relative; z-index: 3; background: black; }
 
 /* Center the title in the space beside Top when unlocked. */
 @media (max-width: 849px) and (orientation: portrait), (max-width: 849px) and (min-height: 601px) {
-  body[data-state=ready] main > h1 span:first-child { display: none; }
   body[data-state=ready] main > h1 {
     position: absolute;
     z-index: 4;
@@ -328,13 +375,10 @@ main > h1 { position: relative; z-index: 3; background: black; }
     width: min(72%, 20rem);
     top: 3px;
     height: 40px;
-    display: grid;
-    align-content: center;
-    padding: 0;
-    font-size: clamp(12px, 3.6vw, 16px);
-    text-wrap: balance;
-    pointer-events: none;
   }
+  #toolbar { background: linear-gradient(#202020 44px, black 44px); }
+  #brand { gap: 6px; font-size: clamp(1.25rem, 8vw, 1.875rem); }
+  #brand img { width: 36px; }
   body[data-state=ready]:has([data-face=top]:not([hidden])) main > h1 {
     left: min(25%, 6.75rem);
   }
@@ -449,9 +493,9 @@ main > h1 { position: relative; z-index: 3; background: black; }
 #view > #pause { min-width: 86px; }
 #view > #sound { min-width: 76px; }
 #view[data-armed] > :is(#sound, #help) {
-  background: #ffdf87;
+  background: #382900;
   border-color: #fff2ce;
-  color: #231700;
+  color: #ffdf87;
   font-size: 20px;
   box-shadow: 0 0 16px #ffbf4044;
 }

@@ -26,7 +26,7 @@ test('sound recovers on the first gesture after an interruption', async ({ page 
     await dismissIntro(page);
     const sound = page.locator('#sound');
     await sound.click();
-    await expect(sound).toHaveText('Sound on');
+    await expect(sound).toHaveAccessibleName('Sound on');
     await page.evaluate(() => {
         let hidden = true;
         Object.defineProperties(document, {
@@ -56,6 +56,6 @@ test('sound recovers on the first gesture after an interruption', async ({ page 
     });
     expect(latest.state).toBe('running');
     expect(latest.notes).toBeGreaterThan(3); // Three ambient oscillators plus the tap.
-    await expect(sound).toHaveText('Sound on');
+    await expect(sound).toHaveAccessibleName('Sound on');
     await expect(sound).toHaveAttribute('aria-pressed', 'true');
 });
