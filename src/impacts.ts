@@ -1,56 +1,63 @@
-// Each contact specifies onset (seconds), body resonance (Hz), relative
-// force, decay length (seconds) and surface grit.
-type Contact = [number, number, number, number, number];
+type Contact = [onset: number, stoneHz: number, force: number, duration: number, metal: number];
 const contacts = {
-    tap: [[0, 238, .64, .09, .55]],
-    roll: [[0, 163, .48, .13, 1.35], [.079, 96, 1, .23, .48]],
-    face: [[0, 135, .7, .25, 1.2], [.12, 177, .63, .16, .5]],
-    complete: [[0, 112, .85, .23, .9], [.13, 73, 1, .42, .5],
-        [.15, 110, .32, 1.15, .05], [.15, 147, .24, 1.1, .05]],
-    unlock: [[.32, 267, .7, .11, .85], [.39, 146, .86, .21, .52]],
-    crack: [[0, 353, .76, .065, 1.65], [.034, 227, .6, .095, 1.6], [.098, 409, .32, .11, 2]],
-    light: [[0, 285, .64, .1, .72], [.038, 212, .37, .08, .6]],
-    heavy: [[0, 180, .72, .12, .85], [.058, 86, 1, .28, .45]],
-    extend: [[.1, 124, .42, .42, 2], [.205, 173, .44, .15, 1], [.33, 109, .86, .21, .6]],
-    retract: [[.1, 191, .69, .14, .8], [.15, 119, .48, .48, 2], [.41, 143, .58, .13, .7]],
-    split: [[0, 216, .82, .12, 1.5], [.066, 144, .64, .19, .8], [.145, 161, .56, .18, .85]],
-    merge: [[0, 152, .42, .26, 1.8], [.04, 171, .38, .21, 1.6], [.15, 101, 1, .24, .5]],
-    swap: [[0, 196, .48, .11, .8], [.057, 154, .61, .14, .7]],
-    fall: [[0, 135, .59, .21, 1.4], [.066, 82, .32, .56, 2.5], [.18, 212, .19, .19, 1.9]],
-    thud: [[0, 77, 1, .34, .75], [.095, 133, .39, .17, .9]],
-    reset: [[0, 112, .49, .36, 2], [.19, 132, .8, .22, .8]],
-    intro: [[0, 81, .76, .65, .61], [.17, 123, .52, .41, .83], [.29, 104, .77, .45, .62]],
-    open: [[0, 198, .56, .09, .7], [.05, 139, .42, .24, 1.6]],
-    close: [[0, 148, .36, .19, 1.5], [.09, 117, .72, .16, .54]],
-    tick: [[0, 311, .39, .06, .89]],
-    select: [[0, 249, .51, .075, .68], [.042, 165, .66, .14, .61]],
+    tap: [[0, 238, .64, .075, .85]],
+    roll: [[0, 148, .28, .115, 1.15], [.128, 88, .85, .28, 1]],
+    face: [[0, 135, .62, .18, .7], [.12, 177, .66, .17, 1.1]],
+    complete: [[0, 112, .68, .19, .8], [.15, 73, .89, .46, 1.24]],
+    unlock: [[.32, 267, .6, .09, 1.2], [.39, 146, .84, .22, 1]],
+    crack: [[0, 353, .88, .048, 1.4], [.034, 227, .56, .062, 1.3], [.098, 409, .32, .08, 1.2]],
+    light: [[0, 285, .6, .085, 1], [.038, 212, .34, .07, .9]],
+    heavy: [[0, 180, .64, .1, 1], [.058, 86, 1, .24, .7]],
+    extend: [[.1, 124, .38, .13, .75], [.205, 173, .46, .14, 1], [.33, 109, .86, .21, 1]],
+    retract: [[.1, 191, .69, .14, 1], [.15, 119, .42, .16, .85], [.41, 143, .58, .12, .7]],
+    split: [[0, 216, .78, .1, 1.2], [.066, 144, .62, .16, .9], [.145, 181, .54, .16, 1]],
+    merge: [[0, 152, .42, .15, 1], [.04, 171, .38, .12, 1], [.15, 101, 1, .24, .87]],
+    swap: [[0, 196, .45, .09, 1], [.057, 154, .61, .13, .9]],
+    fall: [[0, 159, .52, .14, 1], [.135, 111, .68, .19, 1.15],
+        [.33, 69, 1, .32, .85], [.415, 142, .31, .12, 1]],
+    thud: [[0, 77, 1, .31, .55], [.095, 133, .32, .14, .8]],
+    reset: [[0, 112, .47, .21, .65], [.19, 132, .78, .2, 1]],
+    intro: [[0, 81, .76, .34, .7], [.17, 123, .52, .24, .9], [.29, 104, .77, .37, 1]],
+    open: [[0, 198, .54, .085, 1], [.05, 139, .42, .19, .9]],
+    close: [[0, 148, .36, .12, .9], [.09, 117, .72, .15, .65]],
+    tick: [[0, 311, .48, .052, 1.1]],
+    select: [[0, 249, .48, .07, 1], [.042, 165, .66, .13, .9]],
 } satisfies Record<string, Contact[]>;
 export type Cue = keyof typeof contacts;
 
+// Frequency ratio, amplitude, time to decay by 60 dB as a fraction of the hit.
+const stone = [[1, 1, 1], [1.68, -.55, .79], [2.83, .4, .58]];
+// Closely spaced low modes beat briefly. The upper modes die away into the body.
+const steel = [
+    [1, .36, .88], [1.083, -.32, .81], [1.71, .31, .68], [2.64, .29, .52],
+    [4.19, -.26, .37], [6.37, .25, .24], [9.53, -.24, .14], [14.28, .21, .08],
+];
+
 export function impact(ctx: BaseAudioContext, cue: Cue, variant: number) {
-    const rate = 24000;
+    const rate = 48000;
     const hits = contacts[cue];
     const length = Math.max(...hits.map(([at,,, duration]) => at + duration));
     const buffer = ctx.createBuffer(1, Math.ceil(rate * length), rate);
     const data = buffer.getChannelData(0);
-    let seed = 71 + variant;
-    for (const [at, hz, force, duration, grit] of hits) {
+    const pitch = [1, .976, 1.014, .987][variant];
+    for (const [at, hz, force, duration, metal] of hits) {
         const start = Math.round(at * rate);
-        let low = 0, mid = 0;
-        for (let i = 0; i < Math.round(duration * rate); i++) {
-            // Subtract two low passes for a band of coarse friction noise.
-            seed = Math.imul(1664525, seed) + 1013904223 | 0;
-            mid += .55 * (seed / 2147483648 - mid);
-            low += .09 * (mid - low);
-            const t = i / rate;
-            const phase = t * 2 * Math.PI * hz * [1, .957, 1.035, .982][variant];
-            const decay = Math.exp(-5.6 * t / duration);
-            const body = Math.sin(phase) + .48 * Math.sin(phase * 2.37)
-                + decay * (.34 * Math.sin(phase * 3.81) + .22 * Math.sin(phase * 6.16));
-            const scrape = (mid - low) * grit * (1 + .32 * Math.sin(t * 153));
-            const edge = Math.min(1, t * 1100, (duration - t) * 500);
-            data[start + i] += .017 * force * edge * (body * decay + scrape * decay ** .72);
+        const frames = Math.round(duration * rate);
+        function resonate(modes: number[][], base: number, gain: number, attack: number) {
+            for (const [ratio, amplitude, decay] of modes) {
+                const step = 2 * Math.PI * base * pitch * ratio / rate;
+                const damping = Math.pow(.001, 1 / (frames * decay));
+                let level = .016 * force * gain * amplitude;
+                for (let i = 0; i < frames; i++) {
+                    const edge = Math.min(1, i / (rate * attack), (frames - i) / (rate * .002));
+                    data[start + i] += level * edge * Math.sin(i * step);
+                    level *= damping;
+                }
+            }
         }
+        // The sharp edge speaks before the load builds up in the slab.
+        resonate(stone, hz, 1, .0025);
+        resonate(steel, 420 + hz * 1.25, metal, .00012);
     }
     return buffer;
 }
