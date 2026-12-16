@@ -5,9 +5,12 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 // w for perspective. Local DOM y points down, and clip y points up.
 export function cssMatrix(clip: Matrix, pixelScale: number, width: number, height: number) {
     const m = clip.m;
+    // WebKit can paint distant faces at their unprojected size when m44 is
+    // large. Normalize the homogeneous matrix without changing x/w or y/w.
+    const divisor = Math.max(1, m[15]);
     const values = [];
     for (let i = 0; i < 16; i += 4) {
-        const scale = i === 12 ? 1 : i === 4 ? -pixelScale : pixelScale;
+        const scale = (i === 12 ? 1 : i === 4 ? -pixelScale : pixelScale) / divisor;
         values.push(m[i] * scale * width / 2, -m[i + 1] * scale * height / 2,
             -m[i + 2] * scale, m[i + 3] * scale);
     }
