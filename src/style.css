@@ -320,6 +320,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
     width: calc(27rem + (var(--rail) - 27rem) * var(--travel));
     transform: translateX(calc((50% + 6px - 50vw) * var(--travel)));
   }
+  /* Fit the unlocked third row within the portfolio header height budget. */
+  .scene[data-view=page] #toolbar:has([data-face=top]:not([hidden])) { padding-block: 4px; }
   #jump:has([data-face=top][hidden]) { grid-template-rows: 0 44px 44px; }
   #stage { inset: 0 176px 0 clamp(282px, 32vw, 400px); }
   #jump button { font-size: clamp(12px, 1.1vw, 15px); }
