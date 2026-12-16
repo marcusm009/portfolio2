@@ -4,7 +4,7 @@ import { dismissIntro, drag, openHome } from './helpers';
 test('pause traps focus, freezes play and persists graphics', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
-    const menu = page.getByRole('dialog', { name: 'Game paused' });
+    const menu = page.getByRole('dialog', { name: 'Menu' });
     const pause = page.locator('#pause');
     const resume = page.locator('#resume-game');
     const quality = page.locator('#quality');
@@ -12,11 +12,12 @@ test('pause traps focus, freezes play and persists graphics', async ({ page, isM
     await dismissIntro(page);
     await expect(page.locator('#view > #pause + #sound + #help')).toHaveCount(1);
     if (isMobile) await page.setViewportSize({ width: 392, height: 852 });
+    await expect(pause).toHaveAccessibleName('Menu');
     await pause.click();
     await expect(menu).toHaveAttribute('aria-modal', 'true');
     await expect(resume).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    await expect(isMobile ? page.locator('#swipe') : quality).toBeFocused();
+    await expect(isMobile ? page.locator('#swipe') : page.locator('#color-blind')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(resume).toBeFocused();
     const camera = () => page.evaluate(() => Reflect.get(window, '__camera'));

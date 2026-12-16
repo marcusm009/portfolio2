@@ -16,6 +16,7 @@ it.each([[390, 844], [1440, 900]])('projects rotated face corners at %s × %s CS
     const scale = .95 / 480;
     const transform = cssMatrix(world.multiply(vp), scale, w, h);
     const m = transform.split('matrix3d(')[1].slice(0, -1).split(',').map(Number);
+    expect(m[15]).toBe(1);
     for (const x of [-240, 240]) {
         for (const y of [-.975 / scale, .975 / scale]) {
             const projected = Vector3.Project(new Vector3(x * scale, -y * scale, 0), world, vp,

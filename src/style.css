@@ -513,19 +513,23 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 }
 #pause-menu::backdrop { background: #050306b8; backdrop-filter: blur(5px); }
 #pause-menu[open] { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-#pause-menu :is(small, h2, #resume-game, #quality, #swipe) { grid-column: 1 / -1; }
+#pause-menu :is(small, h2, #resume-game, #quality, #color-blind, #swipe) { grid-column: 1 / -1; }
 #pause-level { color: #ffaaa9; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; }
 #pause-title { margin: 0 0 8px; font: 700 30px/1.1 var(--body); }
 #pause-menu button { min-height: 52px; border-radius: 8px; font-size: 16px; }
 #resume-game { background: var(--action); border-color: #ff4949; }
 #resume-game:hover { background: #eb1414; }
-#quality, #swipe { padding: 0 16px; text-align: left; }
-#quality strong, #swipe strong { float: right; color: #ffbdbd; }
+#quality, #color-blind, #swipe { padding: 0 16px; text-align: left; }
+#quality strong, #color-blind strong, #swipe strong { float: right; color: #ffbdbd; }
 #pause-menu #swipe { background: #202020; }
 @media (max-height: 460px) {
-  #pause-menu { width: min(480px, 94vw); padding: 14px; }
+  #pause-menu { width: min(480px, 94vw); padding: 10px; }
   #pause-title { font-size: 24px; margin: 0; }
-  #pause-menu:has(#swipe:not([hidden])) :is(#quality, #swipe) { grid-column: auto; }
+  #pause-menu[open] { gap: 6px; }
+  #pause-menu button { min-height: 44px; }
+  #pause-menu :is(#quality, #color-blind, #swipe) { grid-column: auto; }
+  #pause-menu:has(#swipe:not([hidden])) #resume-game { grid-column: auto; }
+  #pause-menu #color-blind { padding: 0 10px; }
 }
 
 @media (max-width: 849px) {
