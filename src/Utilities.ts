@@ -1,5 +1,5 @@
 import { footprint } from './ground/footprint';
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 
 export type Direction = 'w' | 'a' | 's' | 'd';
 

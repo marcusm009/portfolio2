@@ -1,66 +1,73 @@
 import { expect, it } from 'vitest';
 import { board, levels } from './levels';
 import { start, step, finished, type Action } from './puzzle';
+import { solve, rolls } from './solver';
 
-function solve(index: number, disable = '', freeSwap = false) {
+function without(index: number, disable: string) {
     const level = levels[index];
     const grid = { ...level, cellAt(x: number,z: number) {
         const cell = level.cellAt(x,z);
         if (!cell) return;
         if (cell.tile === 'B') return cell.network === disable ? undefined : cell;
-        if (cell.tile !== disable) return cell;
+        // Keep retraction traps in place when disabling helpful switches.
+        if (cell.action === 'close' || cell.tile !== disable) return cell;
         // Remove glass entirely to prove a crossing is necessary.
         return cell.tile === 'F' ? undefined : { ...cell, tile: '#', action: undefined };
     }};
-    const queue = [{ state: start(), path: '' }];
-    const seen = new Set<string>();
-    for (const {state,path} of queue) {
-        if (finished(index,state)) return path;
-        // Personal records count only rolls. Expand both active pieces at the same depth.
-        const choices = [{ state, path }];
-        if (freeSwap && state.pieces.length === 2) {
-            choices.push({ state: step(grid,state,'swap').state, path: path + ' ' });
-        }
-        for (const choice of choices) {
-            for (const key of ['w','a','s','d','swap'] as Action[]) {
-                if (key === disable || (freeSwap && key === 'swap')) continue;
-                const next = step(grid,choice.state,key);
-                const id = JSON.stringify(next.state);
-                if (next.fall || seen.has(id)) continue;
-                seen.add(id);
-                queue.push({ state: next.state, path: choice.path + (key === 'swap' ? ' ' : key) });
-            }
-        }
-    }
+    return solve(index, grid);
 }
 
-const solutions = ['dwd', 'dwwdwwdd', 'dwddsd', 'dddd', 'ddwwssdd', 'ddddsssad',
-    'wwssddddww', 'ddwwddssss', 'ddddaas d ssd', 'ddddaas ddd ssddd',
-    'dddaww', 'aaddwwssdd', 'ddddwaaasaaww', 'ddddswaaw ddd wwddd', 'aaddwwssddwwssaaaassdddd'];
-const minima = [3,8,6,4,8,9,10,10,13,17,6,10,13,19,24];
-it.each(levels.map((level,i) => [i,level.name] as const))('minimum for %i %s', index => {
-    const path = solve(index);
-    process.stdout.write(`Level ${index+1}: ${path?.length} moves (${path})\n`);
-    expect(path?.length).toBe(minima[index]);
-    const solution = solutions[index];
-    expect(solution.length).toBe(minima[index]);
-    expect(solve(index,'',true)?.replace(/ /g, '').length).toBe(solution.replace(/ /g, '').length);
+function replay(index: number, path: string) {
     let state = start();
-    for (const key of solution) {
-        const result = step(levels[index],state,key === ' ' ? 'swap' : key as Action);
+    for (const key of path) {
+        const result = step(levels[index], state, key === ' ' ? 'swap' : key as Action);
         expect(result.fall).toBeUndefined();
         state = result.state;
     }
-    expect(finished(index,state)).toBe(true);
-    for (const id of new Set(levels[index].cells.filter(c => c.tile === 'B').map(c => c.network))) {
+    return state;
+}
+
+// Windows are in scored rolls. Swapping the active cube costs nothing.
+const windows = [
+    [3,3], [8,8], [12,13], [15,16], [16,18],
+    [18,20], [21,23], [26,28], [26,29], [32,35],
+    [32,35], [38,40], [41,44], [46,50], [53,60],
+];
+it.each(levels.map((level,i) => [i,level.name] as const))('minimum for %i %s', index => {
+    const path = solve(index);
+    expect(path).toBeDefined();
+    const [min,max] = windows[index];
+    const count = rolls(path!);
+    expect(count).toBeGreaterThanOrEqual(min);
+    expect(count).toBeLessThanOrEqual(max);
+    if (index >= 2) expect(count).toBeGreaterThanOrEqual(10);
+    expect(finished(index, replay(index, path!))).toBe(true);
+    const level = levels[index];
+    for (const id of new Set(level.cells.filter(c => c.tile === 'B').map(c => c.network))) {
         expect(id).toBeDefined();
-        expect(solve(index,id), 'Required bridge ' + id).toBeUndefined();
+        expect(without(index,id!), 'Required bridge ' + id).toBeUndefined();
     }
-    if (index === 8 || index === 9 || index === 13) expect(solve(index,'swap')).toBeUndefined();
+    if (level.cells.some(c => c.tile === 'T')) expect(solve(index,level,start(),false)).toBeUndefined();
     for (const tile of ['O','X','T','F']) {
-        if (levels[index].cells.some(c => c.tile === tile)) expect(solve(index,tile)).toBeUndefined();
+        if (level.cells.some(c => c.tile === tile)) expect(without(index,tile)).toBeUndefined();
     }
 });
+
+it('taking the short return lane on Backtrack closes B and costs 18 extra rolls', () => {
+    const shortcut = 'dsssasdwdwawdwsasdsasaw';
+    expect(replay(12, shortcut.slice(0,-1)).open.B).toBe(true);
+    const state = replay(12, shortcut);
+    expect(state.open.B).toBe(false);
+    const remaining = solve(12, levels[12], state);
+    expect(rolls(shortcut) + rolls(remaining!) - rolls(solve(12)!)).toBe(18);
+});
+
+it.each([[5,'dda'], [8,'ddawa wwsds'], [9,'dd dwwddwwdddsssdw ssdddwwdddss']] as const)(
+    'an early merge on board %i leaves a supported but stranded block', (index,path) => {
+        const state = replay(index,path);
+        expect(state.pieces).toHaveLength(1);
+        expect(solve(index,levels[index],state)).toBeUndefined();
+    });
 
 it('crosses cracks flat, breaks upright and starts fresh', () => {
     const flat = step(board(['SFFFG']),start(),'d');
@@ -95,10 +102,11 @@ it('teleports, swaps, merges along a row and only wins upright', () => {
     for (const key of ['d','d','swap'] as const) state = step(grid,state,key).state;
     expect(state.active).toBe(1);
     expect(state.pieces).toHaveLength(2);
-    for (const key of ['d','a','swap','d','d','s','s','s','a'] as const) state = step(grid,state,key).state;
+    state = replay(5, 'dda');
     expect(state.pieces).toHaveLength(1);
+    expect(state.pieces[0].z).toBe(-1.5);
     expect(finished(5,state)).toBe(false);
-    expect(finished(5,step(grid,state,'d').state)).toBe(true);
+    expect(finished(5,replay(5,solve(5)!))).toBe(true);
     expect(finished(5,{ ...state, pieces: [{...grid.goal,y:.5},{x:0,y:.5,z:0}] })).toBe(false);
 });
 

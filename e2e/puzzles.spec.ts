@@ -1,3 +1,4 @@
+import { solve } from '../src/solver';
 import { expect, test } from '@playwright/test';
 import { dismissIntro, chooseLevel, openHome } from './helpers';
 
@@ -11,7 +12,8 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     const swap = page.locator('#swap');
     async function moves(keys: string, win = false) {
         for (const [i, key] of [...keys].entries()) {
-            if (isMobile) await page.tap('#' + key);
+            if (key === ' ') await change();
+            else if (isMobile) await page.tap('#' + key);
             else await page.keyboard.press(key);
             if (!win || i + 1 < keys.length) await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
         }
@@ -27,7 +29,7 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
     await moves('d');
     await page.click('#pause');
     await page.click('#reset');
-    await moves('dddd', true);
+    await moves(solve(3)!, true);
     await expect(feedback).toHaveText('Level 4 complete');
     await chooseLevel(page, 6);
     await moves('dd');
@@ -43,12 +45,8 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
         if (isMobile) await swap.tap();
         else await page.keyboard.press('Space');
     }
-    await change();
-    await moves('da');
-    await change();
-    await moves('ddsssa');
+    await moves(solve(5)!.slice(2), true);
     await expect(swap).toBeHidden();
-    await moves('d', true);
     await expect(feedback).toHaveText('Level 6 complete');
 });
 
@@ -57,10 +55,11 @@ test('ten saved clears resume at the first paired bridges', async ({ page }) => 
     await openHome(page);
     await page.click('#unlock');
     await dismissIntro(page, 11);
-    await page.keyboard.press('d');
-    await expect(page.locator('#feedback')).toHaveText('Bridge A opened');
-    await page.keyboard.press('d');
-    await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
-    await page.keyboard.press('d');
+    const path = solve(10)!;
+    for (const [i, key] of [...path.slice(0, 20)].entries()) {
+        await page.keyboard.press(key);
+        await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
+        if (i === 3) await expect(page.locator('#feedback')).toHaveText('Bridge A opened');
+    }
     await expect(page.locator('#feedback')).toHaveText('Bridge B opened');
 });

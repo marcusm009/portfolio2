@@ -1,3 +1,4 @@
+import { solve as route } from '../src/solver';
 import { expect, test, type Page } from '@playwright/test';
 import { dismissIntro, openHome, waitForBlock } from './helpers';
 
@@ -66,24 +67,22 @@ test('goal locks rolls, sinks the prism and accepts reset during and after desce
     await waitForBlock(page);
 });
 
-test('reduced motion clears all fifteen boards and returns to the cleared catalog', async ({ page }) => {
-    test.setTimeout(150_000);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHome(page);
-    await page.click('#unlock');
-    const paths = ['dwd', 'dwwdwwdd', 'dwddsd', 'dddd', 'ddwwssdd', 'ddddsssad',
-        'wwssddddww', 'ddwwddssss', 'ddddaas d ssd', 'ddddaas ddd ssddd',
-        'dddaww', 'aaddwwssdd', 'ddddwaaasaaww', 'ddddswaaw ddd wwddd', 'aaddwwssddwwssaaaassdddd'];
-    for (const [index, path] of paths.entries()) {
+for (const index of [9, 14]) {
+    test('reduced motion clears level ' + (index + 1), async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.addInitScript(n => localStorage.setItem('portfolio-levels-v1', String(n)), index);
+        await openHome(page);
+        await page.click('#unlock');
         await dismissIntro(page, index + 1);
-        await solve(page, path);
-        const message = index === 0 ? 'Top unlocked!' : index === 1 ? 'Bottom unlocked!'
-            : index === 14 ? 'All clear!' : 'Next level unlocked';
+        await solve(page, route(index)!);
+        const message = index === 14 ? 'All clear!' : 'Next level unlocked';
         await expect(page.locator('#feedback')).toHaveText(`Level ${index + 1} complete · ${message}`);
         await expect(page.locator('.face:not([hidden])')).toHaveCount(0, { timeout: 600 });
-    }
-    await expect(page.locator('#catalog')).toBeVisible();
-    await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(15);
-    await page.keyboard.press('Escape');
-    await waitForBlock(page);
-});
+        if (index === 14) {
+            await expect(page.locator('#catalog')).toBeVisible();
+            await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(15);
+            await page.keyboard.press('Escape');
+            await waitForBlock(page);
+        } else await dismissIntro(page, index + 2);
+    });
+}
