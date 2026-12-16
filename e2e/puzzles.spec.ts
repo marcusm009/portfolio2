@@ -59,7 +59,45 @@ test('ten saved clears resume at the first paired bridges', async ({ page }) => 
     for (const [i, key] of [...path.slice(0, 20)].entries()) {
         await page.keyboard.press(key);
         await expect(page.locator('#d')).toHaveAttribute('aria-disabled','false');
-        if (i === 3) await expect(page.locator('#feedback')).toHaveText('Bridge A opened');
+        if (i === 3) await expect(page.locator('#feedback')).toHaveText('Teal bridge opened');
     }
-    await expect(page.locator('#feedback')).toHaveText('Bridge B opened');
+    await expect(page.locator('#feedback')).toHaveText('Amber bridge opened');
+});
+
+test('bridge colors follow the switches and reset on a smaller board', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openHome(page);
+    await page.click('#unlock');
+    await page.click('#grid button:nth-child(15)');
+    await dismissIntro(page, 15);
+    await expect(page.locator('#objective')).toContainText('Open teal · Toggle amber · Reach violet');
+    await expect(page.locator('#hints')).toContainText('Match colors (teal, amber, violet)');
+    async function checkBoard(colors: string[]) {
+        await expect(page.locator('[class*="badge"], [id*="badge"]')).toHaveCount(0);
+        const board = await page.evaluate(() => (window as unknown as {
+            __board: { billboards: string[], materials: string[], textures: string[] }
+        }).__board);
+        expect(board.billboards).toEqual([]);
+        expect([...board.materials, ...board.textures].join(' ')).not.toMatch(/badge-|rail-/);
+        expect(board.materials.filter(name => ['teal','amber','violet'].includes(name)).sort()).toEqual(colors);
+    }
+    async function move(keys: string, message: string) {
+        for (const key of keys) {
+            await page.keyboard.press(key);
+            await expect(page.locator('#d')).toHaveAttribute('aria-disabled', 'false');
+        }
+        await expect(page.locator('#feedback')).toHaveText(message);
+    }
+    await checkBoard(['amber','teal','violet']);
+    const path = solve(14)!;
+    await move(path.slice(0, 8), 'Teal bridge opened');
+    await move(path.slice(8, 17), 'Amber bridge opened');
+    await move(path.slice(17, 22), 'Violet bridge opened');
+    await move(path.slice(22, 27), 'Amber bridge retracted');
+    await move(path.slice(27, 29), 'Amber bridge opened');
+    await move(path.slice(29, 49), 'Violet bridge retracted');
+    await chooseLevel(page, 4);
+    await checkBoard(['teal']);
+    await move(solve(3)!.slice(0, 5), 'Teal bridge opened');
 });

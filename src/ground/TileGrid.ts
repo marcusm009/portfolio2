@@ -2,8 +2,8 @@ import * as BABYLON from '../babylon'
 import { footprint } from './footprint'
 import type { State } from '../puzzle'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
-import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder'
+import { bridgeColors } from '../bridgeColors'
 import type { levels, Network } from '../levels'
 
 export class TileGrid {
@@ -15,14 +15,15 @@ export class TileGrid {
     private updates: ((state: State, instant: boolean) => void)[] = [];
     private motions = new Map<BABYLON.AbstractMesh, number>();
 
+    private accents = new Map<Network, BABYLON.StandardMaterial>();
     private pulses = new Map<Network, number>();
 
     sync(state: State, reset = false, fired: Network[] = []) {
         const instant = reset || matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (instant) {
             for (const id of this.pulses.keys()) {
-                const rail = this.materials['rail-' + id];
-                rail.emissiveColor = rail.diffuseColor;
+                const accent = this.accents.get(id)!;
+                accent.emissiveColor = accent.diffuseColor;
             }
             this.pulses.clear();
         }
@@ -46,14 +47,13 @@ export class TileGrid {
         this.materials.dark = tile('graphite', .12);
         this.materials.F = tile('glass', 0);
         this.materials.F.emissiveColor = new BABYLON.Color3(1,.32,.18);
-        this.materials.B = tile('steel', .35);
         this.materials.G.emissiveColor = BABYLON.Color3.Red();
         scene.onBeforeAnimationsObservable.add(() => {
             const dt = Math.min(50, scene.getEngine().getDeltaTime()) / 240;
             for (const [id, time] of this.pulses) {
                 const t = Math.min(1, time + dt / 2);
-                const rail = this.materials['rail-' + id];
-                rail.emissiveColor = BABYLON.Color3.Lerp(rail.diffuseColor, BABYLON.Color3.White(), Math.sin(t * Math.PI));
+                const accent = this.accents.get(id)!;
+                accent.emissiveColor = BABYLON.Color3.Lerp(accent.diffuseColor, BABYLON.Color3.White(), .45 * Math.sin(t * Math.PI));
                 if (t === 1) this.pulses.delete(id);
                 else this.pulses.set(id,t);
             }
@@ -65,31 +65,35 @@ export class TileGrid {
         });
     }
 
-    private badge(base: BABYLON.AbstractMesh, id: Network, bridge: boolean) {
-        const key = 'badge-' + id;
-        if (!this.materials[key]) {
-            const tint = { A: '#68dbef', B: '#ffbd59', C: '#cea0ff' }[id];
-            const rail = this.materials['rail-' + id] = new BABYLON.StandardMaterial('rail-' + id, this.scene);
-            rail.disableLighting = true;
-            rail.emissiveColor = rail.diffuseColor = BABYLON.Color3.FromHexString(tint);
-            const texture = new DynamicTexture(key, 128, this.scene, true);
-            texture.drawText(id, null, 103, 'bold 112px Arial', '#101019', tint, true);
-            const material = this.materials[key] = new BABYLON.StandardMaterial(key, this.scene);
+    private accent(id: Network) {
+        let material = this.accents.get(id);
+        if (!material) {
+            material = new BABYLON.StandardMaterial(bridgeColors[id].name, this.scene);
+            material.diffuseColor = BABYLON.Color3.FromHexString(bridgeColors[id].hex);
+            material.emissiveColor = material.diffuseColor;
             material.disableLighting = true;
-            material.emissiveTexture = texture;
+            this.accents.set(id, material);
         }
-        const badge = CreatePlane(key, { size: .56 }, this.scene);
-        badge.position.copyFrom(base.position);
-        badge.position.y = .3;
-        if (!bridge) badge.position.addInPlaceFromFloats(.32, .04, -.28);
-        badge.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
-        badge.material = this.materials[key];
-        badge.isPickable = false;
-        this.meshes.push(badge);
+        return material;
+    }
+
+    private socket(x: number, z: number, id: Network) {
+        const square = (r: number) => [
+            new BABYLON.Vector3(-r, 0, -r), new BABYLON.Vector3(r, 0, -r),
+            new BABYLON.Vector3(r, 0, r), new BABYLON.Vector3(-r, 0, r),
+        ];
+        const rim = CreateRibbon('bridge recess', {
+            pathArray: [square(.46), square(.40)], closePath: true,
+            sideOrientation: BABYLON.Mesh.DOUBLESIDE,
+        }, this.scene);
+        rim.position.set(x, -.08, z);
+        rim.material = this.accent(id);
+        rim.visibility = .65;
+        rim.isPickable = false;
+        this.meshes.push(rim);
     }
 
     private decorate(base: BABYLON.AbstractMesh, tile: string, network?: Network) {
-        if (network) this.badge(base, network, tile === 'B');
         const { x,z } = base.position;
         const mark = (dx: number,dz: number,length: number,angle: number, color = 'dark') => {
             const bar = BABYLON.CreateBox('mark',{width:length,height:.018,depth:.095},this.scene);
@@ -102,12 +106,10 @@ export class TileGrid {
         };
         if (tile === 'F' || (tile === 'B' && network)) {
             const cracks = tile === 'F' ? [mark(-.28,0,.44,.5),mark(0,0,.28,-.95),mark(.26,0,.43,.55)] : [];
-            if (tile === 'B') {
-                for (const sign of [-1,1]) mark(sign*.4,0,.87,Math.PI/2,'rail-' + network);
-            }
+            if (tile === 'B' && network) this.socket(x, z, network);
             this.updates.push((state, instant) => {
                 const broken = state.broken?.x === x && state.broken.z === z;
-                const target = tile === 'B' && network ? (state.open[network] ? .96 : .025) : (broken ? 0 : .96);
+                const target = tile === 'B' && network ? (state.open[network] ? .96 : 0) : (broken ? 0 : .96);
                 cracks.forEach(c => c.isVisible = !broken);
                 if (instant) {
                     this.motions.delete(base);
@@ -126,14 +128,13 @@ export class TileGrid {
             } else {
                 for (const sign of [-1,1]) symbols.push(mark(0,0,.72,sign*Math.PI/4));
             }
-            const stripe = mark(.4,0,.87,Math.PI/2,'rail-' + network);
+            for (const symbol of symbols) symbol.material = this.materials.dark;
             this.updates.push(state => {
                 const pressed = state.pieces.some(p => (tile === 'O' || p.y === 1)
                     && footprint(p).some(c => c.x === x && c.z === z));
-                stripe.scaling.x = pressed ? .45 : 1;
+                base.position.y = pressed ? -.105 : -.07;
                 for (const symbol of symbols) {
-                    symbol.material = this.materials[state.open[network] ? 'G' : 'dark'];
-                    symbol.position.y = pressed ? .003 : .025;
+                    symbol.position.y = pressed ? -.032 : .025;
                 }
             });
         }
@@ -171,12 +172,19 @@ export class TileGrid {
         this.motions.clear();
         this.meshes.reverse().forEach(mesh => mesh.dispose());
         this.meshes = [];
+        this.pulses.clear();
+        this.accents.forEach(material => material.dispose());
+        this.accents.clear();
+        // Keep seams visible between adjacent unlit decks, even at a shallow angle.
+        const side = new BABYLON.Color4(.48, .48, .48, 1);
+        const top = new BABYLON.Color4(1, 1, 1, 1);
+        const accentBox = { faceColors: [side, side, side, side, top, side] };
         const sources = new Map<BABYLON.Material, BABYLON.Mesh>();
         for (const { x, z, tile, network } of level.cells) {
-            const material = this.materials[tile] ?? this.materials['#'];
+            const material = network ? this.accent(network) : this.materials[tile] ?? this.materials['#'];
             const name = 'tile_' + x + ',' + z;
             const source = sources.get(material);
-            const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, {}, this.scene);
+            const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, network ? accentBox : {}, this.scene);
             if (mesh instanceof BABYLON.Mesh) {
                 mesh.material = material;
                 sources.set(material, mesh);

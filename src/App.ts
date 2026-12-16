@@ -1,3 +1,4 @@
+import { bridgeColors } from './bridgeColors';
 import { autoSnap } from './auto-snap';
 import { resumeState } from './continue';
 import { recordHud } from './record-hud';
@@ -149,12 +150,14 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const panels = createPanels();
     const objective = document.getElementById('objective')!;
     const swap = document.querySelector<HTMLButtonElement>('#swap')!;
+    const { A: teal, B: amber, C: violet } = bridgeColors;
+    document.getElementById('bridge-colors')!.textContent = [teal.name, amber.name, violet.name].join(', ');
     const hintsByLevel = ['Stand upright on the red ring','Stand upright on the red ring',
         'Cross cracks lying flat','Touch the circle to build a bridge','Stand on X to toggle the bridge',
         'Stand on twin bars to split','Touch the circle · Cross cracks flat','Stand on X · Avoid weak spots',
         'Send a cube to the circle','Toggle the bridge · Rejoin to finish',
-        'Match circles to bridges A and B', 'Open A · Stand on X for B',
-        'Avoid the B circle on your return', 'One circle for each cube', 'Open A · Toggle B · Reach C'];
+        `Match colors · ${teal.name} and ${amber.name}`, `Open ${teal.name} · Stand on ${amber.name} X`,
+        `Avoid the ${amber.name} circle on return`, 'One circle for each cube', `Open ${teal.name} · Toggle ${amber.name} · Reach ${violet.name}`];
     function refreshProgress() {
         showProgress(panels, cleared);
         screens.refresh(level, cleared);
@@ -313,6 +316,11 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         for (const key of held) if (typeof key === 'string') release(key);
     }, options);
     if (navigator.webdriver) {
+        Object.defineProperty(window, '__board', { configurable: true, get: () => ({
+            billboards: scene.meshes.filter(mesh => mesh.billboardMode).map(mesh => mesh.name),
+            materials: scene.materials.map(material => material.name),
+            textures: scene.textures.map(texture => texture.name),
+        }) });
         Object.defineProperty(window, '__camera', { configurable: true, get: () => ({
             alpha: camera.alpha, beta: camera.beta, radius: camera.radius,
             phase: snap.phase, due: snap.due, target: defaultView(),

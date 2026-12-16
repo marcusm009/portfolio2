@@ -1,3 +1,4 @@
+import { bridgeStatus } from '../bridgeColors';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { goalDrop, hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
@@ -108,6 +109,7 @@ export class HtmlRectangularPrism {
             this.roll = undefined;
             const split = this.split;
             const { state, fall, cues, fired } = step(grid.level,this.state,this.direction);
+            const changed = fired.filter(id => state.open[id] !== this.state.open[id]);
             this.state = state;
             grid.sync(state, false, fired);
             cues.forEach(this.cue);
@@ -145,7 +147,7 @@ export class HtmlRectangularPrism {
                     this.falling.body.setLinearVelocity(result.direction.scale(speed * .5));
                 }
             } else {
-                const message = fired.map(id => `Bridge ${id} ${state.open[id] ? 'opened' : 'closed'}`).join(' · ');
+                const message = changed.map(id => bridgeStatus(id, state.open[id])).join(' · ');
                 this.setPhase('ready', message);
             }
         });
