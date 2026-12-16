@@ -25,8 +25,7 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
             if (mode === 'keyboard') {
                 for (const key of [...arrows, correct ? 'b' : 'a', 'a']) {
                     await page.keyboard.press(key);
-                    // Only the invalid A suffix rolls the block. Arrow keys orbit.
-                    if (!correct && key === 'a') await waitForBlock(page);
+                    if (key.startsWith('Arrow') || (!correct && key === 'a')) await waitForBlock(page);
                     else await waitForRender(page);
                 }
             } else {

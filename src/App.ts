@@ -13,7 +13,6 @@ import { effects } from './sound';
 import { guide } from './reveal';
 import { revealCamera } from './reveal-camera';
 import { createPanels, readerFor, showProgress } from './reader';
-import { explore, faces } from './faces';
 import { qualityPreference } from './quality';
 import { navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
@@ -118,6 +117,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
 
 function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const camera = new BABYLON.ArcRotateCamera('camera', home.alpha, home.beta, home.radius, new BABYLON.Vector3(0, 1, 0), scene);
+    camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
     camera.wheelDeltaPercentage = .01;
     camera.minZ = 0.1;
     camera.maxZ = 1000;
@@ -264,14 +264,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             feedbackUntil = pause.now() + 1800;
         }
     };
-    const progress = document.getElementById('explored')!;
-    let visited = 0;
-    const showCount = () => {
-        const count = faces.filter((_, i) => visited & (1 << i)).length;
-        progress.textContent = `Faces explored: ${count}/${faces.length}`;
-        progress.classList.toggle('complete', count === faces.length);
-    };
-    showCount();
     const phone = matchMedia('(pointer: coarse) and ((max-width: 849px) or (max-height: 600px))');
     const gesture = playSwipe();
     const toggle = document.getElementById('swipe')!;
@@ -289,24 +281,15 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }
     const reader = readerFor(panels, cameraInput, options);
-    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, sound, (index, local) => {
-        const next = explore(visited, index, local);
-        if (visited === next) return;
-        visited = next;
-        showCount();
-    }, pause.now);
+    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, sound, pause.now);
     const canvas = scene.getEngine().getRenderingCanvas()!;
-    // The intro can transfer focus automatically, even on touch-only visits.
-    window.addEventListener('keydown', event => {
-        if (!event.metaKey && !event.ctrlKey && !event.altKey) canvas.classList.add('keyboard');
-    }, { ...options, capture: true });
     // Count from release, including Babylon's inertia in the quiet period.
-    const held = new Set<number | string>();
+    const held = new Set<number>();
     function interact() {
         nav.cancel();
         snap.interact();
     }
-    function release(input: number | string) {
+    function release(input: number) {
         if (held.delete(input)) snap.interact();
     }
     canvas.addEventListener('pointerdown', event => {
@@ -320,17 +303,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     canvas.addEventListener('wheel', () => {
         if (!pause.paused && !locked() && tour.playing) interact();
     }, options);
-    canvas.addEventListener('keydown', event => {
-        if (!pause.paused && !locked() && event.key.startsWith('Arrow')) {
-            held.add(event.key);
-            interact();
-        }
-    }, options);
-    window.addEventListener('keyup', event => release(event.key), options);
     window.addEventListener('blur', () => held.forEach(release), options);
-    canvas.addEventListener('blur', () => {
-        for (const key of held) if (typeof key === 'string') release(key);
-    }, options);
     if (navigator.webdriver) {
         Object.defineProperty(window, '__board', { configurable: true, get: () => ({
             letters: scene.meshes.filter(mesh => mesh.isVisible && mesh.name.startsWith('letter-')).map(mesh => mesh.name),
@@ -375,7 +348,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     // while preserving mouse and keyboard activation (detail zero).
     const touched = new WeakMap<Element, number>();
     window.addEventListener('pointerdown', event => {
-        canvas.classList.remove('keyboard');
         if (event.pointerType === 'mouse' && event.target instanceof Element) {
             const button = event.target.closest('button');
             if (button) touched.delete(button);
@@ -453,7 +425,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         toggle.hidden = !phone.matches;
         toggle.querySelector('strong')!.textContent = swiping ? 'On' : 'Off';
         toggle.setAttribute('aria-pressed', String(swiping));
-        canvas.setAttribute('aria-label', locked() ? 'Camera locked. Swipe or use WASD to roll' : orbitLabel);
+        canvas.setAttribute('aria-label', locked() ? 'Camera locked. Swipe or use WASD or arrow keys to roll' : orbitLabel);
         if (tour.playing) {
             if (!pause.paused && locked()) nav.advance(0, true);
             cameraInput(reader.reading);
@@ -572,7 +544,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     function playing() {
         return tour.playing && !screens.active && !reader.expanded && !document.querySelector('dialog[open]');
     }
-    // Observe arrows before Babylon handles canvas orbit. Leave menu navigation alone.
+    // Check the Konami sequence before rolling. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
         if (event.repeat) return;
         if (!playing() || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
@@ -591,11 +563,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             event.preventDefault();
             if (!event.repeat) box.swap();
         }
-        if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
+        const direction = directions.find(id => key === id || event.key === arrowKeys[id]);
+        if (direction) {
             event.preventDefault();
-            roll(key);
+            roll(direction);
         }
     }, options);
+    const directions = ['w', 'a', 's', 'd'] as const;
     const arrowKeys = { w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight' };
     function roll(key: keyof typeof arrowKeys) {
         box.move(locked() ? boardDirection(key, camera.alpha) : key);
@@ -605,7 +579,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         enter(arrowKeys[key]);
         roll(key);
     }
-    for (const key of ['w', 'a', 's', 'd'] as const) {
+    for (const key of directions) {
         document.getElementById(key)!.addEventListener('click', () => arrow(key), options);
     }
 

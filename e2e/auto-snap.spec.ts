@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dismissIntro, openHome } from './helpers';
+import { dismissIntro, openHome, waitForBlock } from './helpers';
 
 type View = { alpha: number; beta: number; radius: number };
 type State = View & { phase: string; target: View; due?: number };
@@ -41,13 +41,37 @@ for (const reduced of [false, true]) {
                 const state = (window as Window & { __camera?: State }).__camera!;
                 return state.phase === 'returning' && performance.now() - state.due! > 100;
             }, undefined, { timeout: 5000 });
-            await page.keyboard.down('ArrowDown');
+            await page.mouse.down();
             const interrupted = await camera(page);
             expect(interrupted.phase).toBe('waiting');
             expect(Math.abs(interrupted.alpha - Math.PI)).toBeGreaterThan(.05);
-            await expect.poll(async () => (await camera(page)).beta).toBeGreaterThan(interrupted.beta + .01);
-            await page.keyboard.up('ArrowDown');
+            await page.mouse.move(x + width*.25 + 85, y + height*.25 - 40, { steps: 4 });
+            await expect.poll(async () => Math.abs((await camera(page)).beta - interrupted.beta)).toBeGreaterThan(.01);
+            await page.mouse.up();
         }
         await centered(page);
     });
 }
+
+test('arrow keys solve level one like WASD without orbiting', async ({ page }) => {
+    await openHome(page);
+    await page.click('#unlock');
+    await dismissIntro(page);
+    await centered(page);
+    // Follow D-W-D with a reversal on each axis to exercise all four arrows.
+    const moves = ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowUp'];
+    for (const [index, key] of moves.entries()) {
+        await page.keyboard.down(key);
+        try {
+            await expect(page.locator('#counters')).toContainText('Moves ' + (index + 1));
+            await waitForBlock(page);
+            const { alpha, beta, radius, target, phase } = await camera(page);
+            expect(phase).toBe('idle');
+            expect({ alpha, beta, radius }).toEqual(target);
+        } finally {
+            await page.keyboard.up(key);
+        }
+    }
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#feedback')).toContainText('Level 1 complete');
+});

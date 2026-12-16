@@ -16,7 +16,7 @@ test('Play keeps the toolbar in order and at least 24px from the arrows', async 
             await expect(button).toHaveAttribute('title', name);
             await expect(button.locator('svg')).toBeVisible();
         }
-        await expect(page.locator('#explored')).toBeVisible({ visible: !isMobile });
+
         if (width < height) expect(new Set(boxes.filter(b => ['pause','sound','help'].includes(b.id)).map(b => b.top)).size).toBe(1);
         expect(boxes.some(b => b.id === 'swipe')).toBe(false);
         const [up, left, down] = ['w','a','s'].map(id => boxes.find(b => b.id === id)!);
@@ -170,7 +170,7 @@ for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
     });
 }
 
-test('Play shows canvas focus only for keyboard input', async ({ page, isMobile }) => {
+test('Play keeps the canvas outline hidden for automatic, keyboard and pointer focus', async ({ page, isMobile }) => {
     await openHome(page);
     const activate = isMobile ? 'tap' : 'click';
     await page.locator('#unlock')[activate]();
@@ -183,8 +183,7 @@ test('Play shows canvas focus only for keyboard input', async ({ page, isMobile 
         await page.setViewportSize(size);
         await waitForRender(page);
         await canvas.press('d');
-        await expect(canvas).toHaveCSS('outline-width', '1px');
-        await expect(canvas).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+        await expect(canvas).toHaveCSS('outline-style', 'none');
         await canvas[activate]({ position: { x: 20, y: 20 } });
         await expect(canvas).toHaveCSS('outline-style', 'none');
     }

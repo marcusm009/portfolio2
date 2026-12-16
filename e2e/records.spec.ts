@@ -13,7 +13,7 @@ async function checkLayout(page: Page) {
     await expect(counters).toBeInViewport({ ratio: 1 });
     await expect.poll(() => counters.evaluate(el => {
         const a = el.getBoundingClientRect();
-        return [...document.querySelectorAll('#toolbar, #view, #controls, #objective, #feedback, #explored')]
+        return [...document.querySelectorAll('#toolbar, #view, #controls, #objective, #feedback')]
             .filter(node => {
                 const b = node.getBoundingClientRect();
                 return b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

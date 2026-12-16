@@ -30,7 +30,7 @@ export class HtmlRectangularPrism {
     private readonly cue: (cue: TileCue) => void;
 
     constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase, message?: string) => void,
-        cue: (cue: TileCue) => void, onView: (index: number, camera: B.Vector3) => void,
+        cue: (cue: TileCue) => void,
         now = () => performance.now()) {
         this.now = now;
         this.cue = cue;
@@ -79,12 +79,12 @@ export class HtmlRectangularPrism {
                 const sign = index === 4 ? 1 : -1;
                 plane.rotation.x = sign * Math.PI / 2;
                 plane.position.y = sign * 1.001;
-                attachHtmlFace(plane, element, .95, .95, () => {});
+                attachHtmlFace(plane, element, .95, .95);
                 return;
             }
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge, camera => onView(index, camera),
+            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge,
                 () => this.phase === 'dropping');
         });
 
