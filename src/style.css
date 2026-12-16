@@ -197,13 +197,11 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   inset: 0;
   pointer-events: none;
   opacity: calc(.78 * (1 - var(--dock, 0)));
-  background:
-    linear-gradient(112deg, #718295, #39434b 18%, #8799aa 39%, #aab5bd 45%, #69747d 58%, #39434b 80%, #8795a4),
-    url("./textures/steel.webp");
-  background-blend-mode: hard-light;
-  background-size: 150% 100%, 100% auto;
-  background-position: var(--glint, 50%) center, center;
-  box-shadow: inset 3px 4px 3px #fff, inset -4px -5px 4px #070d12, inset 0 0 18px #cedeea;
+  /* Bake the reflection so orbiting only transforms the painted surface. */
+  background: url("./textures/steel-lit.webp") center / 100% 100% no-repeat;
+  border: solid;
+  border-width: 4px 4px 5px 3px;
+  border-color: #eff6ff #151d25 #070d12 #cedeea;
 }
 .face:not(.expanded) > button {
   z-index: 2;

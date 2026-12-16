@@ -22,6 +22,7 @@ export class HtmlRectangularPrism {
     private direction!: Direction;
     private moving!: B.Mesh;
     private elapsed = 0;
+    private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
     private dropStart = 0;
     private readonly now: () => number;
 
@@ -76,10 +77,9 @@ export class HtmlRectangularPrism {
                 () => this.phase === 'dropping');
         });
 
-        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         scene.onBeforeAnimationsObservable.add(() => {
             if (this.phase === 'dropping') {
-                const drop = goalDrop(this.now() - this.dropStart, reduced.matches);
+                const drop = goalDrop(this.now() - this.dropStart, this.reduced.matches);
                 mesh.position.y = drop.y;
                 mesh.setEnabled(drop.visible);
                 if (drop.complete) this.setPhase('complete');
@@ -88,10 +88,10 @@ export class HtmlRectangularPrism {
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
-                if (shouldRecover(this.moving.position.y, this.elapsed, reduced.matches)) this.reset(true);
+                if (shouldRecover(this.moving.position.y, this.elapsed, this.reduced.matches)) this.reset(true);
                 return;
             }
-            const progress = reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
+            const progress = this.reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
             applyRoll(this.roll!, progress, this.moving.position, this.moving.rotationQuaternion!);
             if (progress < 1) return;
             this.roll = undefined;
@@ -154,6 +154,8 @@ export class HtmlRectangularPrism {
 
     drop() {
         this.dropStart = this.now();
+        // The winning roll already ran this frame's animation callback.
+        if (this.reduced.matches) this.mesh.setEnabled(false);
         this.setPhase('dropping');
     }
 
