@@ -1,5 +1,8 @@
+import { Viewport } from '@babylonjs/core/Maths/math.viewport';
+import { home } from './navigation';
+import { frame } from './viewport';
 import { it, expect } from 'vitest';
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { applyRoll, hasSupport, planRoll, type Direction } from './Utilities';
 import { levels, won, complete, completeAll, levelStatus } from './levels';
 import { preferences } from './preferences';
@@ -67,4 +70,26 @@ it('names all fifteen stages and marks the progress boundary', () => {
     expect(new Set(levels.map(level => level.name.trim()).filter(Boolean)).size).toBe(15);
     expect([0,1,2].map(i => levelStatus(i,1))).toEqual(['cleared','available','locked']);
     expect(levels.every((_,i) => levelStatus(i,15) === 'cleared')).toBe(true);
+});
+
+// Match the Play camera's home target and steeper angle for the final five boards.
+it.each([[360,640], [640,360]])('frames every redesigned floor at %i by %i', (w,h) => {
+    const { horizontal, fov } = frame(w/h);
+    const projection = new Matrix();
+    Matrix.PerspectiveFovLHToRef(fov, w/h, .1, 1000, projection, !horizontal);
+    const viewport = new Viewport(0, 0, w, h);
+    levels.forEach(({ center, radius, cells, name }, index) => {
+        if (index < 2) return;
+        const beta = index >= 10 ? .36 : home.beta;
+        const target = new Vector3(center.x, .4, center.z);
+        const eye = target.add(new Vector3(-Math.sin(beta), Math.cos(beta), 0).scale(radius));
+        const transform = Matrix.LookAtLH(eye, target, Vector3.Up()).multiply(projection);
+        for (const { x,z } of cells) {
+            for (const dx of [-.5,.5]) for (const dz of [-.5,.5]) {
+                const corner = new Vector3(x + dx, 0, z + dz);
+                const p = Vector3.Project(corner, Matrix.Identity(), transform, viewport);
+                expect(Math.min(p.x, w-p.x, p.y, h-p.y), name).toBeGreaterThan(0);
+            }
+        }
+    });
 });

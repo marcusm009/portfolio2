@@ -1,3 +1,4 @@
+import { preferences } from './preferences';
 import { expect, it } from 'vitest';
 import { count, fresh, records } from './records';
 
@@ -50,4 +51,16 @@ it('counts landings once, ignores swaps and blocked input, and scores only the w
     expect(reset).toEqual({ ...fresh, attempts: 3 });
     const win = count(count(count(reset, 'rolling'), 'ready'), 'dropping');
     expect(count(win, 'complete')).toEqual({ moves: 1, attempts: 3, rolling: false });
+});
+
+it('ignores previous campaign scores while keeping unlocked levels', () => {
+    const data = new Map([['portfolio-records-v1', '{"2":6}'], ['portfolio-levels-v1', '10']]);
+    const storage = () => ({
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => data.set(key,value),
+    });
+    expect(records(storage).best(2)).toBeUndefined();
+    records(storage).finish(2,12);
+    expect(records(storage).best(2)).toBe(12);
+    expect(preferences(storage).cleared).toBe(10);
 });

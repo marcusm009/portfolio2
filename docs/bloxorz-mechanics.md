@@ -17,7 +17,9 @@ Use equal-width rows in `board(rows, name, switches)`. At the home camera, W goe
 
 For example, Backtrack uses `{ O: ['O','A','open'], R: ['O','B','close'], X: ['X','B','toggle'] }`. The first circle connects A permanently. The second circle retracts B. The heavy switch reverses B. Open and close are idempotent. Each contact operates its own switch, with one sound for each resulting bridge change.
 
-The tests search by input count and by successful rolls (free swaps), replay the recorded solutions and remove each span group in turn to check that it matters.
+The breadth-first solver in `src/solver.ts` scores one successful roll per step. A space in a solution swaps the active cube for free before the next roll. The search tracks both poses, the active cube, the bridge networks and broken floor using the same transitions as Play.
+
+`src/puzzle.test.ts` checks the optimal roll window for each board, replays every solution and removes each span group in turn to check that it matters. It also checks early merges that strand the block and the cost of retracting B on Backtrack. When changing the campaign, review these windows and bump the personal-best key in `src/records.ts` if the old scores no longer apply.
 
 Support is checked before operating a switch and again afterward, including under the stationary cube. A switch cannot rescue an already unsupported landing. Removing support causes a fall, with a tip toward the gap for a half-supported prism. Swapping never retriggers a switch. Falling or Reset Block restores the spawn, floor and initial bridge state. Reduced motion skips the roll and floor transitions and recovers on the next fall tick.
 
