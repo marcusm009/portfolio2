@@ -15,10 +15,7 @@ function pose(index: number) {
 
 export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
     const eye = new FreeCamera('reader', center.clone(), scene);
-    // A cap-to-side turn can put the playfield behind the prism. Reserve a
-    // layer outside Babylon's default mask for reader-only views of the frame.
-    const frameLayer = 0x10000000;
-    for (const part of mesh.getChildMeshes()) part.layerMask |= frameLayer;
+    // Reader faces are DOM projections. Hide the board during face-to-face turns.
     eye.minZ = .01;
     eye.rotationQuaternion = Q.Identity();
     const block = mesh.rotationQuaternion!;
@@ -32,7 +29,7 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
         eye.position.copyFrom(target.subtract(forward.applyRotationQuaternion(rotation).scale(radius)));
     }
     function read(id: number, from: number, mode: Mode, snap: boolean) {
-        eye.layerMask = frameLayer;
+        eye.layerMask = 0;
         scene.activeCamera = eye;
         if (snap) {
             mesh.position.copyFrom(center);
@@ -69,7 +66,7 @@ export function revealCamera(scene: Scene, orbit: ArcRotateCamera, mesh: Mesh) {
             const direction = fixed ? rotation : Q.Slerp(rotation, start.multiply(pose(id)), t);
             block.copyFrom(fixed ? Q.Slerp(start, rotation.multiply(pose(id).conjugate()), t) : start);
             V.LerpToRef(origin, center, t, mesh.position);
-            if (t === 1) eye.layerMask = frameLayer;
+            if (t === 1) eye.layerMask = 0;
             place(direction, radius * (1-t) + fit(id).radius * t,
                 mesh.position.subtract(offset.scale(1-t)));
         };

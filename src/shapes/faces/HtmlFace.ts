@@ -95,7 +95,12 @@ export function attachHtmlFace(node: TransformNode, element: HTMLElement, width:
             const cut = Math.max(0, .5 - y / height) * 100;
             element.style.clipPath = world.m[5] > 0 ? `inset(0 0 ${cut}% 0)` : `inset(${cut}% 0 0)`;
         } else element.style.clipPath = '';
-        if (!element.hidden) project();
+        if (!element.hidden) {
+            // Slide the reflection across the grain as the viewing angle changes.
+            const glint = Math.round(50 + 50 * localCamera.x / localCamera.length());
+            element.style.setProperty('--glint', glint + '%');
+            project();
+        }
     });
     scene.onDisposeObservable.addOnce(() => {
         observer.disconnect();

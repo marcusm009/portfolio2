@@ -41,9 +41,9 @@ export function visit(state: Reveal, face: number, autoPlay = true): Reveal {
 
 export function framing(aspect: number, cap: boolean, fov: number, horizontal: boolean, contain = false) {
     // Fit the full upright panel in landscape. Keep the portrait cover framing.
-    const height = cap ? .95 : 1.95;
-    const span = contain ? Math.max(.95 / aspect, height) * 1.04
-        : aspect > 1 ? height * 1.04 : .99 * Math.min(.95 / aspect, height);
+    const height = cap ? 1 : 2;
+    const span = contain ? Math.max(1 / aspect, height) * 1.04
+        : aspect > 1 ? height * 1.04 : .99 * Math.min(1 / aspect, height);
     const distance = span * (horizontal ? aspect : 1) / (2 * Math.tan(fov / 2));
     return { radius: (cap ? 1 : .5) + distance };
 }

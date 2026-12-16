@@ -31,6 +31,8 @@ it('drops a half-supported block as quickly as a full miss and honors reduced mo
         grid.build(levels[0]);
         const change = vi.fn();
         const block = new HtmlRectangularPrism(scene, [], grid, change, vi.fn());
+        expect(block.mesh.getChildMeshes()).toHaveLength(0);
+        expect(scene.getMaterialByName('scarlet')).toBeNull();
         const dt = 1000 / 60;
         vi.spyOn(engine, 'getDeltaTime').mockReturnValue(dt);
         function tick() {

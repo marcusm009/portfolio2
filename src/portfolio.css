@@ -6,7 +6,7 @@
 }
 body {
   margin: 0;
-  background: #000;
+  background: #202020;
   color: #ddd;
   font: 1rem/1.6 var(--body);
   overflow-wrap: anywhere;
@@ -14,7 +14,7 @@ body {
 a { color: #fff; text-decoration: underline red 2px; text-underline-offset: .22em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid red; outline-offset: 3px; }
-.skip { position: absolute; top: -10rem; background: #000; padding: .6rem; z-index: 5; }
+.skip { position: absolute; top: -10rem; background: #202020; padding: .6rem; z-index: 5; }
 .skip:focus { top: .5rem; left: .5rem; }
 header, nav {
   display: flex;

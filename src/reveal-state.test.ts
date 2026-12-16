@@ -46,13 +46,13 @@ it('covers portrait and fits the upright panel in landscape', () => {
     for (const aspect of [.3,.8,1,1.5,3]) for (const cap of [true,false]) {
         const {radius} = framing(aspect,cap,.84,aspect < 1);
         const h = 2 * (radius - (cap ? 1 : .5)) * Math.tan(.42) / Math.min(1,aspect);
-        const height = cap ? .95 : 1.95;
+        const height = cap ? 1 : 2;
         if (aspect > 1) {
             expect(h).toBeGreaterThan(height);
-            expect(h * aspect).toBeGreaterThan(.95);
+            expect(h * aspect).toBeGreaterThan(1);
         } else {
             expect(h).toBeLessThan(height);
-            expect(h * aspect).toBeLessThan(.95);
+            expect(h * aspect).toBeLessThan(1);
         }
     }
 });

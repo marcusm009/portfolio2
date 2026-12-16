@@ -1,3 +1,6 @@
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
+import slate from '../textures/slate.webp'
+import relief from '../textures/relief.webp'
 import * as BABYLON from '../babylon'
 import { footprint } from './footprint'
 import type { State } from '../puzzle'
@@ -46,6 +49,13 @@ export class TileGrid {
             return material;
         };
         this.materials = { '#': tile('stone', .95), S: tile('spawn', .6), G: tile('goal', 0) };
+        const grain = new Texture(slate, scene);
+        const normal = new Texture(relief, scene);
+        normal.level = .65;
+        for (const stone of [this.materials['#'], this.materials.S]) {
+            stone.diffuseTexture = grain;
+            stone.bumpTexture = normal;
+        }
         this.materials.dark = tile('graphite', .12);
         this.materials.F = tile('glass', 0);
         this.materials.F.emissiveColor = new BABYLON.Color3(1,.32,.18);
@@ -275,6 +285,8 @@ export class TileGrid {
                 mesh.material = material;
                 sources.set(material, mesh);
             }
+            // Vary the cut without breaking instancing or rotating bridge animations.
+            if (tile === '#') mesh.rotation.y = ((x * 7 + z * 3 + x * z) % 4) * Math.PI / 2;
             mesh.scaling.set(.96, .14, .96);
             mesh.position.set(x, -.07, z);
             mesh.isPickable = false;
