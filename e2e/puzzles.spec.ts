@@ -101,3 +101,46 @@ test('bridge colors follow the switches and reset on a smaller board', async ({ 
     await checkBoard(['teal']);
     await move(solve(3)!.slice(0, 5), 'Teal bridge opened');
 });
+
+test('Menu toggles flat bridge letters across boards and reloads', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const toggle = page.locator('#color-blind');
+    async function start(level: number) {
+        await openHome(page);
+        await page.click('#unlock');
+        await page.click(`#grid button:nth-child(${level})`);
+        await dismissIntro(page, level);
+    }
+    async function check(letters: string) {
+        const board = await page.evaluate(() => Reflect.get(window, '__board'));
+        expect(board.billboards).toEqual([]);
+        expect(board.letters.sort()).toEqual([...letters].map(id => 'letter-' + id));
+    }
+    async function change(on: boolean) {
+        await page.click('#pause');
+        await expect(toggle).toHaveAttribute('aria-pressed', String(!on));
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+        await expect(toggle).toHaveAccessibleName('Color blind mode: ' + (on ? 'On' : 'Off'));
+        await page.click('#resume-game');
+    }
+    await start(15);
+    await check('');
+    await change(true);
+    await check('AABBCC');
+    await chooseLevel(page, 4);
+    await check('AA');
+    const textures = await page.evaluate(() => Reflect.get(window, '__board').textures as string[]);
+    expect(textures.filter(name => name.startsWith('glyph-'))).toEqual(['glyph-A']);
+    await change(false);
+    await check('');
+    await change(true);
+    await page.reload();
+    await start(4);
+    await check('AA');
+    await chooseLevel(page, 15);
+    await check('AABBCC');
+    await change(false);
+    await check('');
+});

@@ -146,6 +146,18 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     let cleared = settings.cleared;
     let level = resumeState(cleared).index;
     const tileGrid = new TileGrid(scene);
+    const colorBlind = document.getElementById('color-blind')!;
+    function showLetters(enabled: boolean) {
+        colorBlind.setAttribute('aria-pressed', String(enabled));
+        colorBlind.querySelector('strong')!.textContent = enabled ? 'On' : 'Off';
+        tileGrid.showLetters(enabled);
+    }
+    showLetters(settings.colorBlind);
+    colorBlind.addEventListener('click', () => {
+        const enabled = colorBlind.getAttribute('aria-pressed') !== 'true';
+        showLetters(enabled);
+        settings.saveColorBlind(enabled);
+    }, options);
     tileGrid.build(levels[level]);
     const panels = createPanels();
     const objective = document.getElementById('objective')!;
@@ -317,6 +329,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }, options);
     if (navigator.webdriver) {
         Object.defineProperty(window, '__board', { configurable: true, get: () => ({
+            letters: scene.meshes.filter(mesh => mesh.isVisible && mesh.name.startsWith('letter-')).map(mesh => mesh.name),
             billboards: scene.meshes.filter(mesh => mesh.billboardMode).map(mesh => mesh.name),
             materials: scene.materials.map(material => material.name),
             textures: scene.textures.map(texture => texture.name),

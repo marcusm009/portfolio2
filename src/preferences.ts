@@ -11,10 +11,13 @@ export function preferences(storage: Store) {
     }
     const progress = 'portfolio-levels-v1';
     const swipe = 'portfolio-swipe-v1';
+    const colorBlind = 'portfolio-color-blind-v1';
     const sound = 'portfolio-sound-v1';
     const value = read(progress);
     return {
         cleared: value && /^[1-9]\d*$/.test(value) && Number(value) <= levels.length ? Number(value) : 0,
+        colorBlind: read(colorBlind) === 'true',
+        saveColorBlind: (enabled: boolean) => save(colorBlind, enabled),
         swipe: read(swipe) === 'true',
         saveSwipe: (enabled: boolean) => save(swipe, enabled),
         enabled: read(sound) === 'true',

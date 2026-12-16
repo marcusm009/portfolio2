@@ -71,11 +71,12 @@
         </button>
         <dialog id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <small id="pause-level"></small>
-          <h2 id="pause-title">Game paused</h2>
+          <h2 id="pause-title">Menu</h2>
           <button id="resume-game" autofocus>Resume</button>
           <button id="levels" aria-haspopup="dialog" aria-controls="catalog">Levels</button>
           <button id="reset">Reset Block</button>
           <button id="quality">Graphics <strong>High</strong></button>
+          <button id="color-blind" aria-pressed="false">Color blind mode: <strong>Off</strong></button>
           <button id="swipe" aria-label="Swipe controls" aria-pressed="false" hidden>Swipe <strong>Off</strong></button>
         </dialog>
         <dialog id="hints" aria-labelledby="help-title">
@@ -124,7 +125,7 @@
             <section>
               <h3>Buttons</h3>
               <dl>
-                <dt><kbd>Menu</kbd></dt><dd>Pause or resume with P or Esc. Open Menu for Levels, Reset Block, Graphics and phone Swipe controls.</dd>
+                <dt><kbd>Menu</kbd></dt><dd>Pause or resume with P or Esc. Open Menu for Levels, Reset Block, Graphics, Color blind mode and phone Swipe controls.</dd>
                 <dt><kbd>Levels</kbd></dt><dd>Choose a level.</dd>
                 <dt>Camera</dt><dd>The camera recenters automatically about a second and a half after you stop orbiting or zooming.</dd>
                 <dt><kbd>Reset Block</kbd></dt><dd>Start a new attempt. Your best is the fewest moves in one winning attempt.</dd>
@@ -134,6 +135,7 @@
             <section>
               <h3>Settings</h3>
               <dl>
+                <dt><kbd>Color blind mode</kbd></dt><dd>Turn it on in Menu to match letters on switches and bridges as well as colors. Off by default. Your choice is remembered.</dd>
                 <dt><kbd>Graphics</kbd></dt><dd>Switch between High (default) and Low. Low saves battery by reducing resolution on sharp screens and turning off shadows, effects and tile highlights. Your choice is remembered.</dd>
                 <dt><kbd>Swipe</kbd></dt><dd>Phones only. Off by default. Your choice is remembered.</dd>
                 <dt><kbd>Sound</kbd></dt><dd>In Play, between Menu and Help. Off by default. Tap to turn on. Your choice is remembered. The iPhone ring/silent switch also mutes sound.</dd>

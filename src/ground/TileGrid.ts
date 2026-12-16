@@ -3,7 +3,9 @@ import { footprint } from './footprint'
 import type { State } from '../puzzle'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder'
-import { bridgeColors } from '../bridgeColors'
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { bridgeColors, letterAt } from '../bridgeColors'
 import type { levels, Network } from '../levels'
 
 export class TileGrid {
@@ -60,6 +62,7 @@ export class TileGrid {
             for (const [mesh,target] of this.motions) {
                 const delta = target - mesh.scaling.z;
                 mesh.scaling.z += Math.sign(delta) * Math.min(dt,Math.abs(delta));
+                this.placements.get(mesh)?.();
                 if (Math.abs(delta) <= dt) this.motions.delete(mesh);
             }
         });
@@ -75,6 +78,66 @@ export class TileGrid {
             this.accents.set(id, material);
         }
         return material;
+    }
+
+    private placements = new Map<BABYLON.AbstractMesh, () => void>();
+    private recessInks: BABYLON.StandardMaterial[] = [];
+    private lettersEnabled = false;
+    private labels: ((enabled: boolean) => void)[] = [];
+    private inks = new Map<Network, BABYLON.StandardMaterial>();
+
+    showLetters(enabled: boolean) {
+        this.lettersEnabled = enabled;
+        this.labels.forEach(apply => apply(enabled));
+    }
+
+    private letter(id: Network, size: number) {
+        let ink = this.inks.get(id);
+        if (!ink) {
+            const texture = new DynamicTexture('glyph-' + id, 128, this.scene, true);
+            texture.hasAlpha = true;
+            const ctx = texture.getContext();
+            ctx.font = 'bold 128px Arial, sans-serif';
+            ctx.fillStyle = 'white';
+            ctx.fillText(id, (128 - ctx.measureText(id).width) / 2, 110);
+            texture.update();
+            ink = new BABYLON.StandardMaterial('ink-' + id, this.scene);
+            ink.disableLighting = true;
+            ink.emissiveColor = BABYLON.Color3.FromHexString('#15151B');
+            ink.diffuseTexture = texture;
+            this.inks.set(id, ink);
+        }
+        const glyph = CreateGround('letter-' + id, { width: size, height: size }, this.scene);
+        glyph.rotation.y = Math.PI / 2;
+        glyph.material = ink;
+        glyph.isPickable = false;
+        this.meshes.push(glyph);
+        return glyph;
+    }
+
+    private labelDeck(base: BABYLON.AbstractMesh, id: Network) {
+        const { x, z } = base.position;
+        let glyph: BABYLON.Mesh | undefined;
+        this.labels.push(enabled => {
+            if (enabled && !glyph) {
+                const letter = glyph = this.letter(id, .63);
+                const ink = this.inks.get(id)!;
+                const recessed = new BABYLON.StandardMaterial('recess-' + id, this.scene);
+                recessed.disableLighting = true;
+                recessed.diffuseTexture = ink.diffuseTexture;
+                recessed.emissiveColor = this.accent(id).diffuseColor;
+                this.recessInks.push(recessed);
+                // Keep the inlay down in the socket until the deck can support it.
+                const place = () => {
+                    const open = base.scaling.z >= .63;
+                    letter.position.set(x, open ? .006 : -.078, z);
+                    letter.material = open ? ink : recessed;
+                };
+                this.placements.set(base, place);
+                place();
+            }
+            if (glyph) glyph.isVisible = enabled;
+        });
     }
 
     private socket(x: number, z: number, id: Network) {
@@ -106,7 +169,10 @@ export class TileGrid {
         };
         if (tile === 'F' || (tile === 'B' && network)) {
             const cracks = tile === 'F' ? [mark(-.28,0,.44,.5),mark(0,0,.28,-.95),mark(.26,0,.43,.55)] : [];
-            if (tile === 'B' && network) this.socket(x, z, network);
+            if (tile === 'B' && network) {
+                this.socket(x, z, network);
+                if (letterAt(this.level, x, z)) this.labelDeck(base, network);
+            }
             this.updates.push((state, instant) => {
                 const broken = state.broken?.x === x && state.broken.z === z;
                 const target = tile === 'B' && network ? (state.open[network] ? .96 : 0) : (broken ? 0 : .96);
@@ -114,6 +180,7 @@ export class TileGrid {
                 if (instant) {
                     this.motions.delete(base);
                     base.scaling.z = target;
+                    this.placements.get(base)?.();
                 } else this.motions.set(base,target);
             });
         }
@@ -129,10 +196,23 @@ export class TileGrid {
                 for (const sign of [-1,1]) symbols.push(mark(0,0,.72,sign*Math.PI/4));
             }
             for (const symbol of symbols) symbol.material = this.materials.dark;
+            let glyph: BABYLON.Mesh | undefined;
+            this.labels.push(enabled => {
+                if (enabled && !glyph) glyph = this.letter(network, .49);
+                if (glyph) {
+                    glyph.isVisible = enabled;
+                    glyph.position.set(x, base.position.y + .076, z - .22);
+                }
+                for (const symbol of symbols) {
+                    symbol.scaling.setAll(enabled ? .64 : 1);
+                    symbol.position.z = z + (enabled ? .21 : 0);
+                }
+            });
             this.updates.push(state => {
                 const pressed = state.pieces.some(p => (tile === 'O' || p.y === 1)
                     && footprint(p).some(c => c.x === x && c.z === z));
                 base.position.y = pressed ? -.105 : -.07;
+                if (glyph) glyph.position.y = base.position.y + .076;
                 for (const symbol of symbols) {
                     symbol.position.y = pressed ? -.032 : .025;
                 }
@@ -172,6 +252,12 @@ export class TileGrid {
         this.motions.clear();
         this.meshes.reverse().forEach(mesh => mesh.dispose());
         this.meshes = [];
+        this.labels = [];
+        this.placements.clear();
+        this.recessInks.forEach(material => material.dispose());
+        this.recessInks = [];
+        this.inks.forEach(material => material.dispose(false, true));
+        this.inks.clear();
         this.pulses.clear();
         this.accents.forEach(material => material.dispose());
         this.accents.clear();
@@ -205,5 +291,6 @@ export class TileGrid {
                 this.meshes.push(inset);
             }
         }
+        this.showLetters(this.lettersEnabled);
     }
 }
