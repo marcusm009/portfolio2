@@ -1,24 +1,8 @@
 import type { preferences } from './preferences';
 
-type Voice = { notes: number[]; to?: number; duration?: number; wave?: OscillatorType; delay?: number };
-const voices = {
-    tap: { notes: [520] }, roll: { notes: [145, 98] }, face: { notes: [330, 440] },
-    complete: { notes: [392, 494, 587, 784], duration: .32 },
-    unlock: { notes: [784, 988, 1175], delay: .32 },
-    crack: { notes: [1610, 830, 370], wave: 'sawtooth', duration: .046, to: 90 },
-    light: { notes: [1250], wave: 'triangle', duration: .05, to: 610 },
-    heavy: { notes: [190, 85], wave: 'triangle', to: 48 },
-    extend: { notes: [105], wave: 'triangle', duration: .42, to: 420, delay: .1 },
-    retract: { notes: [420], wave: 'triangle', duration: .42, to: 105, delay: .1 },
-    split: { notes: [392, 784], duration: .23 }, merge: { notes: [784, 392], duration: .23 },
-    swap: { notes: [660, 550], duration: .08 },
-    fall: { notes: [720], duration: .55, to: 64 }, thud: { notes: [110], to: 38 },
-    reset: { notes: [80], wave: 'triangle', to: 850, duration: .32 },
-    intro: { notes: [196, 294, 392], duration: .56 },
-    open: { notes: [330, 495] }, close: { notes: [495, 330] },
-    tick: { notes: [740], duration: .045 }, select: { notes: [494, 740] },
-} satisfies Record<string, Voice>;
-export type Cue = keyof typeof voices;
+import { impact, type Cue } from './impacts';
+import { soundtrack } from './score';
+export type { Cue } from './impacts';
 
 function isRunning(ctx: AudioContext) {
     return ctx.state === 'running';
@@ -39,61 +23,47 @@ export function mixer(ctx: AudioContext) {
     const master = ctx.createGain();
     master.connect(ctx.destination);
     const last = new Map<Cue, number>();
-    let bed: GainNode | undefined;
-    let count = 0;
+    const samples = new Map<string, AudioBuffer>();
+    let bed: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+    let count = 0, roll = 0;
     function ambient(active: boolean) {
-        if (active === !!bed) return;
-        if (!active) {
-            bed!.gain.setTargetAtTime(0, ctx.currentTime, .08);
+        if (bed && !active) {
+            bed.gain.gain.setTargetAtTime(0, ctx.currentTime, .08);
+            bed.source.stop(ctx.currentTime + .65);
             bed = undefined;
-            return;
+        } else if (!bed && active) {
+            const source = ctx.createBufferSource();
+            source.buffer = soundtrack(ctx);
+            source.loop = true;
+            const gain = ctx.createGain();
+            gain.gain.value = 0;
+            gain.gain.setTargetAtTime(1, ctx.currentTime, .5);
+            source.connect(gain).connect(master);
+            source.onended = () => { source.disconnect(); gain.disconnect(); };
+            source.start();
+            bed = { source, gain };
         }
-        const pad = bed = ctx.createGain();
-        pad.connect(master);
-        pad.gain.value = 0;
-        pad.gain.setTargetAtTime(.006, ctx.currentTime, .5);
-        // Slight detuning gives a slow pulse without a loop boundary.
-        for (const hz of [98, 98.16, 147]) {
-            const tone = ctx.createOscillator();
-            tone.frequency.value = hz;
-            tone.connect(pad);
-            tone.start();
-            tone.onended = () => tone.disconnect();
-            pads.push(tone);
-        }
-    }
-    const pads: OscillatorNode[] = [];
-    function silence() {
-        ambient(false);
-        for (const tone of pads.splice(0)) tone.stop(ctx.currentTime + .65);
     }
     return {
-        ambient(active: boolean) { if (active) ambient(true); else silence(); },
+        ambient,
         play(effect: Cue) {
             resume(ctx);
             const now = ctx.currentTime;
             if (now - (last.get(effect) ?? -1) < .075 || count >= 16) return;
             last.set(effect, now);
-            const { notes, delay = 0, duration = .14, to, wave = 'sine' }: Voice = voices[effect];
-            notes.forEach((frequency, i) => {
-                const start = now + delay + i * .08;
-                const tone = ctx.createOscillator();
-                const gain = ctx.createGain();
-                tone.type = wave;
-                tone.frequency.setValueAtTime(frequency, start);
-                if (to) tone.frequency.exponentialRampToValueAtTime(to, start + duration);
-                gain.gain.setValueAtTime(0, start);
-                gain.gain.linearRampToValueAtTime(.035, start + .006);
-                gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
-                tone.connect(gain).connect(master);
-                tone.onended = () => { count--; tone.disconnect(); gain.disconnect(); };
-                count++;
-                tone.start(start);
-                tone.stop(start + duration + .01);
-            });
+            const variant = effect === 'roll' ? roll++ % 4 : 0;
+            const key = effect + variant;
+            const sample = samples.get(key) ?? impact(ctx, effect, variant);
+            samples.set(key, sample);
+            const source = ctx.createBufferSource();
+            source.buffer = sample;
+            source.connect(master);
+            source.onended = () => { count--; source.disconnect(); };
+            source.start();
+            count++;
         },
         close() {
-            silence();
+            ambient(false);
             master.gain.setTargetAtTime(0, ctx.currentTime, .015);
             setTimeout(() => void ctx.close().catch(() => {}), 130);
         },

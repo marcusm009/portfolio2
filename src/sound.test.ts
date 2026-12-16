@@ -1,4 +1,6 @@
 import { it, expect, vi } from 'vitest';
+import { soundtrack } from './score';
+import { impact } from './impacts';
 import { audioSession, mixer, resume } from './sound';
 
 it.each(['suspended', 'interrupted', 'running'])('handles %s audio without propagating rejection', async state => {
@@ -8,25 +10,47 @@ it.each(['suspended', 'interrupted', 'running'])('handles %s audio without propa
     await Promise.resolve();
 });
 
-it('starts one pad, schedules a fade and limits duplicate voices', () => {
+function createBuffer(_: number, length: number) {
+    const data = new Float32Array(length);
+    return { getChannelData: () => data };
+}
+
+it('wraps the score without a silent gap or a step and keeps rolls above it', () => {
+    const ctx = { createBuffer } as unknown as BaseAudioContext;
+    const music = soundtrack(ctx).getChannelData(0);
+    expect(music.length).toBe(128 * 16000);
+    expect(Math.abs(music[0] - music[music.length - 1])).toBeLessThan(.001);
+    const rms = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+    expect(rms(music.slice(-1600))).toBeGreaterThan(.0005);
+    expect(rms(music.slice(0, 1600))).toBeGreaterThan(.0005);
+    const level = rms(music);
+    const rolls = [0, 1, 2, 3].map(i => impact(ctx, 'roll', i).getChannelData(0));
+    rolls.forEach((roll, i) => {
+        expect(rms(roll)).toBeGreaterThan(2 * level);
+        expect(rms(roll.slice(-240))).toBeLessThan(.0002);
+        const next = rolls[(i + 1) % rolls.length];
+        expect(rms(roll.map((x, j) => x - next[j]))).toBeGreaterThan(.001);
+    });
+});
+
+it('starts one loop, schedules a fade and limits duplicate voices', () => {
     const start = vi.fn(), stop = vi.fn(), fade = vi.fn();
-    const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(),
-        exponentialRampToValueAtTime: vi.fn(), setTargetAtTime: fade };
-    const node = { gain: param, frequency: param, start, stop, connect: () => node };
+    const param = { setTargetAtTime: fade };
+    const node = { gain: param, start, stop, connect: () => node };
     const ctx = { currentTime: 1, state: 'interrupted', resume: vi.fn().mockResolvedValue(undefined),
-        createGain: () => node, createOscillator: () => node };
+        createBuffer, createGain: () => node, createBufferSource: () => node };
     const audio = mixer(ctx as unknown as AudioContext);
     expect(start).not.toHaveBeenCalled();
     audio.ambient(true);
     audio.ambient(true);
-    expect(start).toHaveBeenCalledTimes(3);
+    expect(start).toHaveBeenCalledTimes(1);
     audio.ambient(false);
     expect(fade).toHaveBeenLastCalledWith(0,1,.08);
-    expect(stop).toHaveBeenCalledTimes(3);
+    expect(stop).toHaveBeenCalledTimes(1);
     audio.play('intro');
     audio.play('intro');
     expect(ctx.resume).toHaveBeenCalledTimes(2);
-    expect(start).toHaveBeenCalledTimes(6);
+    expect(start).toHaveBeenCalledTimes(2);
 });
 
 function fakeSession() {
@@ -37,13 +61,13 @@ function fakeSession() {
         resume = vi.fn(async () => { this.state = 'running'; });
         close = vi.fn(async () => { this.state = 'closed'; });
         start = vi.fn();
+        createBuffer = createBuffer;
         createGain() {
-            const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(),
-                exponentialRampToValueAtTime: vi.fn(), setTargetAtTime: vi.fn() };
-            const node = { gain: param, frequency: param, start: this.start, stop: vi.fn(), connect: () => node };
+            const param = { setTargetAtTime: vi.fn() };
+            const node = { gain: param, start: this.start, stop: vi.fn(), connect: () => node };
             return node;
         }
-        createOscillator() { return this.createGain(); }
+        createBufferSource() { return this.createGain(); }
     }
     const session = audioSession(() => {
         const context = new Fake();
@@ -64,11 +88,11 @@ it.each(['interrupted', 'suspended'])('retries %s audio on a gesture after state
     session.activate();
     session.play('tap');
     expect(first.resume).toHaveBeenCalledTimes(2);
-    expect(first.start).toHaveBeenCalledTimes(4);
+    expect(first.start).toHaveBeenCalledTimes(2);
     expect(contexts).toHaveLength(1);
 });
 
-it.each(['closed', 'stale', 'reject', 'hang', 'unchanged'])('restores pad and gesture cue after %s', async failure => {
+it.each(['closed', 'stale', 'reject', 'hang', 'unchanged'])('restores music and gesture cue after %s', async failure => {
     vi.useFakeTimers();
     try {
         const { session, first, contexts } = fakeSession();
@@ -81,7 +105,7 @@ it.each(['closed', 'stale', 'reject', 'hang', 'unchanged'])('restores pad and ge
         session.play('tap');
         await vi.advanceTimersByTimeAsync(500);
         expect(contexts).toHaveLength(2);
-        expect(contexts[1].start).toHaveBeenCalledTimes(4);
+        expect(contexts[1].start).toHaveBeenCalledTimes(2);
         expect(first.close).toHaveBeenCalledOnce();
         first.dispatchEvent(new Event('statechange'));
         expect(contexts).toHaveLength(2);

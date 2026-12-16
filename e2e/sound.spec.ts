@@ -8,16 +8,27 @@ test('sound recovers on the first gesture after an interruption', async ({ page 
             state = 'running';
             attempts = 0;
             notes = 0;
+            loops = 0;
             currentTime = 1;
             constructor() { super(); contexts.push(this); }
             resume() { this.attempts++; return new Promise(() => {}); }
             async close() { this.state = 'closed'; }
+            createBuffer(_: number, length: number) {
+                const data = new Float32Array(length);
+                return { getChannelData: () => data };
+            }
             createGain() {
                 const param = { setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
                 return { gain: param, frequency: param, connect(target: unknown) { return target; },
                     start: () => { this.notes++; }, stop() {} };
             }
-            createOscillator() { return this.createGain(); }
+            createBufferSource() {
+                const source = { ...this.createGain(), loop: false, start: () => {
+                    if (source.loop) this.loops++;
+                    else this.notes++;
+                } };
+                return source;
+            }
         }
         Object.assign(window, { AudioContext: Fake, contexts });
     });
@@ -50,12 +61,13 @@ test('sound recovers on the first gesture after an interruption', async ({ page 
     await page.click('#help');
     await expect(page.locator('#hints')).toBeVisible();
     const latest = await page.evaluate(() => {
-        const contexts = (window as unknown as { contexts: { state: string; notes: number }[] }).contexts;
-        const { state, notes } = contexts[contexts.length - 1];
-        return { state, notes };
+        const contexts = (window as unknown as { contexts: { state: string; loops: number; notes: number }[] }).contexts;
+        const { state, notes, loops } = contexts[contexts.length - 1];
+        return { state, notes, loops };
     });
     expect(latest.state).toBe('running');
-    expect(latest.notes).toBeGreaterThan(3); // Three ambient oscillators plus the tap.
+    expect(latest.loops).toBe(1);
+    expect(latest.notes).toBeGreaterThan(0);
     await expect(sound).toHaveAccessibleName('Sound on');
     await expect(sound).toHaveAttribute('aria-pressed', 'true');
 });
