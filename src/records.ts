@@ -11,7 +11,7 @@ export function count(run: typeof fresh, phase: Phase) {
     return run;
 }
 
-const key = 'portfolio-records-v1';
+const key = 'portfolio-records-v2';
 type Store = () => Pick<Storage, 'getItem' | 'setItem'>;
 
 export function records(storage: Store) {

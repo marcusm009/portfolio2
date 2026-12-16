@@ -54,7 +54,7 @@ test('only landed rolls count across falls, resets, blocked inputs and swaps', a
 });
 
 test('save on the winning roll, keep the best on replay and clear with progress', async ({ page }) => {
-    const saved = () => page.evaluate(() => localStorage.getItem('portfolio-records-v1'));
+    const saved = () => page.evaluate(() => localStorage.getItem('portfolio-records-v2'));
     await openHome(page);
     await page.click('#unlock');
     await dismissIntro(page);
@@ -99,7 +99,7 @@ test('replay improves a best without moving Continue, which starts a fresh visit
     if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
     await page.addInitScript(() => {
         localStorage.setItem('portfolio-levels-v1', '5');
-        localStorage.setItem('portfolio-records-v1', '{"0":5}');
+        localStorage.setItem('portfolio-records-v2', '{"0":5}');
     });
     await openHome(page);
     await page.click('#unlock');
@@ -132,7 +132,7 @@ test('replay improves a best without moving Continue, which starts a fresh visit
 test('personal best tiles follow saved scores independently of unlocked levels', async ({ page }) => {
     await page.addInitScript(() => {
         localStorage.setItem('portfolio-levels-v1', '15');
-        if (!localStorage.getItem('portfolio-records-v1')) localStorage.setItem('portfolio-records-v1', '{"2":4,"9":14}');
+        if (!localStorage.getItem('portfolio-records-v2')) localStorage.setItem('portfolio-records-v2', '{"2":4,"9":14}');
     });
     await page.setViewportSize({ width: 320, height: 568 });
     await openHome(page);
@@ -140,7 +140,7 @@ test('personal best tiles follow saved scores independently of unlocked levels',
     const tiles = page.locator('#bests .earned');
     await expect(tiles).toHaveText(['3', '10']);
     await expect(page.locator('#bests strong')).toHaveText('Personal bests · 2 of 15');
-    await page.evaluate(() => localStorage.setItem('portfolio-records-v1',
+    await page.evaluate(() => localStorage.setItem('portfolio-records-v2',
         JSON.stringify(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i, 10])))));
     await openHome(page);
     await page.click('#unlock');
