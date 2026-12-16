@@ -487,6 +487,17 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 
 #view > #pause { min-width: 86px; }
 #view > #sound { min-width: 76px; }
+#view:not([data-armed]) > #sound[aria-pressed=false] {
+  box-shadow: 0 0 0 2px rgb(255 0 0 / 25%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #view:not([data-armed]) > #sound[aria-pressed=false] {
+    animation: muted-sound 1.8s ease-in-out infinite;
+  }
+}
+@keyframes muted-sound {
+  50% { box-shadow: 0 0 0 2px rgb(255 0 0 / 8%); }
+}
 #view[data-armed] > :is(#sound, #help) {
   background: #382900;
   border-color: #fff2ce;
