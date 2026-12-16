@@ -48,6 +48,7 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
 });
 
 test('sound requires interaction and remembers both settings', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => {
         window.AudioContext = class extends AudioContext {
             constructor() {
@@ -63,6 +64,8 @@ test('sound requires interaction and remembers both settings', async ({ page, is
         await expect(sound).toHaveAttribute('aria-pressed', String(enabled));
         await expect(sound.locator('.waves')).toBeVisible({ visible: enabled });
         await expect(sound.locator('.mute')).toBeVisible({ visible: !enabled });
+        await expect(sound).toHaveCSS('animation-name', enabled ? 'none' : 'muted-sound');
+        await expect(sound).toHaveCSS('box-shadow', enabled ? 'none' : /rgba\(255, 0, 0, 0\.\d+\)/);
     }
     async function enterPlay() {
         await expect(sound).toBeHidden();
@@ -80,6 +83,9 @@ test('sound requires interaction and remembers both settings', async ({ page, is
         await enterPlay();
         await check(enabled);
     }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(sound).toHaveCSS('animation-name', 'none');
+    await expect(sound).toHaveCSS('box-shadow', /rgba\(255, 0, 0, 0\.25\)/);
     await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
 });
 
