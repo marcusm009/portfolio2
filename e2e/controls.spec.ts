@@ -169,3 +169,23 @@ for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
         await waitForBlock(page);
     });
 }
+
+test('Play shows canvas focus only for keyboard input', async ({ page, isMobile }) => {
+    await openHome(page);
+    const activate = isMobile ? 'tap' : 'click';
+    await page.locator('#unlock')[activate]();
+    const canvas = page.locator('#renderCanvas');
+    // Let the intro time out without any keyboard input.
+    await expect(canvas).toBeFocused();
+    await expect(canvas).toHaveCSS('outline-style', 'none');
+    const { width, height } = page.viewportSize()!;
+    for (const size of [{ width, height }, { width: height, height: width }]) {
+        await page.setViewportSize(size);
+        await waitForRender(page);
+        await canvas.press('d');
+        await expect(canvas).toHaveCSS('outline-width', '1px');
+        await expect(canvas).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+        await canvas[activate]({ position: { x: 20, y: 20 } });
+        await expect(canvas).toHaveCSS('outline-style', 'none');
+    }
+});

@@ -29,3 +29,30 @@ test('brand returns to About and all icon links serve images', async ({ page, re
     await expectReading(page, 'about');
     expect(await page.locator('#page').evaluate(el => el.scrollTop)).toBe(0);
 });
+
+test('header stays gray through every row gap down to the divider', async ({ page, isMobile }) => {
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
+    expect(await openHome(page)).toBe('ready');
+    await expectReading(page, 'about');
+    const { width, height } = page.viewportSize()!;
+    const sizes = [{ width, height }];
+    if (isMobile) sizes.push({ width: height, height: width }, { width: 320, height: 568 });
+
+    // Wide toolbars ignore pointer events, so enable hit testing in the gutter.
+    await page.addStyleTag({ content: '#toolbar { pointer-events: auto }' });
+    for (const size of sizes) {
+        await page.setViewportSize(size);
+        const backgrounds = await page.locator('#toolbar').evaluate(toolbar => {
+            const style = getComputedStyle(toolbar);
+            const divider = toolbar.getBoundingClientRect().bottom - parseFloat(style.borderBottomWidth);
+            const samples = new Set<string>();
+            // Scan through the brand, every row gap and the last pixel above the divider.
+            for (let y = 0; y < Math.floor(divider); y++) {
+                const layer = getComputedStyle(document.elementFromPoint(2, y)!);
+                samples.add(layer.backgroundColor + ' ' + layer.backgroundImage);
+            }
+            return [...samples];
+        });
+        expect(backgrounds, JSON.stringify(size)).toEqual(['rgb(32, 32, 32) none']);
+    }
+});
