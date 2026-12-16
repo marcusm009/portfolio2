@@ -72,7 +72,8 @@ body:is([data-state=ready], [data-state=loading], [data-state=lost]) {
 }
 main { min-height: 0; position: relative; }
 body:not([data-state=ready]) .scene { visibility: hidden; }
-#renderCanvas:focus-visible { outline-offset: -4px; }
+#renderCanvas:focus { outline: none; }
+#renderCanvas.keyboard:focus { outline: 1px solid white; outline-offset: -2px; }
 #stage { position: absolute; inset: 218px 0 154px; }
 .scene:not([data-view=play]) #stage {
   --center: calc(1 - var(--board, 0));

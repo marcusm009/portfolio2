@@ -296,6 +296,10 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         showCount();
     }, pause.now);
     const canvas = scene.getEngine().getRenderingCanvas()!;
+    // The intro can transfer focus automatically, even on touch-only visits.
+    window.addEventListener('keydown', event => {
+        if (!event.metaKey && !event.ctrlKey && !event.altKey) canvas.classList.add('keyboard');
+    }, { ...options, capture: true });
     // Count from release, including Babylon's inertia in the quiet period.
     const held = new Set<number | string>();
     function interact() {
@@ -371,6 +375,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     // while preserving mouse and keyboard activation (detail zero).
     const touched = new WeakMap<Element, number>();
     window.addEventListener('pointerdown', event => {
+        canvas.classList.remove('keyboard');
         if (event.pointerType === 'mouse' && event.target instanceof Element) {
             const button = event.target.closest('button');
             if (button) touched.delete(button);
