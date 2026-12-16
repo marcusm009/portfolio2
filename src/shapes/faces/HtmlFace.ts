@@ -17,7 +17,7 @@ export function cssMatrix(clip: Matrix, pixelScale: number, width: number, heigh
     return 'translate(-50%, -50%) matrix3d(' + values.join(',') + ')';
 }
 
-export function attachHtmlFace(node: TransformNode, element: HTMLElement, width: number, height: number, onView: (camera: Vector3) => void,
+export function attachHtmlFace(node: TransformNode, element: HTMLElement, width: number, height: number,
     dropping = () => false) {
     const scene = node.getScene();
     const canvas = scene.getEngine().getRenderingCanvas()!;
@@ -95,10 +95,7 @@ export function attachHtmlFace(node: TransformNode, element: HTMLElement, width:
             const cut = Math.max(0, .5 - y / height) * 100;
             element.style.clipPath = world.m[5] > 0 ? `inset(0 0 ${cut}% 0)` : `inset(${cut}% 0 0)`;
         } else element.style.clipPath = '';
-        if (!element.hidden) {
-            project();
-            onView(localCamera);
-        }
+        if (!element.hidden) project();
     });
     scene.onDisposeObservable.addOnce(() => {
         observer.disconnect();

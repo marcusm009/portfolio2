@@ -72,8 +72,11 @@ body:is([data-state=ready], [data-state=loading], [data-state=lost]) {
 }
 main { min-height: 0; position: relative; }
 body:not([data-state=ready]) .scene { visibility: hidden; }
-#renderCanvas:focus { outline: none; }
-#renderCanvas.keyboard:focus { outline: 1px solid white; outline-offset: -2px; }
+.scene, #stage, #renderCanvas {
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
 #stage { position: absolute; inset: 218px 0 154px; }
 .scene:not([data-view=play]) #stage {
   --center: calc(1 - var(--board, 0));
@@ -150,12 +153,12 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #unlock { opacity: calc(1 - var(--board, 0)); }
 .scene:not([data-view=play]) .face > button { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .scene[data-view=play] :is(#controls, #feedback, #level-info, #view, #explored, .face > button) {
+  .scene[data-view=play] :is(#controls, #feedback, #level-info, #view, .face > button) {
     animation: appear .2s ease-out;
   }
   @keyframes appear { from { opacity: 0; } }
 }
-.scene:not([data-view=play]) :is(#explored, #controls, #feedback, #view, #level-info) { display: none; }
+.scene:not([data-view=play]) :is(#controls, #feedback, #view, #level-info) { display: none; }
 .scene:not([data-view=play]) canvas { pointer-events: none; }
 #fallback { max-width: 42rem; }
 #fallback dl > div { padding: .7em .85em; background: #202020; }
@@ -201,8 +204,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   font-size: clamp(1rem, 2vw, 1.25rem);
 }
 
-.scene:has(.expanded) :is(#view, #controls, #toolbar, #feedback, #level-info, #explored) { visibility: hidden; }
-#status, #feedback, #level-info, #explored {
+.scene:has(.expanded) :is(#view, #controls, #toolbar, #feedback, #level-info) { visibility: hidden; }
+#status, #feedback, #level-info {
   position: absolute;
   pointer-events: none;
   padding: 6px 10px;
@@ -284,12 +287,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #w { grid-column: 2; }
 #a { grid-column: 1; }
 
-#explored, #level-info, #feedback { left: 8px; max-width: calc(100% - 200px); }
-#explored { bottom: max(10px, env(safe-area-inset-bottom)); }
-#explored.complete::after { content: ' ✓'; }
-@media (max-width: 849px), (pointer: coarse), (max-height: 350px) {
-  #explored { display: none; }
-}
+#level-info, #feedback { left: 8px; max-width: calc(100% - 200px); }
 #level-info { bottom: max(10px, env(safe-area-inset-bottom)); }
 #feedback {
   top: 209px;
@@ -329,7 +327,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   #view { top: 8px; right: max(8px, env(safe-area-inset-right)); transform: none; flex-wrap: wrap; width: 160px; justify-content: end; }
   #pause { width: 100%; }
   #view > :is(#sound, #help) { width: 76px; }
-  #level-info, #feedback, #explored { left: 8px; max-width: 244px; transform: none; }
+  #level-info, #feedback { left: 8px; max-width: 244px; transform: none; }
   #level-info { top: 155px; bottom: auto; }
   #feedback { top: 233px; }
 }
@@ -486,9 +484,6 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #result:empty, #result:not(:empty) + #objective { display: none; }
 #result { background: #510909; color: white; padding: 6px; }
 #grid small { display: block; color: #ffbaba; font-size: 12px; }
-@media (orientation: landscape) and (max-height: 390px) {
-  .scene:has(#feedback:not(:empty)) #explored { display: none; }
-}
 
 #view > #pause { min-width: 86px; }
 #view > #sound { min-width: 76px; }

@@ -30,7 +30,7 @@ it('drops a half-supported block as quickly as a full miss and honors reduced mo
         const grid = new TileGrid(scene);
         grid.build(levels[0]);
         const change = vi.fn();
-        const block = new HtmlRectangularPrism(scene, [], grid, change, vi.fn(), vi.fn());
+        const block = new HtmlRectangularPrism(scene, [], grid, change, vi.fn());
         const dt = 1000 / 60;
         vi.spyOn(engine, 'getDeltaTime').mockReturnValue(dt);
         function tick() {
