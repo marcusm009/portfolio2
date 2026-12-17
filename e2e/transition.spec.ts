@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openHome } from './helpers';
+import { openFaces, openHome } from './helpers';
 
 for (const mode of ['camera','roll']) {
     test(`continuous face and reader during ${mode} zoom`, async ({ page }) => {
         expect(await openHome(page, '?transition=' + mode)).toBe('ready');
+        await openFaces(page);
         await page.locator('#unlock').click();
         await expect(page.locator('.scene')).toHaveAttribute('data-view','play');
         for (const label of ['About','Projects']) {

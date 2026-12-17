@@ -1,13 +1,16 @@
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 
+const WEBKIT_TARGET_W = 8;
+
 // Babylon clip space -> CSS pixels relative to viewport center. Preserve homogeneous
 // w for perspective. Local DOM y points down, and clip y points up.
 export function cssMatrix(clip: Matrix, pixelScale: number, width: number, height: number) {
     const m = clip.m;
-    // WebKit can paint distant faces at their unprojected size when m44 is
-    // large. Normalize the homogeneous matrix without changing x/w or y/w.
-    const divisor = Math.max(1, m[15]);
+    // Large m44 can leave distant faces unprojected in WebKit, while
+    // normalizing to 1 makes it discard small perspective terms. Scale
+    // all four coordinates together so the projected corners stay fixed.
+    const divisor = m[15] > 1 ? m[15] / WEBKIT_TARGET_W : 1;
     const values = [];
     for (let i = 0; i < 16; i += 4) {
         const scale = (i === 12 ? 1 : i === 4 ? -pixelScale : pixelScale) / divisor;

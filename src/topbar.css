@@ -3,7 +3,6 @@
   .scene { background-image: linear-gradient(black, black); }
 }
 
-body:not([data-topbar]) #topbar-button,
 .scene:has(.expanded) #topbar-button { display: none; }
 
 #topbar-button::after {
@@ -17,7 +16,7 @@ body:not([data-topbar]) #topbar-button,
 }
 #topbar-button[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
 
-body[data-topbar=slim] {
+body:has(#topbar-button) {
   & main > h1, &:has([data-face=top]:not([hidden])) main > h1 {
     left: 6px;
     box-sizing: border-box;
@@ -67,50 +66,4 @@ body[data-topbar=slim] {
   & #view > :is(#pause, #sound, #help) { min-width: 44px; }
   & #stage, & .screen { top: 52px; }
   & #feedback { top: 58px; }
-}
-
-body[data-topbar=toggle] {
-  --bar-height: 132px;
-  &:has(.scene[data-view=play]) { --bar-height: 144px; }
-  & #topbar-button {
-    position: absolute;
-    z-index: 4;
-    top: var(--bar-height);
-    left: 50%;
-    transform: translateX(-50%);
-    width: 64px;
-    min-height: 26px;
-    border-top: 0;
-    border-radius: 0 0 14px 14px;
-    box-shadow: 0 3px 6px #0006;
-  }
-  & #view { top: 176px; }
-  & #view dialog[open] { visibility: visible; }
-  & #stage { top: 228px; }
-  & #feedback { top: 226px; }
-  /* Keep the bottom edge of the grid with the sliding divider. The
-     resize observers use the toolbar height for the docked reading slot. */
-  & #toolbar {
-    box-sizing: border-box;
-    height: var(--bar-height);
-    align-items: end;
-    overflow: hidden;
-  }
-  &:has(#topbar-button[aria-expanded=false]) {
-    & :is(main > h1, #view) {
-      translate: 0 calc(-1 * var(--bar-height));
-      visibility: hidden;
-    }
-    & #view { translate: 0 -228px; }
-    & #toolbar { height: 0; padding-block: 0; border: 0; visibility: hidden; }
-    & #topbar-button, & #stage, & .screen { top: env(safe-area-inset-top, 0px); }
-    & #feedback { top: 32px; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    & #toolbar { transition: height 220ms ease, visibility 220ms; }
-    & :is(main > h1, #view) {
-      transition: translate 220ms ease, visibility 220ms;
-    }
-    & #stage, & #topbar-button, & .screen { transition: top 220ms ease; }
-  }
 }

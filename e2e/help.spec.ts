@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, openHome } from './helpers';
+import { openFaces, dismissIntro, openHome } from './helpers';
 
 test('help fits the screen and keeps Close available throughout the guide', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await page.locator('#help').press('Enter');

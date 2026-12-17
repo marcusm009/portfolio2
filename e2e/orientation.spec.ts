@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectReading, expectUpright, openHome, sections, type Section } from './helpers';
+import { openFaces, expectReading, expectUpright, openHome, sections, type Section } from './helpers';
 
 for (const mode of ['camera', 'roll']) {
     test(`upright faces during ${mode} navigation and resize`, async ({ page }) => {
@@ -13,9 +13,11 @@ for (const mode of ['camera', 'roll']) {
         await check('about');
         for (const slug of ['projects', 'resume', 'contact'] as const) {
             const button = page.locator(`#jump [data-face="${slug}"]`);
+            await openFaces(page);
             await button.click();
             if (slug === 'contact') {
                 await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+                await openFaces(page);
                 await button.click();
             }
             await check(slug);

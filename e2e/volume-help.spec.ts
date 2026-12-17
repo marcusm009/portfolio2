@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, openHome } from './helpers';
+import { openFaces, dismissIntro, openHome } from './helpers';
 
 test.beforeEach(async ({ page }) => {
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
 });
@@ -35,6 +36,7 @@ test('channel levels survive mute, unmute and reload', async ({ page }) => {
     expect(await page.evaluate(() => ['music', 'sfx'].map(id =>
         localStorage.getItem(`portfolio-${id}-volume-v1`)))).toEqual(['60', '32']);
     await page.reload();
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await expect(sound).toHaveAttribute('aria-pressed', 'true');

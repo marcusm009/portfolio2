@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectReading, openHome } from './helpers';
+import { openFaces, expectReading, openHome } from './helpers';
 
 test('brand returns to About and all icon links serve images', async ({ page, request }) => {
     await openHome(page);
@@ -23,6 +23,7 @@ test('brand returns to About and all icon links serve images', async ({ page, re
     const manifest = await (await request.get(url)).json();
     expect(manifest.icons).toMatchObject([{ sizes: '192x192' }, { sizes: '512x512' }]);
     for (const icon of manifest.icons) await checkImage(new URL(icon.src, url).href);
+    await openFaces(page);
     await page.click('[data-face=projects]');
     await expectReading(page, 'projects');
     await brand.click();

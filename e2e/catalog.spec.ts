@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openHome } from './helpers';
+import { openFaces, openHome } from './helpers';
 
 test('level cards stay readable after rotating a small phone', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     const catalog = page.locator('#catalog');
     await expect(catalog).toBeVisible();

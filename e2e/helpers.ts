@@ -21,6 +21,11 @@ export async function openHome(page: Page, path = './') {
     return 'ready';
 }
 
+export async function openFaces(page: Page) {
+    const trigger = page.locator('#topbar-button[aria-expanded=false]');
+    if (await trigger.isVisible()) await trigger.click();
+}
+
 export async function expectReading(page: Page, slug: Section) {
     const [label, content] = sections[slug];
     await expect(page.locator(`#jump [data-face="${slug}"]`)).toHaveAttribute('aria-current', 'page');

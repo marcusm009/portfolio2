@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, drag, expectReading, openHome } from './helpers';
+import { openFaces, dismissIntro, drag, expectReading, openHome } from './helpers';
 
 test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -31,6 +31,7 @@ test('arrows wrap in menu order and respect editing, modifiers and Play', async 
     }
     await page.keyboard.press('ArrowRight');
     await expectReading(page, 'projects');
+    await openFaces(page);
     await page.locator('#unlock').click();
     await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
@@ -46,8 +47,10 @@ test('saved levels reveal only available pages in the wrap sequence', async ({ p
         await page.evaluate(n => localStorage.setItem('portfolio-levels-v1', String(n)), count);
         await page.reload();
         await expectReading(page, 'about');
+        await openFaces(page);
         await expect(page.locator('[data-face=top]')).toBeVisible();
         await expect(page.locator('[data-face=bottom]')).toBeVisible({ visible: count === 2 });
+        if (isMobile) await page.keyboard.press('Escape');
         const height = await page.locator('#toolbar').evaluate(el => el.getBoundingClientRect().bottom);
         expect(height).toBeLessThanOrEqual(page.viewportSize()!.width < 850 ? 132 : 201);
         await page.keyboard.press('ArrowLeft');
@@ -132,7 +135,14 @@ test('caps align with the leftmost About button in every menu state', async ({ p
             await page.reload();
             await expectReading(page, 'about');
         }
+        await openFaces(page);
         const about = (await button('about').boundingBox())!;
+        if (isMobile) {
+            const items = page.locator('#jump button:visible');
+            await expect(items).toHaveCount(state === 'locked' ? 5 : state === 'both' ? 7 : 6);
+            for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
+            continue;
+        }
         let previous = about;
         for (const slug of ['projects', 'resume', 'contact']) {
             const box = (await button(slug).boundingBox())!;

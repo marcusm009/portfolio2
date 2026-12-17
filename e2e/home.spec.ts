@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expectReading, openHome, sections, type Section } from './helpers';
+import { openFaces, expectReading, openHome, sections, type Section } from './helpers';
 
 for (const path of ['./', '?transition=camera', '?transition=roll']) {
     test(`clean startup ${path}`, async ({ page, baseURL, isMobile }) => {
@@ -41,9 +41,11 @@ for (const slug of Object.keys(sections) as Section[]) {
 test('navigate the face net and return from the board', async ({ page, isMobile }) => {
     expect(await openHome(page)).toBe('ready');
     const nav = page.getByRole('group', { name: 'Portfolio faces' });
+    await openFaces(page);
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('button').and(nav.locator('[data-face]'))).toHaveCount(4);
     async function choose(slug: Section) {
+        await openFaces(page);
         const button = nav.getByRole('button', { name: sections[slug][0], exact: true });
         if (isMobile) await button.tap();
         else await button.click();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dismissIntro, openHome, waitForBlock } from './helpers';
+import { openFaces, dismissIntro, openHome, waitForBlock } from './helpers';
 
 type View = { alpha: number; beta: number; radius: number };
 type State = View & { phase: string; target: View; due?: number };
@@ -16,6 +16,7 @@ for (const reduced of [false, true]) {
     test('orbit and idle return with reduced motion ' + reduced, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
         await openHome(page);
+        await openFaces(page);
         await page.click('#unlock');
         await dismissIntro(page);
         await centered(page);
@@ -55,6 +56,7 @@ for (const reduced of [false, true]) {
 
 test('arrow keys solve level one like WASD without orbiting', async ({ page }) => {
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await centered(page);

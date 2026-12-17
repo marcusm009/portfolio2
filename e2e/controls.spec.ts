@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, drag, expectReading, openHome, waitForBlock, waitForRender } from './helpers';
+import { openFaces, dismissIntro, drag, expectReading, openHome, waitForBlock, waitForRender } from './helpers';
 
 test('Play keeps the toolbar in order and at least 24px from the arrows', async ({ page, isMobile }) => {
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await expect(page.locator('#pause')).toBeVisible();
     for (const [width, height] of isMobile ? [[412,838], [360,640], [375,667], [838,412], [393,852], [852,393], [320,568]] : [[1440,900]]) {
         await page.setViewportSize({ width, height });
-        const boxes = await page.locator('#view > button:visible, #controls button:visible, #jump button:visible')
+        await expect(page.locator('#topbar-button')).toHaveCount(width < height ? 1 : 0);
+        const boxes = await page.locator('#topbar-button, #view > button:visible, #controls button:visible, #jump button:visible')
             .evaluateAll(nodes => nodes.map(node => ({ id: node.id, ...node.getBoundingClientRect().toJSON() })));
         const sound = boxes.find(b => b.id === 'sound')!;
         for (const name of ['Menu', 'Sound off', 'Help']) {
@@ -42,6 +44,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     test.skip(!isMobile);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
+    await openFaces(page);
     await page.tap('#unlock');
     await dismissIntro(page);
     const toggle = page.locator('#swipe');
@@ -139,6 +142,7 @@ test('locked swipes and taps solve the same board at home and after an orbit', a
     await expectReading(page, 'projects');
     // The first Play activation covers touch. Check persistence after the
     // reader drag independently of Chromium synthesizing a click from a tap.
+    await openFaces(page);
     await page.locator('#unlock').click();
     await dismissIntro(page, 2);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
@@ -152,6 +156,7 @@ for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
         test.skip(!isMobile);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await openHome(page);
+        await openFaces(page);
         await page.click('#unlock');
         await dismissIntro(page);
         await page.tap('#pause');
@@ -172,6 +177,7 @@ for (const surface of ['canvas', 'lower HUD', 'wide landscape']) {
 test('Play keeps the canvas outline hidden for automatic, keyboard and pointer focus', async ({ page, isMobile }) => {
     await openHome(page);
     const activate = isMobile ? 'tap' : 'click';
+    await openFaces(page);
     await page.locator('#unlock')[activate]();
     const canvas = page.locator('#renderCanvas');
     // Let the intro time out without any keyboard input.

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, drag, openHome } from './helpers';
+import { openFaces, dismissIntro, drag, openHome } from './helpers';
 
 test('pause traps focus, freezes play and persists graphics', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -8,6 +8,7 @@ test('pause traps focus, freezes play and persists graphics', async ({ page, isM
     const pause = page.locator('#pause');
     const resume = page.locator('#resume-game');
     const quality = page.locator('#quality');
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await expect(page.locator('#view > #pause + #sound + #help')).toHaveCount(1);
@@ -49,6 +50,7 @@ test('pause traps focus, freezes play and persists graphics', async ({ page, isM
         await expect(pause).toBeFocused();
     }
     await page.reload();
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await pause.click();
@@ -59,6 +61,7 @@ test('pause traps focus, freezes play and persists graphics', async ({ page, isM
 
 test('letter buttons expire and pause cancels the code without muting', async ({ page }) => {
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     const sound = page.locator('#sound');

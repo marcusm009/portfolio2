@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { dismissIntro, expectReading, expectUpright, openHome, waitForBlock } from './helpers';
+import { openFaces, dismissIntro, expectReading, expectUpright, openHome, waitForBlock } from './helpers';
 
 async function activate(button: Locator, mobile: boolean) {
     await expect(button).toBeVisible();
@@ -50,6 +50,7 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
         return { opacity: Number(style.opacity), events: style.pointerEvents, repeat: style.backgroundRepeat, grain: style.backgroundImage };
     };
     expect((await page.locator('.face:has(#page)').evaluate(finish)).opacity).toBe(0);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
@@ -95,6 +96,7 @@ test('sound requires interaction and remembers both settings', async ({ page, is
     async function enterPlay() {
         await expect(sound).toBeHidden();
         await expect(page.locator('html')).not.toHaveAttribute('data-audio', 'started');
+        await openFaces(page);
         await activate(page.locator('#unlock'), isMobile);
         await dismissIntro(page);
     }
@@ -122,13 +124,15 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     async function caps(count: number) {
         for (const [i, cap] of [top, bottom].entries()) {
             const label = i ? 'Bottom' : 'Top';
-            await expect(cap).toBeVisible({ visible: count > i });
-            await expect(page.getByRole('button', { name: new RegExp('^' + label + ' ·') }))
-                .toHaveCount(count > i ? 1 : 0);
-            if (count > i) await expect(cap).toHaveText(label + ' ✓');
+            await expect(cap).toHaveJSProperty('hidden', count <= i);
+            if (count > i) {
+                await expect(cap).toHaveAccessibleName(new RegExp('^' + label + ' ·'));
+                await expect(cap).toHaveText(label + ' ✓');
+            }
         }
     }
     await caps(0);
+    await openFaces(page);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
@@ -154,10 +158,12 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     await reload(page);
     await caps(2);
     for (const cap of [top, bottom]) {
+        await openFaces(page);
         await activate(cap, isMobile);
         await expect(page.locator('.scene')).toHaveAttribute('data-view', 'page');
         await expectUpright(page, cap === top ? 'Top' : 'Bottom');
     }
+    await openFaces(page);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page, 3);
     await activate(page.locator('#help'), isMobile);
@@ -170,6 +176,7 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     await expect(page.locator('#continue')).toBeHidden();
     await reload(page);
     await caps(0);
+    await openFaces(page);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page);
     await page.click('#pause');
@@ -177,11 +184,12 @@ test('solve both levels, persist cap unlocks and clear progress', async ({ page,
     await expect(page.locator('#continue')).toBeHidden();
 });
 
-test('face navigation, board and help return keyboard focus', async ({ page }) => {
+test('face navigation, board and help return keyboard focus', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await openHome(page)).toBe('ready');
     const about = page.locator('[data-face=about]');
     const projects = page.locator('[data-face=projects]');
+    await openFaces(page);
     await about.press('ArrowRight');
     await expect(projects).toBeFocused({ timeout: 5000 });
     await expect(projects).toHaveCSS('outline-style', 'solid');
@@ -189,7 +197,8 @@ test('face navigation, board and help return keyboard focus', async ({ page }) =
     await expectReading(page, 'projects');
     await expect(page.locator('#page')).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(projects).toBeFocused();
+    await expect(isMobile ? page.locator('#topbar-button') : projects).toBeFocused();
+    await openFaces(page);
     await page.locator('#unlock').press('Space');
     await dismissIntro(page);
     await expect(page.locator('#renderCanvas')).toBeFocused();
@@ -213,6 +222,7 @@ test('graphics failure keeps direct reading available', async ({ page }) => {
 
 test('a half-supported landing tips and recovers as quickly as a full miss', async ({ page, isMobile }) => {
     expect(await openHome(page)).toBe('ready');
+    await openFaces(page);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page);
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
@@ -248,6 +258,7 @@ test('a half-supported landing tips and recovers as quickly as a full miss', asy
 test('intro consumes a roll key, catalog protects the board and selection replays the intro', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     const intro = page.getByRole('dialog', { name: 'Level 1: First Steps' });
     await expect(intro).toBeFocused();
@@ -291,6 +302,7 @@ test('Continue returns from replay to the first uncleared level', async ({ page,
     await openHome(page);
     await page.evaluate(() => localStorage.setItem('portfolio-levels-v1', '5'));
     await reload(page);
+    await openFaces(page);
     await activate(page.locator('#unlock'), isMobile);
     await dismissIntro(page, 6);
     await page.click('#pause');

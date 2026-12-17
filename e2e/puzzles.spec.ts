@@ -1,10 +1,11 @@
 import { solve } from '../src/solver';
 import { expect, test } from '@playwright/test';
-import { dismissIntro, chooseLevel, openHome } from './helpers';
+import { openFaces, dismissIntro, chooseLevel, openHome } from './helpers';
 
 test('break fragile floor, operate bridge and reunite cubes', async ({ page, isMobile }) => {
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1','15'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await expect(page.locator('#grid [aria-current]')).toBeFocused();
     await expect(page.locator('#continue')).toBeHidden();
@@ -53,6 +54,7 @@ test('break fragile floor, operate bridge and reunite cubes', async ({ page, isM
 test('ten saved clears resume at the first paired bridges', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '10'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page, 11);
     const path = solve(10)!;
@@ -68,6 +70,7 @@ test('bridge colors follow the switches and reset on a smaller board', async ({ 
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await page.click('#grid button:nth-child(15)');
     await dismissIntro(page, 15);
@@ -108,6 +111,7 @@ test('Menu toggles flat bridge letters across boards and reloads', async ({ page
     const toggle = page.locator('#color-blind');
     async function start(level: number) {
         await openHome(page);
+        await openFaces(page);
         await page.click('#unlock');
         await page.click(`#grid button:nth-child(${level})`);
         await dismissIntro(page, level);
