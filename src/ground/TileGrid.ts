@@ -1,5 +1,11 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
-import slate from '../textures/slate.webp'
+import { stoneCut } from './stoneCut'
+import slate0 from '../textures/slate-0.webp'
+import slate1 from '../textures/slate-1.webp'
+import slate2 from '../textures/slate-2.webp'
+import slate3 from '../textures/slate-3.webp'
+import slate4 from '../textures/slate-4.webp'
+import slate5 from '../textures/slate-5.webp'
 import relief from '../textures/relief.webp'
 import * as BABYLON from '../babylon'
 import { footprint } from './footprint'
@@ -13,6 +19,7 @@ import type { levels, Network } from '../levels'
 
 export class TileGrid {
     private meshes: BABYLON.AbstractMesh[] = [];
+    private readonly stones: BABYLON.StandardMaterial[];
     private readonly materials: Record<string, BABYLON.StandardMaterial>;
 
     private readonly scene: BABYLON.Scene;
@@ -48,14 +55,18 @@ export class TileGrid {
             material.specularColor = new BABYLON.Color3(.04, .04, .04);
             return material;
         };
-        this.materials = { '#': tile('stone', .95), S: tile('spawn', .6), G: tile('goal', 0) };
-        const grain = new Texture(slate, scene);
         const normal = new Texture(relief, scene);
-        normal.level = .65;
-        for (const stone of [this.materials['#'], this.materials.S]) {
-            stone.diffuseTexture = grain;
+        normal.level = .32;
+        this.stones = [slate0, slate1, slate2, slate3, slate4, slate5].map((url, i) => {
+            const stone = tile('stone-' + i, .95);
+            stone.diffuseTexture = new Texture(url, scene);
             stone.bumpTexture = normal;
-        }
+            return stone;
+        });
+        const spawn = tile('spawn', .6);
+        spawn.diffuseTexture = this.stones[0].diffuseTexture;
+        spawn.bumpTexture = normal;
+        this.materials = { S: spawn, G: tile('goal', 0) };
         this.materials.dark = tile('graphite', .12);
         this.materials.F = tile('glass', 0);
         this.materials.F.emissiveColor = new BABYLON.Color3(1,.32,.18);
@@ -257,7 +268,9 @@ export class TileGrid {
         const accentBox = { faceColors: [side, side, side, side, top, side] };
         const sources = new Map<BABYLON.Material, BABYLON.Mesh>();
         for (const { x, z, tile, network } of level.cells) {
-            const material = network ? this.accent(network) : this.materials[tile] ?? this.materials['#'];
+            const { variant, turns } = stoneCut(x, z);
+            const stone = this.stones[variant];
+            const material = network ? this.accent(network) : this.materials[tile] ?? stone;
             const name = 'tile_' + x + ',' + z;
             const source = sources.get(material);
             const mesh = source?.createInstance(name) ?? BABYLON.CreateBox(name, network ? accentBox : {}, this.scene);
@@ -266,7 +279,7 @@ export class TileGrid {
                 sources.set(material, mesh);
             }
             // Vary the cut without breaking instancing or rotating bridge animations.
-            if (tile === '#') mesh.rotation.y = ((x * 7 + z * 3 + x * z) % 4) * Math.PI / 2;
+            if (tile === '#' || tile === 'S') mesh.rotation.y = turns * Math.PI / 2;
             mesh.scaling.set(.96, .14, .96);
             mesh.position.set(x, -.07, z);
             mesh.isPickable = false;
@@ -278,7 +291,8 @@ export class TileGrid {
             if (tile === 'G') {
                 const inset = BABYLON.CreateBox('goal inset', { width: .65, depth: .65, height: .004 }, this.scene);
                 inset.position.set(x, 0, z);
-                inset.material = this.materials['#'];
+                inset.material = stone;
+                inset.rotation.y = turns * Math.PI / 2;
                 inset.isPickable = false;
                 this.meshes.push(inset);
             }

@@ -148,3 +148,27 @@ test('personal best tiles follow saved scores independently of unlocked levels',
     await expect(tiles).toHaveCount(15);
     expect(await tiles.evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
 });
+
+test('desktop rail centers wrapped records and keeps feedback below the hint card', async ({ page, isMobile }) => {
+    test.skip(isMobile);
+    await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
+    await openHome(page);
+    await page.click('#unlock');
+    await page.locator('#grid button').nth(14).click();
+    await dismissIntro(page, 15);
+    await expect(page.locator('#objective')).toContainText('Level 15');
+    await page.evaluate(() => {
+        document.querySelector('#counters')!.textContent = 'Moves 12345 · Attempts 999 · Best 12345';
+        document.querySelector('#feedback')!.textContent = 'Off the edge · Block reset';
+    });
+    for (const [width, height] of [[1440, 900], [850, 601]]) {
+        await page.setViewportSize({ width, height });
+        await checkLayout(page);
+        const nav = (await page.locator('#jump').boundingBox())!;
+        const card = (await page.locator('#level-info').boundingBox())!;
+        const feedback = (await page.locator('#feedback').boundingBox())!;
+        expect(Math.abs(card.x + card.width / 2 - nav.x - nav.width / 2)).toBeLessThan(1);
+        expect(feedback.y).toBeGreaterThan(card.y + card.height);
+        expect(feedback.y + feedback.height).toBeLessThan(height);
+    }
+});
