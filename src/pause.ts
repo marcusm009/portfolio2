@@ -9,6 +9,7 @@ export function pauseMenu(canOpen: () => boolean, changed: (paused: boolean) => 
         if (!canOpen()) return;
         started = performance.now();
         menu.showModal();
+        menu.scrollTop = 0;
         resume.focus();
         changed(true);
     }
@@ -28,8 +29,8 @@ export function pauseMenu(canOpen: () => boolean, changed: (paused: boolean) => 
     window.addEventListener('keydown', event => {
         if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
         if (menu.open && event.key === 'Tab') {
-            const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not([hidden]):enabled'));
-            const index = items.indexOf(document.activeElement as HTMLButtonElement);
+            const items = Array.from(menu.querySelectorAll<HTMLElement>('button:not([hidden]):enabled, input:enabled'));
+            const index = items.indexOf(document.activeElement as HTMLElement);
             event.preventDefault();
             items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
         } else if ((event.key === 'Escape' || event.key.toLowerCase() === 'p') && (menu.open || canOpen())) {

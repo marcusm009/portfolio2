@@ -17,7 +17,7 @@ test('pause traps focus, freezes play and persists graphics', async ({ page, isM
     await expect(menu).toHaveAttribute('aria-modal', 'true');
     await expect(resume).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    await expect(isMobile ? page.locator('#swipe') : page.locator('#color-blind')).toBeFocused();
+    await expect(page.locator('#menu-help')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(resume).toBeFocused();
     const camera = () => page.evaluate(() => Reflect.get(window, '__camera'));

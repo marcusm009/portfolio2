@@ -1,4 +1,4 @@
-import type { preferences } from './preferences';
+import type { Channel, preferences } from './preferences';
 
 import { impact, type Cue } from './impacts';
 import { soundtrack } from './score';
@@ -19,9 +19,16 @@ export async function resume(ctx: AudioContext) {
     return isRunning(ctx);
 }
 
-export function mixer(ctx: AudioContext) {
+export function mixer(ctx: AudioContext, levels = { music: 100, sfx: 100 }) {
     const master = ctx.createGain();
     master.connect(ctx.destination);
+    function bus(percent: number) {
+        const node = ctx.createGain();
+        node.gain.value = percent / 100;
+        node.connect(master);
+        return node;
+    }
+    const buses = { music: bus(levels.music), sfx: bus(levels.sfx) };
     const last = new Map<Cue, number>();
     const samples = new Map<string, AudioBuffer>();
     let bed: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
@@ -38,7 +45,7 @@ export function mixer(ctx: AudioContext) {
             const gain = ctx.createGain();
             gain.gain.value = 0;
             gain.gain.setTargetAtTime(1, ctx.currentTime, .5);
-            source.connect(gain).connect(master);
+            source.connect(gain).connect(buses.music);
             source.onended = () => { source.disconnect(); gain.disconnect(); };
             source.start();
             bed = { source, gain };
@@ -46,6 +53,9 @@ export function mixer(ctx: AudioContext) {
     }
     return {
         ambient,
+        volume(channel: Channel, percent: number) {
+            buses[channel].gain.setTargetAtTime(percent / 100, ctx.currentTime, .015);
+        },
         play(effect: Cue) {
             resume(ctx);
             const now = ctx.currentTime;
@@ -57,7 +67,7 @@ export function mixer(ctx: AudioContext) {
             samples.set(key, sample);
             const source = ctx.createBufferSource();
             source.buffer = sample;
-            source.connect(master);
+            source.connect(buses.sfx);
             source.onended = () => { count--; source.disconnect(); };
             source.start();
             count++;
@@ -71,6 +81,7 @@ export function mixer(ctx: AudioContext) {
 }
 
 export function audioSession(create: () => AudioContext, visible: () => boolean) {
+    const levels = { music: 100, sfx: 100 };
     let context: AudioContext | undefined;
     let audio: ReturnType<typeof mixer> | undefined;
     let playing = false;
@@ -90,7 +101,7 @@ export function audioSession(create: () => AudioContext, visible: () => boolean)
         close();
         pending = cue;
         context = create();
-        audio = mixer(context);
+        audio = mixer(context, levels);
         context.addEventListener('statechange', wake);
         audio.ambient(playing);
     }
@@ -121,6 +132,10 @@ export function audioSession(create: () => AudioContext, visible: () => boolean)
     }
     return {
         wake, close,
+        volume(channel: Channel, percent: number) {
+            levels[channel] = percent;
+            audio?.volume(channel, percent);
+        },
         activate() { void recover(true); },
         stale() { if (context) rebuild = true; },
         ambient(active: boolean) {
@@ -229,6 +244,26 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
     }
     function play(effect: Cue) {
         try { session.play(effect); } catch { /* Keep navigation and play available. */ }
+    }
+    for (const channel of ['music', 'sfx'] as const) {
+        const slider = document.querySelector<HTMLInputElement>(`#${channel}`)!;
+        const output = document.querySelector<HTMLOutputElement>(`output[for="${channel}"]`)!;
+        function update() {
+            const percent = slider.valueAsNumber;
+            session.volume(channel, percent);
+            output.value = `${percent}%`;
+            slider.style.setProperty('--level', output.value);
+            slider.setAttribute('aria-valuetext', `${slider.labels![0].textContent} volume ${output.value}`);
+        }
+        slider.valueAsNumber = settings.volume(channel);
+        update();
+        slider.addEventListener('input', () => {
+            update();
+            settings.saveVolume(channel, slider.valueAsNumber);
+        }, options);
+        if (channel === 'sfx') slider.addEventListener('change', () => {
+            if (enabled && slider.valueAsNumber > 0) play('tap');
+        }, options);
     }
     render();
     button.addEventListener('click', () => {

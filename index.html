@@ -77,12 +77,16 @@
           <button id="quality">Graphics <strong>High</strong></button>
           <button id="color-blind" aria-pressed="false">Color blind mode: <strong>Off</strong></button>
           <button id="swipe" aria-label="Swipe controls" aria-pressed="false" hidden>Swipe <strong>Off</strong></button>
+          <div class="volumes">
+            <label for="music">Music</label><output for="music">100%</output>
+            <input id="music" type="range" min="0" max="100" value="100">
+            <label for="sfx">Sound FX</label><output for="sfx">100%</output>
+            <input id="sfx" type="range" min="0" max="100" value="100">
+          </div>
+          <button id="menu-help" aria-haspopup="dialog" aria-controls="hints">Help</button>
         </dialog>
         <dialog id="hints" aria-labelledby="help-title">
-          <div class="help-title">
-            <h2 id="help-title">Help</h2>
-            <button id="dismiss" autofocus>Close</button>
-          </div>
+          <h2 id="help-title">Help</h2>
           <div class="help-body" tabindex="0">
             <section>
               <h3>Reading</h3>
@@ -137,11 +141,12 @@
                 <dt><kbd>Color blind mode</kbd></dt><dd>Turn it on in Menu to match letters on switches and bridges as well as colors. Off by default. Your choice is remembered.</dd>
                 <dt><kbd>Graphics</kbd></dt><dd>Switch between High (default) and Low. Low saves battery by reducing resolution on sharp screens and turning off shadows, effects and tile highlights. Your choice is remembered.</dd>
                 <dt><kbd>Swipe</kbd></dt><dd>Phones only. Off by default. Your choice is remembered.</dd>
-                <dt><kbd>Sound</kbd></dt><dd>In Play, between Menu and Help. Off by default. Tap to turn on. Your choice is remembered. The iPhone ring/silent switch also mutes sound.</dd>
+                <dt><kbd>Sound</kbd></dt><dd>In Play, between Menu and Help. Tap to toggle all audio. Sound starts off. Adjust Music and Sound FX separately in Menu. Your settings are remembered.</dd>
               </dl>
             </section>
             <div class="help-reset"><button id="clear">Reset level progress and personal records</button></div>
           </div>
+          <button id="dismiss" autofocus>Close</button>
         </dialog>
       </fieldset>
       <fieldset id="controls" aria-label="Block controls" disabled>

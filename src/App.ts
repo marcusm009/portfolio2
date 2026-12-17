@@ -463,7 +463,15 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }, options);
     });
     document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
+    let helpReturn: HTMLElement = help;
+    hints.addEventListener('click', event => {
+        if (event.target !== hints) return;
+        const rect = hints.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) hints.close();
+    }, options);
     hints.addEventListener('close', () => {
+        if (hints.open) return;
         help.setAttribute('aria-expanded', 'false');
         // Clearing progress transfers focus to the intro, then to the board.
         // A queued close event must not reclaim it after a fast dismissal.
@@ -471,7 +479,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         // Native dialog focus restoration precedes this queued event. The user
         // may already be pressing Space on another control by the time it runs.
         if (playing() && (document.activeElement === document.body || document.activeElement === canvas)) {
-            help.focus({ preventScroll: true });
+            helpReturn.focus({ preventScroll: true });
         }
     }, options);
     document.getElementById('clear')!.addEventListener('click', () => {
@@ -482,10 +490,18 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         loadLevel(0);
         feedback.textContent = 'Progress reset · Both caps locked';
     }, options);
-    help.addEventListener('click', () => {
+    function showHelp(trigger: HTMLElement) {
+        helpReturn = trigger;
+        trigger.focus({ preventScroll: true });
         hints.returnValue = '';
         hints.showModal();
+        hints.querySelector('.help-body')!.scrollTop = 0;
         help.setAttribute('aria-expanded', 'true');
+    }
+    help.addEventListener('click', () => showHelp(help), options);
+    document.getElementById('menu-help')!.addEventListener('click', () => {
+        pause.close();
+        showHelp(document.getElementById('pause')!);
     }, options);
     scene.onDisposeObservable.addOnce(() => {
         resetCode();
