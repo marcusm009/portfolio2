@@ -10,13 +10,11 @@ it.each([false,true])('keeps the selected face square to the lens (portrait %s)'
     const orbit = new ArcRotateCamera('play',1,1,4,new Vector3(0,1,0),scene);
     const mesh = new Mesh('block',scene);
     mesh.rotationQuaternion = Quaternion.Identity();
-    const frame = new Mesh('frame',scene);
-    frame.parent = mesh;
     const tile = new Mesh('tile',scene);
     const tour = revealCamera(scene,orbit,mesh);
     tour.read(0,0,'camera',true);
     const eye = scene.activeCamera!;
-    expect(eye.layerMask & frame.layerMask).toBeTruthy();
+    expect(eye.layerMask).toBe(0);
     expect(eye.layerMask & tile.layerMask).toBe(0);
     const check = (normal: Vector3) => {
         const axis = normal.applyRotationQuaternion(mesh.rotationQuaternion!);

@@ -32,6 +32,8 @@ for (const mode of ['camera','roll']) {
                                 error: Math.max(Math.abs(a.top - top), ...(['left','right','bottom'] as const).map(key =>
                                     Math.abs(a[key] - b[key]))),
                                 color: css.backgroundColor, opacity: css.opacity,
+                                backing: getComputedStyle(panel).backgroundColor,
+                                steel: Number(getComputedStyle(panel, '::after').opacity),
                                 canvas: Number(getComputedStyle(document.querySelector('canvas')!).opacity),
                             });
                         }
@@ -58,7 +60,10 @@ for (const mode of ['camera','roll']) {
                     expect(frame.dock - last).toBeLessThan(.35);
                     expect(frame.canvas).toBeCloseTo(1-frame.dock,3);
                     expect(frame.opacity).toBe('1');
-                    expect(frame.color).toBe('rgb(0, 0, 0)');
+                    // The transparent scrollport reveals the black face as its steel fades.
+                    expect(frame.color).toBe('rgba(0, 0, 0, 0)');
+                    expect(frame.backing).toBe('rgb(0, 0, 0)');
+                    expect(frame.steel).toBeCloseTo(.78 * (1 - frame.dock), 3);
                     expect(frame.error).toBeLessThan(1);
                     expect(frame.width).toBeGreaterThanOrEqual(width - 1);
                     width = frame.width;

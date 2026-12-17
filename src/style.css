@@ -49,8 +49,7 @@ main:has(.scene[data-view=play]) #brand img { width: 34px; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: radial-gradient(ellipse 85% 32% at 50% 58%, #510909, #160404 55%, transparent),
-              linear-gradient(#000, #181818 56%, #080808);
+  background: #202020;
   font: 600 15px/1.4 var(--body);
 }
 [data-state=fallback] .scene { display: none; }
@@ -77,17 +76,22 @@ body:not([data-state=ready]) .scene { visibility: hidden; }
   border: none;
   box-shadow: none;
 }
-#stage { position: absolute; inset: 218px 0 154px; }
+#stage {
+  position: absolute;
+  inset: 218px 0 154px;
+  background: radial-gradient(ellipse 85% 32% at 50% 58%, #510909, #160404 55%, transparent),
+              linear-gradient(#000, #181818 56%, #080808);
+}
 .scene:not([data-view=play]) #stage {
   --center: calc(1 - var(--board, 0));
   transform: translate(calc(var(--dx) * var(--center)), calc(var(--dy) * var(--center)))
     scale(calc(1 - (1 - var(--fit)) * var(--center) * (1 - var(--dock, 0))));
 }
-.scene::before {
+#stage::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: black;
+  background: #202020;
   opacity: var(--dock, 0);
 }
 canvas { opacity: calc(1 - var(--dock, 0)); }
@@ -128,7 +132,11 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #jump button { padding: 0 2px; font-size: clamp(12px, 3.5vw, 15px); }
 #unlock { grid-area: 3 / 1 / 4 / -1; }
 #jump:has([data-face=bottom]:not([hidden])) #unlock { grid-column-start: 2; }
+/* Stack content above the translucent steel to preserve contrast through the glint. */
 .face:not(.expanded) .reading {
+  position: relative;
+  z-index: 1;
+  background: transparent;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -138,7 +146,6 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   font: 400 clamp(1rem, 1.4vw, 1.16rem)/1.65 var(--body);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: black;
   touch-action: pan-y pinch-zoom;
   outline-offset: -4px;
   scrollbar-width: none;
@@ -161,7 +168,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 .scene:not([data-view=play]) :is(#controls, #feedback, #view, #level-info) { display: none; }
 .scene:not([data-view=play]) canvas { pointer-events: none; }
 #fallback { max-width: 42rem; }
-#fallback dl > div { padding: .7em .85em; background: #202020; }
+#fallback dl > div { padding: .7em .85em; background: #151515; }
 #fallback dt { font-weight: 700; }
 #fallback dd { margin: 0; }
 #fallback section[aria-current] { border-top: 3px solid red; }
@@ -173,11 +180,35 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   background: black;
   box-sizing: border-box;
 }
+.scene[data-view=play] .face:not(.expanded) {
+  --print-size: clamp(1.25rem, 5vw, 2.75rem);
+}
+.scene[data-view=play] .face:not(.expanded) .reading {
+  font-size: var(--print-size);
+  line-height: 1.4;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000, 0 0 .14em #101820;
+}
+.scene[data-view=play] .face:not(.expanded) .reading :is(h1, h2) { text-shadow: none; }
+/* Keep the brushed finish in face coordinates, including during rolls. */
+.face:not(.expanded)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(.78 * (1 - var(--dock, 0)));
+  /* Bake the reflection so orbiting only transforms the painted surface. */
+  background: url("./textures/steel-lit.webp") center / 100% 100% no-repeat;
+  border: solid;
+  border-width: 4px 4px 5px 3px;
+  border-color: #eff6ff #151d25 #070d12 #cedeea;
+}
 .face:not(.expanded) > button {
+  z-index: 2;
   position: absolute;
   right: 1rem;
   top: 1rem;
-  font-size: 1.5rem;
+  font-size: var(--print-size, 1.5rem);
 }
 .face.expanded { padding: 16px; border: 8px solid red; }
 .face.expanded:not([hidden]) { display: flex; flex-direction: column; }
@@ -209,12 +240,12 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   position: absolute;
   pointer-events: none;
   padding: 6px 10px;
-  background: #000e;
+  background: #202020;
   font-size: 13px;
   text-align: center;
 }
 [data-state=fallback] #status { display: none; }
-#status { inset: 4rem 0 0; z-index: 4; display: grid; place-items: center; background: black; }
+#status { inset: 4rem 0 0; z-index: 4; display: grid; place-items: center; background: #202020; }
 #status:empty, #feedback:empty { display: none; }
 #controls, #view {
   position: absolute;
@@ -347,6 +378,8 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 .face:not(.expanded) #page {
   height: calc(100% + var(--header));
   margin-top: calc(-1 * var(--header));
+  /* Cover fractional device-pixel rounding when the header scrolls away. */
+  box-shadow: 0 -1px black;
   padding-top: calc(1rem + var(--header));
   scroll-padding-top: var(--header);
   overflow-anchor: none;

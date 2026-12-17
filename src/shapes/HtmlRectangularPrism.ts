@@ -1,5 +1,6 @@
 import { bridgeStatus } from '../bridgeColors';
-import { Plane } from '@babylonjs/core/Maths/math.plane';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import steel from '../textures/steel.webp';
 import { goalDrop, hud, resetState, shouldRecover, type Phase } from '../gameState';
 import * as B from '../babylon';
 import { start, step, type TileCue } from '../puzzle';
@@ -21,6 +22,7 @@ export class HtmlRectangularPrism {
     private direction!: Direction;
     private moving!: B.Mesh;
     private elapsed = 0;
+    private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
     private dropStart = 0;
     private readonly now: () => number;
 
@@ -42,13 +44,15 @@ export class HtmlRectangularPrism {
         mesh.rotationQuaternion = B.Quaternion.Identity();
         mesh.isVisible = false;
 
-        // One shared frame per physical edge, with solid end caps.
-        const red = new B.StandardMaterial('scarlet', scene);
-        red.emissiveColor = B.Color3.Red();
-        red.diffuseColor = B.Color3.Black();
-        const idle = new B.StandardMaterial('idle cube',scene);
-        idle.diffuseColor = new B.Color3(.24,.24,.24);
-        this.colors = [red,idle];
+        const grain = new Texture(steel, scene);
+        this.colors = ['active cube', 'idle cube'].map((name, i) => {
+            const material = new B.StandardMaterial(name, scene);
+            material.diffuseTexture = grain;
+            material.diffuseColor = i ? new B.Color3(.55,.55,.55) : new B.Color3(1,.14,.1);
+            if (!i) material.emissiveColor = new B.Color3(.45,0,0);
+            material.specularPower = 48;
+            return material;
+        });
         this.cubes = this.colors.map(material => {
             const cube = B.CreateBox('cube',{size:.97},scene);
             cube.material = material;
@@ -56,21 +60,6 @@ export class HtmlRectangularPrism {
             cube.setEnabled(false);
             return cube;
         });
-        const edge = 0.025;
-        for (const sign of [-1, 1]) {
-            const cap = B.CreateBox('cap', { height: edge }, scene);
-            cap.material = red;
-            cap.parent = mesh;
-            cap.position.y = sign * (1 - edge / 2);
-            for (const side of [-1, 1]) {
-                const post = B.CreateBox('post', {
-                    width: edge, height: 2 - 2 * edge, depth: edge,
-                }, scene);
-                post.material = red;
-                post.parent = mesh;
-                post.position.set(sign * (1 - edge) / 2, 0, side * (1 - edge) / 2);
-            }
-        }
         elements.forEach((element, index) => {
             const plane = new B.TransformNode('face', scene);
             this.faces.push(plane);
@@ -78,20 +67,19 @@ export class HtmlRectangularPrism {
             if (index >= 4) {
                 const sign = index === 4 ? 1 : -1;
                 plane.rotation.x = sign * Math.PI / 2;
-                plane.position.y = sign * 1.001;
-                attachHtmlFace(plane, element, .95, .95);
+                plane.position.y = sign;
+                attachHtmlFace(plane, element, 1, 1);
                 return;
             }
             plane.rotation.y = -index * Math.PI / 2;
             plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1 - 2 * edge, 2 - 2 * edge,
+            attachHtmlFace(plane, element, 1, 2,
                 () => this.phase === 'dropping');
         });
 
-        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         scene.onBeforeAnimationsObservable.add(() => {
             if (this.phase === 'dropping') {
-                const drop = goalDrop(this.now() - this.dropStart, reduced.matches);
+                const drop = goalDrop(this.now() - this.dropStart, this.reduced.matches);
                 mesh.position.y = drop.y;
                 mesh.setEnabled(drop.visible);
                 if (drop.complete) this.setPhase('complete');
@@ -100,10 +88,10 @@ export class HtmlRectangularPrism {
             if (!this.roll && !this.falling) return;
             this.elapsed += Math.min(scene.getEngine().getDeltaTime(), 50);
             if (this.falling) {
-                if (shouldRecover(this.moving.position.y, this.elapsed, reduced.matches)) this.reset(true);
+                if (shouldRecover(this.moving.position.y, this.elapsed, this.reduced.matches)) this.reset(true);
                 return;
             }
-            const progress = reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
+            const progress = this.reduced.matches ? 1 : Math.min(this.elapsed / 200, 1);
             applyRoll(this.roll!, progress, this.moving.position, this.moving.rotationQuaternion!);
             if (progress < 1) return;
             this.roll = undefined;
@@ -166,13 +154,12 @@ export class HtmlRectangularPrism {
 
     drop() {
         this.dropStart = this.now();
-        // Clip only the prism frame. The goal ring stays on the board.
-        this.colors[0].clipPlane = new Plane(0, -1, 0, 0);
+        // The winning roll already ran this frame's animation callback.
+        if (this.reduced.matches) this.mesh.setEnabled(false);
         this.setPhase('dropping');
     }
 
     reset(automatic = false) {
-        this.colors[0].clipPlane = null;
         this.roll = undefined;
         this.falling?.dispose();
         this.falling = undefined;

@@ -23,8 +23,9 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
     });
     expect(await openHome(page)).toBe('ready');
     await page.waitForLoadState('load');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-    await expect(page.locator('.scene')).toHaveCSS('background-image', /radial-gradient.*rgb\(81, 9, 9\).*linear-gradient.*rgb\(0, 0, 0\)/);
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+    await expect(page.locator('.scene')).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+    await expect(page.locator('#stage')).toHaveCSS('background-image', /radial-gradient.*rgb\(81, 9, 9\).*linear-gradient.*rgb\(0, 0, 0\)/);
     await expect(page.locator('#jump [aria-current]')).toHaveCSS('background-color', 'rgb(204, 0, 0)');
     for (const selector of ['#page', '#page h2:first-of-type', '#jump button']) {
         const ratios = await page.locator(selector).evaluateAll(elements => {
@@ -43,6 +44,30 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
         });
         expect(ratios.length).toBeGreaterThan(0);
         expect(Math.min(...ratios), selector).toBeGreaterThanOrEqual(4.5);
+    }
+    const finish = (face: Element) => {
+        const style = getComputedStyle(face, '::after');
+        return { opacity: Number(style.opacity), events: style.pointerEvents, grain: style.backgroundImage };
+    };
+    expect((await page.locator('.face:has(#page)').evaluate(finish)).opacity).toBe(0);
+    await page.click('#unlock');
+    await dismissIntro(page);
+    await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    await expect(page.locator('.scene')).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+    await expect(page.locator('#stage')).toHaveCSS('background-image', /radial-gradient.*linear-gradient/);
+    const coating = await page.locator('.face:visible').first().evaluate(finish);
+    expect(coating.events).toBe('none');
+    expect(coating.grain).toContain('steel');
+    expect(coating.opacity).toBeGreaterThan(0);
+    expect(coating.opacity).toBeLessThan(1);
+    for (const face of await page.locator('.face:visible').all()) {
+        await expect(face.locator('.reading')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        const layers = await face.evaluate(element => {
+            const layer = (target: Element, pseudo?: string) => Number.parseInt(getComputedStyle(target, pseudo).zIndex) || 0;
+            return [layer(element, '::after'), layer(element.querySelector('.reading')!), layer(element.querySelector('button')!)];
+        });
+        expect(layers[1]).toBeGreaterThan(layers[0]);
+        expect(layers[2]).toBeGreaterThan(layers[1]);
     }
     expect(problems).toEqual([]);
 });
