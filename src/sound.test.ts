@@ -81,6 +81,40 @@ class Fake extends EventTarget {
     createBufferSource() { return this.createGain(); }
 }
 
+it('routes the loop and taps through independent gains and restores levels on reactivation', () => {
+    const node = () => ({
+        gain: { value: 1, setTargetAtTime: vi.fn() },
+        connect: vi.fn(target => target), start: vi.fn(), stop: vi.fn(),
+    });
+    const ctx = {
+        state: 'running', currentTime: 1, createBuffer,
+        createGain: vi.fn(node), createBufferSource: vi.fn(node),
+        addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn(async () => {}),
+    };
+    const session = audioSession(() => ctx as unknown as AudioContext, () => true);
+    session.volume('music', 0);
+    session.volume('sfx', 45);
+    session.activate();
+    session.ambient(true);
+    session.play('tap');
+    const [master, music, sfx, fade] = ctx.createGain.mock.results.map(result => result.value);
+    const [loop, tap] = ctx.createBufferSource.mock.results.map(result => result.value);
+    expect(loop.connect).toHaveBeenCalledWith(fade);
+    expect(fade.connect).toHaveBeenCalledWith(music);
+    expect(tap.connect).toHaveBeenCalledWith(sfx);
+    for (const bus of [music, sfx]) expect(bus.connect).toHaveBeenCalledWith(master);
+    expect(music.gain.value).toBe(0);
+    expect(sfx.gain.value).toBe(.45);
+    session.volume('music', 60);
+    expect(music.gain.setTargetAtTime).toHaveBeenCalledWith(.6, ctx.currentTime, .015);
+    expect(sfx.gain.setTargetAtTime).not.toHaveBeenCalled();
+    session.close();
+    ctx.createGain.mockClear();
+    session.activate();
+    expect(ctx.createGain.mock.results[1].value.gain.value).toBe(.6);
+    expect(ctx.createGain.mock.results[2].value.gain.value).toBe(.45);
+});
+
 function fakeSession() {
     const contexts: Fake[] = [];
     const session = audioSession(() => {
@@ -141,7 +175,12 @@ it('does not resurrect audio after disabling sound during a stalled resume', asy
 
 function setupEffects(nav: object) {
     const button = Object.assign(new EventTarget(), { setAttribute: vi.fn() });
-    const doc = Object.assign(new EventTarget(), { hidden: false, querySelector: () => button });
+    const doc = Object.assign(new EventTarget(), {
+        hidden: false,
+        querySelector: (id: string) => id === '#sound' ? button : Object.assign(new EventTarget(), {
+            style: { setProperty: vi.fn() }, labels: [{}], setAttribute: vi.fn(),
+        }),
+    });
     const win = Object.assign(new EventTarget(), { AudioContext: Fake });
     const controller = new AbortController();
     class Media {

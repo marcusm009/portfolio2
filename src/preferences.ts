@@ -1,5 +1,12 @@
 import { levels } from './levels';
 
+export type Channel = 'music' | 'sfx';
+
+function volume(value: string | null) {
+    if (!value || !/^-?\d+$/.test(value)) return 100;
+    return Math.max(0, Math.min(100, Number(value)));
+}
+
 type Store = () => Pick<Storage, 'getItem' | 'setItem'>;
 
 export function preferences(storage: Store) {
@@ -20,6 +27,8 @@ export function preferences(storage: Store) {
         saveColorBlind: (enabled: boolean) => save(colorBlind, enabled),
         swipe: read(swipe) === 'true',
         saveSwipe: (enabled: boolean) => save(swipe, enabled),
+        volume: (channel: Channel) => volume(read(`portfolio-${channel}-volume-v1`)),
+        saveVolume: (channel: Channel, percent: number) => save(`portfolio-${channel}-volume-v1`, volume(String(percent))),
         enabled: read(sound) === 'true',
         saveProgress: (count: number) => save(progress, count),
         saveSound: (enabled: boolean) => save(sound, enabled),
