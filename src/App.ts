@@ -1,3 +1,4 @@
+import { setupTopbar } from './topbar';
 import { bridgeColors } from './bridgeColors';
 import { autoSnap } from './auto-snap';
 import { resumeState } from './continue';
@@ -40,6 +41,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     };
     try {
         scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.HavokPlugin(true, havok));
+        setupTopbar(document.getElementById('toolbar')!, options);
         const { camera, tour, pause } = createScene(scene, options);
         const preference = qualityPreference(() => window.localStorage);
         let low = preference.lowPower();

@@ -28,6 +28,8 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     for (const body of bodies) {
         body.addEventListener('scroll', () => {
             if (body.id !== 'page' || toolbar.contains(document.activeElement)) return;
+            // The manual toggle owns visibility while this preview is active.
+            if (document.body.dataset.topbar === 'toggle') return;
             const top = Math.min(body.scrollTop, body.scrollHeight - body.clientHeight);
             header = headroom(header, top, headerHeight);
             document.body.classList.toggle('header-hidden', header.hidden);
@@ -167,7 +169,10 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
         }, options);
     });
     scene.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && event.target === bodies[target]) buttons[target].focus();
+        if (event.key !== 'Escape' || event.target !== bodies[target]) return;
+        const trigger = document.getElementById('topbar-button');
+        if (document.body.dataset.topbar && trigger?.getAttribute('aria-expanded') === 'false') trigger.focus();
+        else buttons[target].focus();
     }, options);
     button.addEventListener('click', () => {
         if (motion) return;
