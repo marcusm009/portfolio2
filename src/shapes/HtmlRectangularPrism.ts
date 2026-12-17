@@ -48,8 +48,9 @@ export class HtmlRectangularPrism {
         this.colors = ['active cube', 'idle cube'].map((name, i) => {
             const material = new B.StandardMaterial(name, scene);
             material.diffuseTexture = grain;
-            material.diffuseColor = i ? new B.Color3(.55,.55,.55) : new B.Color3(1,.14,.1);
+            material.diffuseColor = i ? new B.Color3(.38,.38,.38) : new B.Color3(.8,.12,.09);
             if (!i) material.emissiveColor = new B.Color3(.45,0,0);
+            material.specularColor = new B.Color3(.12, .12, .12);
             material.specularPower = 48;
             return material;
         });

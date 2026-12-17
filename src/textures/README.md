@@ -1,9 +1,14 @@
 # Surface maps
 
-All WebP textures are original procedural artwork created for this project.
-They contain no third-party inputs and require no external attribution.
+All WebPs are original procedural artwork with no third-party inputs.
+Run `node scripts/surfaces.mjs` with Playwright Chromium installed to regenerate
+the diffuse maps from a fixed seed.
 
-- Steel (1024 × 1024) combines horizontally stretched noise at several scales with tapered scratches.
-- Steel-lit (1024 × 1024) bakes the centered 112° hard-light reflection into the steel grain for the projected faces. The split cubes use the original grain under scene lighting.
-- Slate (512 × 512) combines seven scales of noise, mineral flecks and fine veins.
-- Relief (512 × 512) encodes tangent-space normals derived from the same stone height field.
+- Steel-lit (512 × 512) combines fine gray grain with a broad baked sheen.
+  CSS layers it over the HTML at 12% opacity. Steel (512 × 512) precomposes
+  that same 12% finish over white for the split cubes' diffuse multiplier.
+- Slate 0–5 (256 × 256 each) use independent multiscale noise, warped veins
+  and fine mineral grain. Grid parity separates neighboring cuts, and a
+  coordinate hash selects the cut and quarter turn within each set.
+- Relief (512 × 512) is the original slate tangent-space normal map. All
+  slabs share it at reduced strength for fine surface detail.
