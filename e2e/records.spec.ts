@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseLevel, dismissIntro, openHome } from './helpers';
+import { openFaces, chooseLevel, dismissIntro, openHome } from './helpers';
 
 async function roll(page: Page, keys: string) {
     for (const key of keys) {
@@ -24,6 +24,7 @@ async function checkLayout(page: Page) {
 test('only landed rolls count across falls, resets, blocked inputs and swaps', async ({ page, isMobile }) => {
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await page.locator('#grid button').first().click();
     await expect(page.locator('#intro')).toBeFocused();
@@ -56,6 +57,7 @@ test('only landed rolls count across falls, resets, blocked inputs and swaps', a
 test('save on the winning roll, keep the best on replay and clear with progress', async ({ page }) => {
     const saved = () => page.evaluate(() => localStorage.getItem('portfolio-records-v2'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     await roll(page, 'd');
@@ -102,6 +104,7 @@ test('replay improves a best without moving Continue, which starts a fresh visit
         localStorage.setItem('portfolio-records-v2', '{"0":5}');
     });
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page, 6);
     const counters = page.locator('#counters');
@@ -136,6 +139,7 @@ test('personal best tiles follow saved scores independently of unlocked levels',
     });
     await page.setViewportSize({ width: 320, height: 568 });
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     const tiles = page.locator('#bests .earned');
     await expect(tiles).toHaveText(['3', '10']);
@@ -143,6 +147,7 @@ test('personal best tiles follow saved scores independently of unlocked levels',
     await page.evaluate(() => localStorage.setItem('portfolio-records-v2',
         JSON.stringify(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i, 10])))));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await expect(page.locator('#bests strong')).toHaveText('Full set! All 15 personal bests');
     await expect(tiles).toHaveCount(15);
@@ -153,6 +158,7 @@ test('desktop rail centers wrapped records and keeps feedback below the hint car
     test.skip(isMobile);
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '15'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await page.locator('#grid button').nth(14).click();
     await dismissIntro(page, 15);

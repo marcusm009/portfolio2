@@ -1,6 +1,6 @@
 import { solve as route } from '../src/solver';
 import { expect, test, type Page } from '@playwright/test';
-import { dismissIntro, openHome, waitForBlock } from './helpers';
+import { openFaces, dismissIntro, openHome, waitForBlock } from './helpers';
 
 async function solve(page: Page, moves: string) {
     for (const [i, key] of [...moves].entries()) {
@@ -13,6 +13,7 @@ async function solve(page: Page, moves: string) {
 
 test('goal locks rolls, sinks the prism and accepts reset during and after descent', async ({ page }) => {
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     const faces = page.locator('.face:not([hidden])');
@@ -72,6 +73,7 @@ for (const index of [9, 14]) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.addInitScript(n => localStorage.setItem('portfolio-levels-v1', String(n)), index);
         await openHome(page);
+        await openFaces(page);
         await page.click('#unlock');
         await dismissIntro(page, index + 1);
         await solve(page, route(index)!);

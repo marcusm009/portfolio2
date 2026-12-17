@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { expectReading, openHome } from './helpers';
+import { openFaces, expectReading, openHome } from './helpers';
 
-test('reading fills the viewport and navigation returns without moving the article', async ({ page }) => {
+test('reading fills the viewport and navigation returns without moving the article', async ({ page, isMobile }) => {
     expect(await openHome(page)).toBe('ready');
     await expectReading(page, 'about');
     const reader = page.locator('#page');
     const header = () => page.locator('#toolbar').evaluate(el => el.getBoundingClientRect().bottom);
     const full = await header();
-    expect(full).toBeGreaterThan(115);
+    if (isMobile) expect(full).toBe(52);
+    else expect(full).toBeGreaterThan(115);
     const visible = () => reader.evaluate(el => {
         const rect = el.getBoundingClientRect();
         const divider = document.querySelector('#toolbar')!.getBoundingClientRect().bottom;
@@ -27,14 +28,17 @@ test('reading fills the viewport and navigation returns without moving the artic
     expect(await visible()).toBeGreaterThan(initial + full - 1);
     expect(await reader.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, 10)))).toBe(true);
     await scroll(350, full);
+    await openFaces(page);
     await page.locator('[data-face=projects]').click();
     await expectReading(page, 'projects');
     await scroll(380, 0);
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-face=projects]')).toBeFocused();
+    await expect(page.locator(isMobile ? '#topbar-button' : '[data-face=projects]')).toBeFocused();
     await expect.poll(header).toBeCloseTo(full, 0);
+    await openFaces(page);
     await page.locator('#unlock').click();
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    await openFaces(page);
     await page.locator('[data-face=about]').click();
     await expectReading(page, 'about');
     await expect.poll(header).toBeCloseTo(full, 0);
@@ -68,6 +72,7 @@ test('About header fits the viewport with usable controls', async ({ page, isMob
     await expect(heading).toHaveAccessibleName(/Marcus Mills, Software Engineer/);
     await expect(heading).toHaveText('Marcus Mills');
     await expect(page.locator('#jump')).not.toContainText(/Beat Level|unlock/i);
+    await openFaces(page);
     const controls = page.locator('#jump button:visible');
     await expect(controls).toHaveText(['About', 'Projects', 'Résumé', 'Contact', 'Play']);
     for (const control of await controls.all()) {

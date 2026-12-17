@@ -8,15 +8,24 @@ it.each([[1, 1], [1.5, 2 / 3], [3, 0.5]])('bounds render scaling at DPR %s', (ra
     expect(hardwareScale(ratio)).toBe(expected);
 });
 
-it.each([[390, 844], [1440, 900]])('projects rotated face corners at %s × %s CSS pixels', (w, h) => {
+it.each([0.5, 1])('keeps small homogeneous w=%s unchanged', w => {
+    const clip = Matrix.Identity();
+    clip.setRowFromFloats(3, 0, 0, 0, w);
+    const transform = cssMatrix(clip, 1, 2, 2);
+    const values = transform.split('matrix3d(')[1].slice(0, -1).split(',').map(Number);
+    expect(values[15]).toBe(w);
+    expect(values[0]).toBe(1);
+});
+
+it.each([[390, 844, -4], [1440, 900, -4], [390, 844, -120]])('projects rotated face corners at %s × %s CSS pixels from z=%s', (w, h, z) => {
     const world = Matrix.Compose(Vector3.One(), Quaternion.RotationYawPitchRoll(.4, .2, -.3),
         new Vector3(.5, 1, 0));
-    const view = Matrix.LookAtLH(new Vector3(-2, 3, -4), Vector3.Up(), Vector3.Up());
+    const view = Matrix.LookAtLH(new Vector3(-2, 3, z), Vector3.Up(), Vector3.Up());
     const vp = view.multiply(Matrix.PerspectiveFovLH(.8, w / h, .1, 1000, h <= w));
     const scale = .95 / 480;
     const transform = cssMatrix(world.multiply(vp), scale, w, h);
     const m = transform.split('matrix3d(')[1].slice(0, -1).split(',').map(Number);
-    expect(m[15]).toBe(1);
+    expect(m[15]).toBeCloseTo(8);
     for (const x of [-240, 240]) {
         for (const y of [-.975 / scale, .975 / scale]) {
             const projected = Vector3.Project(new Vector3(x * scale, -y * scale, 0), world, vp,

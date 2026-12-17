@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openHome, dismissIntro } from './helpers';
+import { openFaces, openHome, dismissIntro } from './helpers';
 
 test('sound recovers on the first gesture after an interruption', async ({ page }) => {
     await page.addInitScript(() => {
@@ -33,6 +33,7 @@ test('sound recovers on the first gesture after an interruption', async ({ page 
         Object.assign(window, { AudioContext: Fake, contexts });
     });
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page);
     const sound = page.locator('#sound');

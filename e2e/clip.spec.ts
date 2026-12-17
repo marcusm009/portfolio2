@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, openHome, waitForRender } from './helpers';
+import { openFaces, dismissIntro, openHome, waitForRender } from './helpers';
 
 test('Level 2 projections stop at the canvas edge', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(() => localStorage.setItem('portfolio-levels-v1', '1'));
     await openHome(page);
+    await openFaces(page);
     await page.click('#unlock');
     await dismissIntro(page, 2);
     await waitForRender(page);
@@ -22,8 +23,8 @@ test('Level 2 projections stop at the canvas edge', async ({ page, isMobile }) =
     const hits = await stage.evaluate((el, mobile) => {
         const canvas = el.querySelector('canvas')!.getBoundingClientRect();
         const points: [number, number][] = [];
-        for (let offset = 5; offset < 100; offset += 8) {
-            for (let along = 5; along < (mobile ? canvas.width : canvas.height); along += 8) {
+        for (let offset = 5; offset < 100; offset += 4) {
+            for (let along = 5; along < (mobile ? canvas.width : canvas.height); along += 4) {
                 points.push(mobile ? [canvas.left + along, canvas.bottom + offset]
                     : [canvas.left - offset, canvas.top + along]);
             }

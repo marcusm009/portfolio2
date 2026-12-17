@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dismissIntro, chooseLevel, drag, openHome, waitForBlock, waitForRender } from './helpers';
+import { openFaces, dismissIntro, chooseLevel, drag, openHome, waitForBlock, waitForRender } from './helpers';
 
 const arrows = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight'];
 for (const mode of ['keyboard', 'buttons', 'swipes']) {
@@ -12,6 +12,7 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         const bottom = page.locator('[data-face=bottom]');
         const available = page.locator('#grid button:enabled');
         await expect(top).toBeHidden();
+        await openFaces(page);
         await page.click('#unlock');
         await dismissIntro(page);
         await expect(page.locator('#pause')).toBeVisible();
@@ -62,14 +63,18 @@ for (const mode of ['keyboard', 'buttons', 'swipes']) {
         await expect(page.locator('#feedback')).toContainText('All levels unlocked', { timeout: 2000 });
         await expect(available).toHaveCount(15);
         await expect(page.locator('#grid [aria-label$=cleared]')).toHaveCount(15);
+        await openFaces(page);
         const about = (await page.locator('[data-face=about]').boundingBox())!;
         for (const cap of [top, bottom]) {
             await expect(cap).toBeVisible();
             const box = (await cap.boundingBox())!;
+            if (isMobile) continue;
             expect(box.x + box.width / 2).toBeCloseTo(about.x + about.width / 2, 0);
             expect(cap === top ? box.y + box.height <= about.y : box.y >= about.y + about.height).toBe(true);
         }
         await page.reload();
+        await expect(page.locator('#page')).toBeVisible();
+        await openFaces(page);
         await expect(top).toBeVisible();
         await expect(bottom).toBeVisible();
         await page.click('#unlock');
@@ -101,6 +106,7 @@ for (const mode of ['buttons', 'swipes', 'keyboard']) {
             }, !isMobile);
         }
         await openHome(page);
+        await openFaces(page);
         await page.click('#unlock');
         await dismissIntro(page);
         for (const delay of [0, 20]) {
