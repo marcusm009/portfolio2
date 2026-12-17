@@ -132,7 +132,6 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 #jump button { padding: 0 2px; font-size: clamp(12px, 3.5vw, 15px); }
 #unlock { grid-area: 3 / 1 / 4 / -1; }
 #jump:has([data-face=bottom]:not([hidden])) #unlock { grid-column-start: 2; }
-/* Stack content above the translucent steel to preserve contrast through the glint. */
 .face:not(.expanded) .reading {
   position: relative;
   z-index: 1;
@@ -196,15 +195,14 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: calc(.78 * (1 - var(--dock, 0)));
+  opacity: calc(.12 * (1 - var(--dock, 0)));
+  z-index: 2;
   /* Bake the reflection so orbiting only transforms the painted surface. */
   background: url("./textures/steel-lit.webp") center / 100% 100% no-repeat;
-  border: solid;
-  border-width: 4px 4px 5px 3px;
-  border-color: #eff6ff #151d25 #070d12 #cedeea;
+  box-shadow: inset 0 0 0 2px #aaa;
 }
 .face:not(.expanded) > button {
-  z-index: 2;
+  z-index: 3;
   position: absolute;
   right: 1rem;
   top: 1rem;
@@ -336,9 +334,9 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   }
 }
 @media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
+  .scene { --rail: clamp(270px, 30vw, 380px); }
   #toolbar {
     --travel: var(--board, 0);
-    --rail: clamp(270px, 30vw, 380px);
     position: absolute;
     inset: 0 0 auto;
     background: rgb(32 32 32 / calc(1 - var(--travel)));
@@ -513,6 +511,35 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
 .scene:has(.screen:not([hidden]), dialog[open]) #level-info { visibility: hidden; }
 @media (min-width: 850px), (orientation: landscape) and (max-height: 600px) {
   #level-info { width: 258px; max-width: 258px; }
+}
+#play-status { display: contents; }
+@media (min-width: 850px) and (min-height: 601px) {
+  #play-status {
+    position: absolute;
+    display: grid;
+    gap: 12px;
+    left: 6px;
+    top: 178px;
+    width: var(--rail);
+    justify-items: center;
+    pointer-events: none;
+  }
+  .scene:has(#jump [data-face=top][hidden]) #play-status { top: 94px; }
+  #level-info, #feedback {
+    position: static;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 320px;
+    border-radius: 4px;
+    line-height: 1.5;
+  }
+  #level-info {
+    background: #262626;
+    border: 1px solid #606060;
+    padding: 12px 16px;
+  }
+  #counters { font-size: 14px; padding: 0 0 9px; }
+  #objective { padding: 9px 0 0; text-wrap: balance; }
 }
 #result:empty, #result:not(:empty) + #objective { display: none; }
 #result { background: #510909; color: white; padding: 6px; }

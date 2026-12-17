@@ -47,7 +47,7 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
     }
     const finish = (face: Element) => {
         const style = getComputedStyle(face, '::after');
-        return { opacity: Number(style.opacity), events: style.pointerEvents, grain: style.backgroundImage };
+        return { opacity: Number(style.opacity), events: style.pointerEvents, repeat: style.backgroundRepeat, grain: style.backgroundImage };
     };
     expect((await page.locator('.face:has(#page)').evaluate(finish)).opacity).toBe(0);
     await page.click('#unlock');
@@ -58,16 +58,16 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
     const coating = await page.locator('.face:visible').first().evaluate(finish);
     expect(coating.events).toBe('none');
     expect(coating.grain).toContain('steel');
-    expect(coating.opacity).toBeGreaterThan(0);
-    expect(coating.opacity).toBeLessThan(1);
+    expect(coating.repeat).toBe('no-repeat');
+    expect(coating.opacity).toBeCloseTo(.12, 3);
     for (const face of await page.locator('.face:visible').all()) {
         await expect(face.locator('.reading')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         const layers = await face.evaluate(element => {
             const layer = (target: Element, pseudo?: string) => Number.parseInt(getComputedStyle(target, pseudo).zIndex) || 0;
             return [layer(element, '::after'), layer(element.querySelector('.reading')!), layer(element.querySelector('button')!)];
         });
-        expect(layers[1]).toBeGreaterThan(layers[0]);
-        expect(layers[2]).toBeGreaterThan(layers[1]);
+        expect(layers[0]).toBeGreaterThan(layers[1]);
+        expect(layers[2]).toBeGreaterThan(layers[0]);
     }
     expect(problems).toEqual([]);
 });
