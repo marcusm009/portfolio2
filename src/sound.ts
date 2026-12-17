@@ -135,29 +135,81 @@ export function audioSession(create: () => AudioContext, visible: () => boolean)
     };
 }
 
+function setSessionType(type: 'playback' | 'auto') {
+    try {
+        if ('audioSession' in navigator) {
+            const session = navigator.audioSession as { type: string };
+            if (session.type !== type) session.type = type;
+        }
+    } catch { /* Some web views expose a restricted session. */ }
+}
+
+function silentLoop() {
+    // One second of mono 8 kHz, 16-bit PCM. The prefix includes the WAV
+    // header and first zero byte. Each additional base64 A encodes six zero bits.
+    const wav = 'UklGRqQ+AABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YYA+AAAA' + 'A'.repeat(15999 * 8 / 6);
+    const loop = new Audio();
+    loop.loop = true;
+    loop.preload = 'auto';
+    loop.setAttribute('playsinline', '');
+    loop.src = 'data:audio/wav;base64,' + wav;
+    return loop;
+}
+
 export function effects(settings: ReturnType<typeof preferences>, options: AddEventListenerOptions) {
     const button = document.querySelector<HTMLButtonElement>('#sound')!;
     let enabled = settings.enabled;
-    const session = audioSession(() => new AudioContext(), () => !document.hidden);
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let loop: HTMLAudioElement | undefined;
+    let started = false;
+    let pageHidden = false;
+    const visible = () => !pageHidden && !document.hidden;
+    const session = audioSession(() => new AudioContext(), visible);
     let hiddenAt: number | undefined;
+    function unlock() {
+        started = true;
+        setSessionType('playback');
+        // WebKit can ignore the session type. Start unmuted media in the
+        // gesture stack, before any Web Audio resume or score generation.
+        if (ios) {
+            try {
+                loop ??= silentLoop();
+                void loop.play()?.catch(() => {});
+            } catch { /* Web Audio can still work without media playback. */ }
+        }
+    }
+    function close() {
+        loop?.pause();
+        if (started) setSessionType('auto');
+        started = false;
+        session.close();
+    }
     function render() {
         button.disabled = !window.AudioContext;
         button.title = enabled ? 'Sound on' : 'Sound off';
         button.setAttribute('aria-label', button.title);
         button.setAttribute('aria-pressed', String(enabled));
     }
-    function wake() {
-        if (document.hidden) {
+    function wake(event: Event) {
+        if (event.type === 'pagehide') pageHidden = true;
+        if (event.type === 'pageshow') pageHidden = false;
+        if (!visible()) {
+            loop?.pause();
             hiddenAt ??= Date.now();
             return;
         }
         // Safari can report running even when its output route has died.
         if (hiddenAt !== undefined && Date.now() - hiddenAt > 1000) session.stale();
         hiddenAt = undefined;
+        if (started) unlock();
         session.wake();
     }
     function activate() {
-        if (enabled && window.AudioContext) session.activate();
+        if (enabled && window.AudioContext && visible()) {
+            unlock();
+            session.activate();
+        }
     }
     function play(effect: Cue) {
         try { session.play(effect); } catch { /* Keep navigation and play available. */ }
@@ -167,18 +219,18 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
         enabled = !enabled;
         settings.saveSound(enabled);
         render();
-        if (!enabled) session.close();
+        if (!enabled) close();
         else activate();
     }, options);
     document.addEventListener('visibilitychange', wake, options);
     document.addEventListener('resume', wake, options);
-    for (const event of ['pageshow', 'focus']) window.addEventListener(event, wake, options);
+    for (const event of ['pagehide', 'pageshow', 'focus']) window.addEventListener(event, wake, options);
     for (const event of ['keydown', 'pointerdown', 'touchend', 'click']) {
         window.addEventListener(event, activate, { ...options, capture: true, passive: true });
     }
     document.addEventListener('click', event => {
         if (event.target instanceof Element && event.target.closest('#quality,#help,#sound,#dismiss,#clear,#home')) play('tap');
     }, options);
-    options.signal?.addEventListener('abort', session.close, { once: true });
+    options.signal?.addEventListener('abort', close, { once: true });
     return Object.assign(play, { render, ambient: session.ambient });
 }
