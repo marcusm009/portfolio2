@@ -241,7 +241,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             feedback.classList.add('win');
             feedback.textContent = `Level ${level + 1} complete`;
             const improved = counters.finish(level);
-            if (saveUnlock(complete(cleared, level))) {
+            if (saveUnlock(complete(cleared, level), false)) {
                 feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
             } else if (improved) screens.refresh(level, cleared);

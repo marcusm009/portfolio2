@@ -33,6 +33,18 @@ it('wraps the score without a silent gap or a step and keeps rolls above it', ()
     });
 });
 
+it('keeps the audition lengths, playback peak and silent endpoints', () => {
+    const ctx = { createBuffer } as unknown as BaseAudioContext;
+    const picks = { roll: 36, fall: 730, complete: 970, light: 125, heavy: 125, extend: 350, retract: 350 };
+    for (const cue of Object.keys(picks) as (keyof typeof picks)[]) {
+        const data = impact(ctx, cue, 0).getChannelData(0);
+        expect(data.length).toBe(picks[cue] * 48);
+        expect(data.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)).toBeCloseTo(.032, 6);
+        expect(Math.abs(data[0])).toBe(0);
+        expect(Math.abs(data[data.length - 1])).toBe(0);
+    }
+});
+
 it('starts one loop, schedules a fade and limits duplicate voices', () => {
     const start = vi.fn(), stop = vi.fn(), fade = vi.fn();
     const param = { setTargetAtTime: fade };
