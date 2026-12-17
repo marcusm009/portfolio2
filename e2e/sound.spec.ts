@@ -38,6 +38,13 @@ test('sound recovers on the first gesture after an interruption', async ({ page 
     const sound = page.locator('#sound');
     await sound.click();
     await expect(sound).toHaveAccessibleName('Sound on');
+    const metadata = await page.evaluate(() => {
+        if (!('mediaSession' in navigator) || !('MediaMetadata' in window)) return false;
+        const data = navigator.mediaSession.metadata;
+        return [data?.title, data?.artist, ...Array.from(data?.artwork ?? [], image => image.src)];
+    });
+    if (metadata) expect(metadata).toEqual(['Marcus Mills', 'Red Shale',
+        ...[192, 512].map(size => new URL(`android-chrome-${size}x${size}.png`, page.url()).href)]);
     await page.evaluate(() => {
         let hidden = true;
         Object.defineProperties(document, {
