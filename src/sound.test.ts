@@ -1,7 +1,8 @@
 import { it, expect, vi } from 'vitest';
 import { soundtrack } from './score';
 import { impact } from './impacts';
-import { audioSession, mixer, resume } from './sound';
+import { preferences } from './preferences';
+import { audioSession, effects, mixer, resume } from './sound';
 
 it.each(['suspended', 'interrupted', 'running'])('handles %s audio without propagating rejection', async state => {
     const retry = vi.fn().mockRejectedValue(new Error('needs gesture'));
@@ -65,22 +66,23 @@ it('starts one loop, schedules a fade and limits duplicate voices', () => {
     expect(start).toHaveBeenCalledTimes(2);
 });
 
+class Fake extends EventTarget {
+    state = 'running';
+    currentTime = 1;
+    resume = vi.fn(async () => { this.state = 'running'; });
+    close = vi.fn(async () => { this.state = 'closed'; });
+    start = vi.fn();
+    createBuffer = createBuffer;
+    createGain() {
+        const param = { setTargetAtTime: vi.fn() };
+        const node = { gain: param, start: this.start, stop: vi.fn(), connect: () => node };
+        return node;
+    }
+    createBufferSource() { return this.createGain(); }
+}
+
 function fakeSession() {
     const contexts: Fake[] = [];
-    class Fake extends EventTarget {
-        state = 'running';
-        currentTime = 1;
-        resume = vi.fn(async () => { this.state = 'running'; });
-        close = vi.fn(async () => { this.state = 'closed'; });
-        start = vi.fn();
-        createBuffer = createBuffer;
-        createGain() {
-            const param = { setTargetAtTime: vi.fn() };
-            const node = { gain: param, start: this.start, stop: vi.fn(), connect: () => node };
-            return node;
-        }
-        createBufferSource() { return this.createGain(); }
-    }
     const session = audioSession(() => {
         const context = new Fake();
         contexts.push(context);
@@ -135,4 +137,88 @@ it('does not resurrect audio after disabling sound during a stalled resume', asy
         await vi.advanceTimersByTimeAsync(500);
         expect(contexts).toHaveLength(1);
     } finally { vi.useRealTimers(); }
+});
+
+function setupEffects(nav: object) {
+    const button = Object.assign(new EventTarget(), { setAttribute: vi.fn() });
+    const doc = Object.assign(new EventTarget(), { hidden: false, querySelector: () => button });
+    const win = Object.assign(new EventTarget(), { AudioContext: Fake });
+    const controller = new AbortController();
+    class Media {
+        src = '';
+        loop = false;
+        preload = '';
+        muted = false;
+        setAttribute = vi.fn();
+        play = vi.fn().mockResolvedValue(undefined);
+        pause = vi.fn();
+    }
+    const media = new Media();
+    const Audio = vi.fn(function () { return media; });
+    vi.stubGlobal('Audio', Audio);
+    vi.stubGlobal('AudioContext', Fake);
+    vi.stubGlobal('navigator', nav);
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+    effects(preferences(() => ({ getItem: () => null, setItem: vi.fn() })), { signal: controller.signal });
+    return { doc, win, media, Audio, toggle: () => button.dispatchEvent(new Event('click')), controller };
+}
+
+it.each([
+    { userAgent: 'iPhone', audioSession: { type: 'auto' } },
+    { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5, audioSession: { type: 'auto' } },
+])('unlocks one silent loop on $userAgent and pauses it across page transitions and mute', nav => {
+    try {
+        const { doc, win, media, Audio, toggle, controller } = setupEffects(nav);
+        win.dispatchEvent(new Event('click'));
+        expect(Audio).not.toHaveBeenCalled();
+        expect(nav.audioSession.type).toBe('auto');
+        media.play.mockRejectedValueOnce(new Error('blocked'));
+        toggle();
+        expect(nav.audioSession.type).toBe('playback');
+        expect(media.play).toHaveBeenCalledOnce();
+        expect(media).toMatchObject({ loop: true, muted: false, preload: 'auto' });
+        expect(media.setAttribute).toHaveBeenCalledWith('playsinline', '');
+        const wav = atob(media.src.split(',')[1]);
+        expect(wav.slice(0, 4)).toBe('RIFF');
+        expect(wav.slice(44)).toBe('\0'.repeat(16000));
+        for (const event of ['keydown', 'pointerdown', 'touchend', 'click']) win.dispatchEvent(new Event(event));
+        expect(media.play).toHaveBeenCalledTimes(5);
+        expect(Audio).toHaveBeenCalledOnce();
+        doc.hidden = true;
+        doc.dispatchEvent(new Event('visibilitychange'));
+        expect(media.pause).toHaveBeenCalledOnce();
+        win.dispatchEvent(new Event('keydown'));
+        expect(media.play).toHaveBeenCalledTimes(5);
+        doc.hidden = false;
+        doc.dispatchEvent(new Event('visibilitychange'));
+        expect(media.play).toHaveBeenCalledTimes(6);
+        win.dispatchEvent(new Event('pagehide'));
+        expect(media.pause).toHaveBeenCalledTimes(2);
+        win.dispatchEvent(new Event('pageshow'));
+        expect(media.play).toHaveBeenCalledTimes(7);
+        toggle();
+        expect(nav.audioSession.type).toBe('auto');
+        expect(media.pause).toHaveBeenCalledTimes(3);
+        win.dispatchEvent(new Event('focus'));
+        win.dispatchEvent(new Event('click'));
+        expect(media.play).toHaveBeenCalledTimes(7);
+        toggle();
+        controller.abort();
+        expect(media.pause).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
+});
+
+it.each([
+    { userAgent: 'iPhone' },
+    { userAgent: 'iPad', audioSession: Object.freeze({ type: 'auto' }) },
+    { userAgent: 'Android' },
+    { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 0 },
+])('handles missing or restricted sessions on $userAgent', nav => {
+    try {
+        const { toggle, media, controller } = setupEffects(nav);
+        toggle();
+        expect(media.play).toHaveBeenCalledTimes(nav.userAgent.startsWith('iP') ? 1 : 0);
+        controller.abort();
+    } finally { vi.unstubAllGlobals(); }
 });
