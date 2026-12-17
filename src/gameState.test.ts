@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from './babylon';
 import { TileGrid } from './ground/TileGrid';
-import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
+import { Chest } from './shapes/Chest';
 import { goalDrop, hud, resetState, shouldRecover } from './gameState';
 import { follow, frame } from './viewport';
 
@@ -19,7 +19,7 @@ it('cancels an unfinished roll and accepts a new move after reset', () => {
     const scene = new Scene(engine);
     try {
         const change = vi.fn();
-        const block = new HtmlRectangularPrism(scene, [], new TileGrid(scene), change, vi.fn());
+        const block = new Chest(scene, new TileGrid(scene), change, vi.fn());
         vi.spyOn(engine, 'getDeltaTime').mockReturnValue(50);
         block.move('w');
         scene.onBeforeAnimationsObservable.notifyObservers(scene);

@@ -1,7 +1,7 @@
 import { swipe } from './page-navigation';
 
 export function gestures(scene: HTMLElement, step: (direction: -1 | 1) => void, options: AddEventListenerOptions) {
-    const current = () => !document.querySelector('dialog[open]') && scene.querySelector<HTMLElement>('#page');
+    const current = () => !document.querySelector('dialog[open]') && scene.querySelector<HTMLElement>('#window #page');
     const passive = { ...options, passive: true };
     let start: { page: HTMLElement; x: number; y: number; time: number } | undefined;
     // Listen globally so a second finger outside the article also cancels.

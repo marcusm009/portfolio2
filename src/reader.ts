@@ -4,6 +4,7 @@ export function createPanels() {
     const template = document.querySelector<HTMLTemplateElement>('#reader')!;
     return net.map(([slug,label]) => {
         const panel = document.createElement('section');
+        panel.setAttribute('aria-label', label);
         const source = document.getElementById('section-' + slug) ?? document.createElement('section');
         const toggle = document.createElement('button');
         toggle.textContent = 'Expand';
@@ -17,18 +18,9 @@ export function createPanels() {
     });
 }
 
-export function readerFor(panels: HTMLElement[], lock: (reading: boolean) => void, options: AddEventListenerOptions) {
+export function readerFor(panels: HTMLElement[], options: AddEventListenerOptions) {
     let expanded: HTMLElement | undefined;
     let savedScroll = 0;
-    let reading = false;
-    const hovering = new Set<HTMLElement>();
-    function refresh() {
-        const active = !!expanded || panels.some(panel => !panel.hidden &&
-            (hovering.has(panel) || panel.contains(document.activeElement)));
-        if (reading === active) return;
-        reading = active;
-        lock(active);
-    }
     function toggle(panel: HTMLElement) {
         const button = panel.querySelector('button')!;
         const body = panel.querySelector<HTMLElement>('.reading')!;
@@ -42,29 +34,21 @@ export function readerFor(panels: HTMLElement[], lock: (reading: boolean) => voi
         button.setAttribute('aria-expanded', String(opening));
         body.scrollTop = opening ? fraction * (body.scrollHeight - body.clientHeight) : savedScroll;
         (opening ? body : button).focus({ preventScroll: true });
-        refresh();
     }
     for (const panel of panels) {
         panel.querySelector('button')!.addEventListener('click', () => toggle(panel), options);
-        panel.addEventListener('pointerenter', event => {
-            if (event.pointerType !== 'touch') hovering.add(panel);
-            refresh();
-        }, options);
-        panel.addEventListener('pointerleave', () => { hovering.delete(panel); refresh(); }, options);
-        panel.addEventListener('focusin', refresh, options);
-        panel.addEventListener('focusout', () => queueMicrotask(refresh), options);
     }
     function close() { if (expanded) toggle(expanded); }
     window.addEventListener('keydown', event => {
-        if (event.key === 'Escape') close();
+        if (event.key === 'Escape' && !document.querySelector('.gallery[open]')) close();
     }, options);
-    return { close, refresh, get reading() { return reading; }, get expanded() { return !!expanded; } };
+    return { close };
 }
 
 
 const bonuses = [
     ['The original board', 'The first portfolio stored its puzzles in tab-separated text files. An x marked a tile, s marked the start and g marked the goal. The bridge in Level 2 echoes the narrow crossing on the Projects board.'],
-    ['Inside the prism', 'The block rolls around one edge at a time. At each landing its center snaps to a tile or halfway between two tiles. The six pages are ordinary HTML projected onto the block, so you can still select text and follow links.'],
+    ['Inside the prism', 'The block rolls around one edge at a time. At each landing its center snaps to a tile or halfway between two tiles. The rail holds the articles upright in one reading window. Once packed, the stone case and its brass straps are solid 3D shapes.'],
 ];
 
 export function showProgress(panels: HTMLElement[], cleared: number) {

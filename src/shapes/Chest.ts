@@ -1,3 +1,4 @@
+import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { bridgeStatus } from '../bridgeColors';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import steel from '../textures/steel.webp';
@@ -7,11 +8,10 @@ import { start, step, type TileCue } from '../puzzle';
 import { applyRoll, planRoll, type Direction } from '../Utilities';
 
 import type { TileGrid } from '../ground/TileGrid';
-import { attachHtmlFace } from './faces/HtmlFace';
+import { bindCase } from './case';
 
-export class HtmlRectangularPrism {
+export class Chest {
     readonly mesh: B.Mesh;
-    private readonly faces: B.TransformNode[] = [];
     private readonly size = new B.Vector3(1, 2, 1);
     private roll?: ReturnType<typeof planRoll>;
     private falling?: B.PhysicsAggregate;
@@ -31,7 +31,7 @@ export class HtmlRectangularPrism {
 
     private readonly cue: (cue: TileCue) => void;
 
-    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase, message?: string) => void,
+    constructor(scene: B.Scene, grid: TileGrid, onChange: (phase: Phase, message?: string) => void,
         cue: (cue: TileCue) => void,
         now = () => performance.now()) {
         this.now = now;
@@ -39,7 +39,7 @@ export class HtmlRectangularPrism {
         this.onChange = onChange;
         this.grid = grid;
         grid.sync(this.state,true);
-        const mesh = this.mesh = B.CreateBox('prism', { height: 2 }, scene);
+        const mesh = this.mesh = B.CreateBox('chest collider', { height: 2 }, scene);
         mesh.position.y = 1;
         mesh.rotationQuaternion = B.Quaternion.Identity();
         mesh.isVisible = false;
@@ -61,28 +61,14 @@ export class HtmlRectangularPrism {
             cube.setEnabled(false);
             return cube;
         });
-        elements.forEach((element, index) => {
-            const plane = new B.TransformNode('face', scene);
-            this.faces.push(plane);
-            plane.parent = mesh;
-            if (index >= 4) {
-                const sign = index === 4 ? 1 : -1;
-                plane.rotation.x = sign * Math.PI / 2;
-                plane.position.y = sign;
-                attachHtmlFace(plane, element, 1, 1);
-                return;
-            }
-            plane.rotation.y = -index * Math.PI / 2;
-            plane.position.set(-Math.sin(plane.rotation.y) / 2, 0, -Math.cos(plane.rotation.y) / 2);
-            attachHtmlFace(plane, element, 1, 2,
-                () => this.phase === 'dropping');
-        });
+        bindCase(mesh, this.cubes);
 
         scene.onBeforeAnimationsObservable.add(() => {
             if (this.phase === 'dropping') {
                 const drop = goalDrop(this.now() - this.dropStart, this.reduced.matches);
                 mesh.position.y = drop.y;
                 mesh.setEnabled(drop.visible);
+                grid.inboxOpen(drop.visible);
                 if (drop.complete) this.setPhase('complete');
                 return;
             }
@@ -142,18 +128,19 @@ export class HtmlRectangularPrism {
         });
     }
 
-    normal(index: number) {
-        const face = this.faces[index];
-        face.computeWorldMatrix(true);
-        return face.getDirection(new B.Vector3(0, 0, -1));
-    }
-
     private setPhase(phase: Phase, ...feedback: [string?]) {
         this.phase = phase;
         this.onChange(phase, ...feedback);
     }
 
+    private clipAtFloor(plane: Plane | null) {
+        for (const part of this.mesh.getChildMeshes()) {
+            if (part.material) part.material.clipPlane = plane;
+        }
+    }
+
     drop() {
+        this.clipAtFloor(new Plane(0,-1,0,0));
         this.dropStart = this.now();
         // The winning roll already ran this frame's animation callback.
         if (this.reduced.matches) this.mesh.setEnabled(false);
@@ -166,6 +153,8 @@ export class HtmlRectangularPrism {
         this.falling = undefined;
         this.elapsed = 0;
         this.state = start();
+        this.clipAtFloor(null);
+        this.grid.inboxOpen(false);
         this.grid.sync(this.state,true);
         this.mesh.setEnabled(true);
         this.paintCubes();

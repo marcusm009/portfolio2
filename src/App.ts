@@ -1,7 +1,6 @@
 import { setupTopbar } from './topbar';
 import { bridgeColors } from './bridgeColors';
 import { autoSnap } from './auto-snap';
-import { resumeState } from './continue';
 import { recordHud } from './record-hud';
 import { levelScreens } from './level-screens';
 import { boardDirection, playSwipe } from './play-swipe';
@@ -12,13 +11,13 @@ import { finished } from './puzzle';
 import { preferences } from './preferences';
 import { effects } from './sound';
 import { guide } from './reveal';
-import { revealCamera } from './reveal-camera';
+import './mailroom.css';
 import { createPanels, readerFor, showProgress } from './reader';
 import { qualityPreference } from './quality';
 import { navigatorFor, home, maxBeta } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
-import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
+import { Chest } from './shapes/Chest';
 import { TileGrid } from './ground/TileGrid';
 import { hud, type Phase } from './gameState';
 import { frame, follow, hardwareScale } from './viewport';
@@ -42,7 +41,7 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
     try {
         scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.HavokPlugin(true, havok));
         setupTopbar(document.getElementById('toolbar')!, options);
-        const { camera, tour, pause } = createScene(scene, options);
+        const { camera, pause } = createScene(scene, options);
         const preference = qualityPreference(() => window.localStorage);
         let low = preference.lowPower();
         const quality = document.getElementById('quality')!;
@@ -65,7 +64,6 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
             camera.fov = framing.fov;
             camera.fovMode = framing.horizontal
                 ? BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED : BABYLON.Camera.FOVMODE_VERTICAL_FIXED;
-            tour.resize();
         };
         const observer = new ResizeObserver(resize);
         observer.observe(canvas);
@@ -140,7 +138,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const settings = preferences(() => window.localStorage);
     const sound = effects(settings, options);
     let cleared = settings.cleared;
-    let level = resumeState(cleared).index;
+    let level = 0;
     const tileGrid = new TileGrid(scene);
     const colorBlind = document.getElementById('color-blind')!;
     function showLetters(enabled: boolean) {
@@ -160,7 +158,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const swap = document.querySelector<HTMLButtonElement>('#swap')!;
     const { A: teal, B: amber, C: violet } = bridgeColors;
     document.getElementById('bridge-colors')!.textContent = [teal.name, amber.name, violet.name].join(', ');
-    const hintsByLevel = ['Stand upright on the red ring','Stand upright on the red ring',
+    const hintsByLevel = ['Stand upright on the red inbox','Stand upright on the red inbox',
         'Cross cracks lying flat','Touch the circle to build a bridge','Stand on X to toggle the bridge',
         'Stand on twin bars to split','Touch the circle · Cross cracks flat','Stand on X · Avoid weak spots',
         'Send a cube to the circle','Toggle the bridge · Rejoin to finish',
@@ -186,7 +184,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         resetCode();
         held.clear();
         gesture.cancel();
-        cameraInput(reader.reading);
+        cameraInput();
         if (!paused && locked()) nav.advance(0, true);
     }, options);
     const snap = autoSnap(camera, defaultView, pause.now);
@@ -240,14 +238,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         if (phase === 'dropping') {
             sound('complete');
             feedback.classList.add('win');
-            feedback.textContent = `Level ${level + 1} complete`;
+            feedback.textContent = "Portfolio delivered · Recruiter's inbox · New application from Marcus Mills";
             const improved = counters.finish(level);
             if (saveUnlock(complete(cleared, level), false)) {
                 feedback.textContent += level === 0 ? ' · Top unlocked!'
                     : level === 1 ? ' · Bottom unlocked!' : level + 1 === levels.length ? ' · All clear!' : ' · Next level unlocked';
             } else if (improved) screens.refresh(level, cleared);
         }
-        panels.forEach(panel => { panel.querySelector('button')!.disabled = !state.canRoll; });
 
         if (!announcing && (phase === 'reset' || phase === 'recovered')) {
             feedbackUntil = pause.now() + 1800;
@@ -261,16 +258,16 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     function stopInertia() {
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
     }
-    function cameraInput(reading: boolean) {
-        if (pause.paused || reading || screens.active || locked() || !tour.playing) {
+    function cameraInput() {
+        if (pause.paused || screens.active || locked() || !tour.playing) {
             camera.detachControl();
             stopInertia();
         } else {
             camera.attachControl(false);
         }
     }
-    const reader = readerFor(panels, cameraInput, options);
-    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, sound, pause.now);
+    const reader = readerFor(panels, options);
+    const box = new Chest(scene, tileGrid, update, sound, pause.now);
     const canvas = scene.getEngine().getRenderingCanvas()!;
     // Count from release, including Babylon's inertia in the quiet period.
     const held = new Set<number>();
@@ -390,34 +387,19 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         resetCode();
         gesture.cancel();
         if (active) camera.detachControl();
-        else if (!options.signal?.aborted) cameraInput(reader.reading);
+        else if (!options.signal?.aborted) cameraInput();
     }, options, counters.best);
     refreshProgress();
-    const tour = guide(panels, revealCamera(scene, camera, box.mesh), active => {
-        held.clear();
-        snap.clear();
-        nav.cancel();
-        resetCode();
-        gesture.cancel();
-        sound.ambient(active);
-        if (!active) hints.close();
-        canvas.tabIndex = active ? 0 : -1;
-        controls.disabled = view.disabled = !active;
-        if (active) {
-            counters.start();
-            focus();
-            if (resumeState(cleared).complete) screens.open();
-            else screens.start(level, hintsByLevel[level]);
-        } else {
-            screens.hide();
-            reader.close();
-            camera.detachControl();
-            stopInertia();
-            box.reset();
-            feedbackUntil = Infinity;
-            feedback.textContent = '';
-        }
+    const tour = guide(panels, reader.close, () => {
+        sound.ambient(true);
+        canvas.tabIndex = 0;
+        controls.disabled = view.disabled = false;
+        counters.start();
+        focus();
+        screens.start(level, hintsByLevel[level]);
     }, () => sound('face'), options);
+    camera.target.set(levels[level].center.x,.4,levels[level].center.z);
+    Object.assign(camera, defaultView());
     const orbitLabel = canvas.getAttribute('aria-label')!;
     function syncSwipe() {
         gesture.cancel();
@@ -427,7 +409,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         canvas.setAttribute('aria-label', locked() ? 'Camera locked. Swipe or use WASD or arrow keys to roll' : orbitLabel);
         if (tour.playing) {
             if (!pause.paused && locked()) nav.advance(0, true);
-            cameraInput(reader.reading);
+            cameraInput();
         }
     }
     syncSwipe();
@@ -456,12 +438,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         box.swap();
         canvas.focus({ preventScroll: true });
     }, options);
-    panels.forEach((panel,index) => {
-        panel.addEventListener('click', event => {
-            if (tour.playing && !reader.expanded && event.target instanceof Element &&
-                !event.target.closest('a,button') && !window.getSelection()?.toString()) tour.select(index);
-        }, options);
-    });
     document.getElementById('dismiss')!.addEventListener('click', () => hints.close(), options);
     let helpReturn: HTMLElement = help;
     hints.addEventListener('click', event => {
@@ -523,15 +499,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     scene.onAfterAnimationsObservable.add(() => {
         if (!tour.playing) {
-            tour.advance(scene.getEngine().getDeltaTime(), reduced.matches);
+            box.mesh.position.y = 1 + tour.launchHeight(reduced.matches);
             return;
         }
         if (pause.now() >= feedbackUntil) {
             feedback.textContent = '';
             feedbackUntil = Infinity;
         }
-        reader.refresh();
-        if (reader.expanded) return;
         const target = camera.target;
         const position = levels[level].center;
         const dt = scene.getEngine().getDeltaTime();
@@ -557,13 +531,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         return true;
     }
     function playing() {
-        return tour.playing && !screens.active && !reader.expanded && !document.querySelector('dialog[open]');
+        return tour.playing && !dropping && !screens.active && !document.querySelector('dialog[open]');
     }
     // Check the Konami sequence before rolling. Leave menu navigation alone.
     window.addEventListener('keydown', event => {
         if (event.repeat) return;
         if (!playing() || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
-            (event.target instanceof HTMLElement && event.target.closest('#jump,.face,input,select,textarea,[contenteditable]'))) {
+            (event.target instanceof HTMLElement && event.target.closest('#jump,input,select,textarea,[contenteditable]'))) {
             if (sequence.armed) resetCode();
             return;
         }
@@ -572,7 +546,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
 
     window.addEventListener('keydown', event => {
         if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
-            (event.target instanceof HTMLElement && event.target.closest('.face,input,select,textarea,[contenteditable]'))) return;
+            (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))) return;
         const key = event.key.toLowerCase();
         if (key === ' ' && box.split && (event.target === canvas || event.target === document.body)) {
             event.preventDefault();
@@ -616,5 +590,5 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
             arrow(key);
         }
     }, { ...touchOptions, passive: false });
-    return { camera, tour, pause };
+    return { camera, pause };
 }

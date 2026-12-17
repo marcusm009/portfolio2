@@ -1,3 +1,4 @@
+import { stamp } from '../shapes/case'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { stoneCut } from './stoneCut'
 import slate0 from '../textures/slate-0.webp'
@@ -71,6 +72,8 @@ export class TileGrid {
         this.materials.F = tile('glass', 0);
         this.materials.F.emissiveColor = new BABYLON.Color3(1,.32,.18);
         this.materials.G.emissiveColor = BABYLON.Color3.Red();
+        this.materials.seal = tile('seal',0);
+        this.materials.seal.emissiveColor = BABYLON.Color3.Red();
         scene.onBeforeAnimationsObservable.add(() => {
             const dt = Math.min(50, scene.getEngine().getDeltaTime()) / 240;
             for (const [id, time] of this.pulses) {
@@ -241,10 +244,17 @@ export class TileGrid {
         }
         if (tile === 'T' || tile === '1' || tile === '2') {
             for (const sign of [-1,1]) {
-                mark(0,.21*sign,tile === 'T' ? .6 : .18,0,tile === 'T' ? 'G' : 'S');
+                mark(0,.21*sign,tile === 'T' ? .6 : .18,0,tile === 'T' ? 'seal' : 'S');
                 if (tile === 'T') mark(0,.32*sign,.6,0);
             }
         }
+    }
+
+    private flap?: BABYLON.Mesh;
+
+    inboxOpen(open: boolean) {
+        this.flap?.setEnabled(!open);
+        this.materials.G.emissiveColor = open ? BABYLON.Color3.Black() : BABYLON.Color3.Red();
     }
 
     build(level: typeof levels[number]) {
@@ -289,12 +299,15 @@ export class TileGrid {
             // would catch the falling piece after the floor retracts.
             if (tile !== 'B' && tile !== 'F') new BABYLON.PhysicsAggregate(mesh, BABYLON.PhysicsShapeType.BOX, { mass: 0 }, this.scene);
             if (tile === 'G') {
-                const inset = BABYLON.CreateBox('goal inset', { width: .65, depth: .65, height: .004 }, this.scene);
-                inset.position.set(x, 0, z);
-                inset.material = stone;
-                inset.rotation.y = turns * Math.PI / 2;
-                inset.isPickable = false;
-                this.meshes.push(inset);
+                const flap = this.flap = BABYLON.CreateBox('inbox flap', { width: .81, depth: .81, height: .01 }, this.scene);
+                flap.position.set(x, .002, z);
+                flap.material = stone;
+                const slot = BABYLON.CreateBox('mail slot', { width: .69, depth: .12, height: .01 }, this.scene);
+                slot.material = this.materials.dark;
+                slot.parent = flap;
+                slot.position.set(0,.006,.28);
+                stamp(flap,this.materials.seal,this.materials.dark).position.set(0,.012,-.07);
+                this.meshes.push(flap);
             }
         }
         this.showLetters(this.lettersEnabled);

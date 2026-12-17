@@ -16,6 +16,7 @@ export function pauseMenu(canOpen: () => boolean, changed: (paused: boolean) => 
     function close() {
         if (!menu.open) return;
         pausedMs += performance.now() - started;
+        document.getElementById('paused-pages')!.hidden = true;
         menu.close();
         button.focus({ preventScroll: true });
         changed(false);
@@ -27,9 +28,9 @@ export function pauseMenu(canOpen: () => boolean, changed: (paused: boolean) => 
         close();
     }, options);
     window.addEventListener('keydown', event => {
-        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (document.querySelector(".gallery[open]") || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
         if (menu.open && event.key === 'Tab') {
-            const items = Array.from(menu.querySelectorAll<HTMLElement>('button:not([hidden]):enabled, input:enabled'));
+            const items = Array.from(menu.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href], [tabindex="0"]')).filter(item => item.getClientRects().length);
             const index = items.indexOf(document.activeElement as HTMLElement);
             event.preventDefault();
             items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();

@@ -42,8 +42,22 @@
           <button data-face="resume">Résumé</button>
           <button data-face="contact">Contact</button>
           <button hidden data-face="bottom">Bottom</button>
-          <button id="unlock">Play</button>
         </div>
+        <button id="unlock">Play</button>
+      </div>
+      <div id="mailroom">
+        <div id="track" aria-hidden="true">
+          <div id="stones"></div>
+          <div id="carrier"><i></i></div>
+          <div id="inbox">✉</div>
+        </div>
+        <div id="window"></div>
+        <div id="steps">
+          <button id="prev">← Prev</button>
+          <span id="stop" aria-live="polite"></span>
+          <button id="next">Next →</button>
+        </div>
+        <small>Deliver the portfolio to the red inbox.</small>
       </div>
       <template id="reader"><div id="page" class="reading" role="region" tabindex="0"></div></template>
       <div id="stage"><canvas id="renderCanvas" tabindex="-1" aria-label="Drag to orbit, pinch or scroll to zoom, use WASD or arrow keys to roll"></canvas></div>
@@ -71,7 +85,9 @@
         <dialog id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <small id="pause-level"></small>
           <h2 id="pause-title">Menu</h2>
-          <button id="resume-game" autofocus>Resume</button>
+          <button id="resume-game" autofocus>Resume puzzle</button>
+          <button id="portfolio">Portfolio</button>
+          <div id="paused-pages" hidden><nav aria-label="Portfolio pages"></nav></div>
           <button id="levels" aria-haspopup="dialog" aria-controls="catalog">Levels</button>
           <button id="reset">Reset Block</button>
           <button id="quality">Graphics <strong>High</strong></button>
