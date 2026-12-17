@@ -195,7 +195,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: calc(.12 * (1 - var(--dock, 0)));
+  opacity: calc(.26 * (1 - var(--dock, 0)));
   z-index: 2;
   /* Bake the reflection so orbiting only transforms the painted surface. */
   background: url("./textures/steel-lit.webp") center / 100% 100% no-repeat;
