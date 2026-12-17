@@ -77,11 +77,19 @@ body:not([data-state=ready]) .scene { visibility: hidden; }
   box-shadow: none;
 }
 #stage {
+  overflow: hidden;
+  clip-path: inset(0);
   position: absolute;
   inset: 218px 0 154px;
   background: radial-gradient(ellipse 85% 32% at 50% 58%, #510909, #160404 55%, transparent),
               linear-gradient(#000, #181818 56%, #080808);
 }
+/* The reader grows to the page slot. Expanded panels are viewport-fixed. */
+#stage.docking, #stage:has(> .expanded) {
+  overflow: visible;
+  clip-path: none;
+}
+#stage:has(> .expanded) > .face:not(.expanded) { visibility: hidden; }
 .scene:not([data-view=play]) #stage {
   --center: calc(1 - var(--board, 0));
   transform: translate(calc(var(--dx) * var(--center)), calc(var(--dy) * var(--center)))
@@ -195,7 +203,7 @@ button:disabled, button[aria-disabled=true] { color: #bbb; cursor: default; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: calc(.12 * (1 - var(--dock, 0)));
+  opacity: calc(.26 * (1 - var(--dock, 0)));
   z-index: 2;
   /* Bake the reflection so orbiting only transforms the painted surface. */
   background: url("./textures/steel-lit.webp") center / 100% 100% no-repeat;

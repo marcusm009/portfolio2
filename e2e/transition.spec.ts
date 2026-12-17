@@ -63,7 +63,7 @@ for (const mode of ['camera','roll']) {
                     // The transparent scrollport reveals the black face as its steel fades.
                     expect(frame.color).toBe('rgba(0, 0, 0, 0)');
                     expect(frame.backing).toBe('rgb(0, 0, 0)');
-                    expect(frame.steel).toBeCloseTo(.12 * (1 - frame.dock), 3);
+                    expect(frame.steel).toBeCloseTo(.26 * (1 - frame.dock), 3);
                     expect(frame.error).toBeLessThan(1);
                     expect(frame.width).toBeGreaterThanOrEqual(width - 1);
                     width = frame.width;

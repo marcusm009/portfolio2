@@ -33,7 +33,7 @@ try {
         }
         const brush = field(512);
         function steel(x, y) {
-            return 115 + 45*Math.exp(-12*(x + .45*y - .64)**2) + 27*brush(x/8,y) + 14*noise();
+            return 78 + 95*Math.exp(-12*(x + .45*y - .64)**2) + 52*brush(x/8,y) + 20*noise();
         }
         const grain = [];
         paint('steel-lit', 512, (x,y) => {
@@ -42,7 +42,7 @@ try {
             return tone;
         });
         // Precompose the same finish on white for Babylon's diffuse multiplier.
-        paint('steel', 512, (x,y) => .88*255 + .12*grain[y*512*512 + x*512]);
+        paint('steel', 512, (x,y) => .74*255 + .26*grain[y*512*512 + x*512]);
         for (let cut = 0; cut < 6; cut++) {
             const fields = [3,7,15,31,63,127].map(field);
             const slope = noise(), base = 191 + noise()*5;

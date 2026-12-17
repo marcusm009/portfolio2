@@ -144,6 +144,21 @@ function setSessionType(type: 'playback' | 'auto') {
     } catch { /* Some web views expose a restricted session. */ }
 }
 
+function setArtwork() {
+    if (!('mediaSession' in navigator) || !('MediaMetadata' in window)) return;
+    try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+            title: 'Marcus Mills',
+            artist: 'Red Shale',
+            artwork: [192, 512].map(size => ({
+                src: `${import.meta.env.BASE_URL}android-chrome-${size}x${size}.png`,
+                sizes: `${size}x${size}`,
+                type: 'image/png',
+            })),
+        });
+    } catch { /* Restricted media sessions must not interrupt playback. */ }
+}
+
 function silentLoop() {
     // One second of mono 8 kHz, 16-bit PCM. The prefix includes the WAV
     // header and first zero byte. Each additional base64 A encodes six zero bits.
@@ -168,6 +183,7 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
     const session = audioSession(() => new AudioContext(), visible);
     let hiddenAt: number | undefined;
     function unlock() {
+        if (!started) setArtwork();
         started = true;
         setSessionType('playback');
         // WebKit can ignore the session type. Start unmuted media in the

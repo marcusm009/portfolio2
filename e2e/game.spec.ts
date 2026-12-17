@@ -59,7 +59,7 @@ test('dark horizon, palette, contrast and intact assets', async ({ page }) => {
     expect(coating.events).toBe('none');
     expect(coating.grain).toContain('steel');
     expect(coating.repeat).toBe('no-repeat');
-    expect(coating.opacity).toBeCloseTo(.12, 3);
+    expect(coating.opacity).toBeCloseTo(.26, 3);
     for (const face of await page.locator('.face:visible').all()) {
         await expect(face.locator('.reading')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         const layers = await face.evaluate(element => {
