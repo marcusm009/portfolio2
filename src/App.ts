@@ -120,7 +120,6 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     camera.wheelDeltaPercentage = .01;
     camera.minZ = 0.1;
     camera.maxZ = 1000;
-    camera.lowerRadiusLimit = 3.3;
     camera.upperRadiusLimit = 15;
     camera.upperBetaLimit = maxBeta;
     camera.panningSensibility = 0;
@@ -301,10 +300,20 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }) });
         Object.defineProperty(window, '__camera', { configurable: true, get: () => ({
             alpha: camera.alpha, beta: camera.beta, radius: camera.radius,
+            orbit(alpha: number, beta: number, radius: number) {
+                interact();
+                stopInertia();
+                camera.alpha = alpha;
+                camera.beta = beta;
+                camera.radius = radius;
+            },
             phase: snap.phase, due: snap.due, target: defaultView(),
         }) });
     }
     const focus = () => {
+        // The orbit targets the board center, not the block. Keep its near plane
+        // outside the board even when looking straight down the diagonal.
+        camera.lowerRadiusLimit = levels[level].orbitExtent + camera.minZ;
         stopInertia();
         snap.clear();
         nav.focus(defaultView());

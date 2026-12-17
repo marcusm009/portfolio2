@@ -21,6 +21,8 @@ export function board(rows: string[], name = '', switches: Legend = {}) {
     const goal = cells.find(cell => cell.tile === 'G')!;
     return {
         cells, goal, name, cellAt,
+        // Enclose every tile corner and the highest point of a rolling 1×2 block.
+        orbitExtent: Math.hypot(rows.length / 2, rows[0].length / 2, Math.sqrt(5) - .4),
         radius: Math.max(7.5, rows[0].length * 1.4, rows.length * 1.5),
         center: { x: start - (rows.length - 1) / 2, z: left - (rows[0].length - 1) / 2 },
         hasTile: (x: number, z: number) => !!cellAt(x,z),

@@ -55,6 +55,7 @@ export function guide(panels: HTMLElement[], camera: ReturnType<typeof revealCam
     });
     let elapsed = 0, flight = 0, source = 0, leaving = false;
     function dock(index: number, value: number) {
+        stage.classList.toggle('docking', value > 0);
         scene.style.setProperty('--dock', String(value));
         panels[index].style.setProperty('--dock', String(value));
     }
