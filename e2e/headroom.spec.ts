@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { openFaces, expectReading, openHome } from './helpers';
 
 test('reading fills the viewport and navigation returns without moving the article', async ({ page, isMobile }) => {
@@ -38,6 +38,7 @@ test('reading fills the viewport and navigation returns without moving the artic
     await openFaces(page);
     await page.locator('#unlock').click();
     await expect(page.locator('.scene')).toHaveAttribute('data-view', 'play');
+    if (isMobile) await expect(page.locator('#unlock')).toBeHidden();
     await openFaces(page);
     await page.locator('[data-face=about]').click();
     await expectReading(page, 'about');
@@ -72,13 +73,28 @@ test('About header fits the viewport with usable controls', async ({ page, isMob
     await expect(heading).toHaveAccessibleName(/Marcus Mills, Software Engineer/);
     await expect(heading).toHaveText('Marcus Mills');
     await expect(page.locator('#jump')).not.toContainText(/Beat Level|unlock/i);
-    await openFaces(page);
-    const controls = page.locator('#jump button:visible');
-    await expect(controls).toHaveText(['About', 'Projects', 'Résumé', 'Contact', 'Play']);
-    for (const control of await controls.all()) {
+    async function expectUsable(control: Locator) {
         await expect(control).toBeInViewport({ ratio: 1 });
         const box = (await control.boundingBox())!;
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
         await control.click({ trial: true });
+        return box;
     }
+    if (isMobile) {
+        await expect(page.locator('#jump')).toBeHidden();
+        const faces = (await page.locator('#topbar-button').boundingBox())!;
+        await expect(page.locator('#unlock')).toHaveCount(1);
+        const play = page.locator('#toolbar > button#unlock');
+        await expect(play).toBeVisible();
+        await expect(play).toHaveText('Play');
+        await expect(play).toHaveCSS('background-color', 'rgb(204, 0, 0)');
+        const box = await expectUsable(play);
+        expect(box.x).toBeGreaterThanOrEqual(faces.x + faces.width);
+        expect(box.y + box.height / 2).toBeCloseTo(faces.y + faces.height / 2, 0);
+    }
+    await openFaces(page);
+    const controls = page.locator('#jump button:visible');
+    const labels = ['About', 'Projects', 'Résumé', 'Contact'];
+    await expect(controls).toHaveText(isMobile ? labels : [...labels, 'Play']);
+    for (const control of await controls.all()) await expectUsable(control);
 });
