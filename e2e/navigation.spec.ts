@@ -139,7 +139,9 @@ test('caps align with the leftmost About button in every menu state', async ({ p
         const about = (await button('about').boundingBox())!;
         if (isMobile) {
             const items = page.locator('#jump button:visible');
-            await expect(items).toHaveCount(state === 'locked' ? 5 : state === 'both' ? 7 : 6);
+            await expect(items).toHaveCount(state === 'locked' ? 4 : state === 'both' ? 6 : 5);
+            await expect(page.locator('#jump button:visible:not([data-face])')).toHaveCount(0);
+            await expect(page.locator('#toolbar > #unlock')).toBeInViewport({ ratio: 1 });
             for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
             continue;
         }
