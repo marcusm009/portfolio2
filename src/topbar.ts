@@ -2,6 +2,8 @@ import './topbar.css';
 
 export function setupTopbar(toolbar: HTMLElement, options: AddEventListenerOptions) {
     const portrait = matchMedia('(max-width: 849px) and (orientation: portrait)');
+    const jump = document.getElementById('jump')!;
+    const play = document.getElementById('unlock')!;
     const button = document.createElement('button');
     button.id = 'topbar-button';
     button.setAttribute('aria-controls', 'jump');
@@ -10,14 +12,19 @@ export function setupTopbar(toolbar: HTMLElement, options: AddEventListenerOptio
     function expand(open: boolean) {
         button.setAttribute('aria-expanded', String(open));
     }
+    function restore() {
+        button.remove();
+        if (play.parentElement !== jump) jump.append(play);
+    }
     function reset() {
         expand(false);
-        if (portrait.matches) toolbar.prepend(button);
-        else button.remove();
+        if (!portrait.matches) return restore();
+        toolbar.prepend(button);
+        toolbar.append(play);
     }
     reset();
     portrait.addEventListener('change', reset, options);
-    options.signal?.addEventListener('abort', () => button.remove());
+    options.signal?.addEventListener('abort', restore);
     button.addEventListener('click', () => {
         const open = button.getAttribute('aria-expanded') !== 'true';
         expand(open);
@@ -27,12 +34,12 @@ export function setupTopbar(toolbar: HTMLElement, options: AddEventListenerOptio
         }
     }, options);
 
-    const jump = document.getElementById('jump')!;
     function close() {
         if (!portrait.matches) return;
         if (jump.contains(document.activeElement)) button.focus({ preventScroll: true });
         expand(false);
     }
+    play.addEventListener('click', close, options);
     jump.addEventListener('click', event => {
         if (event.target instanceof HTMLButtonElement) close();
     }, options);
