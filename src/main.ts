@@ -1,4 +1,3 @@
-import "./gallery";
 import { legacyTarget } from './legacy';
 import { faces, parseFace, syncFace } from './faces';
 
@@ -22,7 +21,7 @@ function notify(event: Parameters<typeof transition>[1]) {
     scene.inert = state !== 'ready';
     status.textContent = state === 'lost' ? 'Restoring graphics…' : '';
     if (state === 'fallback') {
-        document.querySelector<HTMLDialogElement>('#hints')?.close();
+        void import('./gallery');
         dispose();
         const card = document.getElementById('fallback')!;
         card.hidden = false;
@@ -58,12 +57,9 @@ function dispose() {
 window.addEventListener('pagehide', onPageHide);
 import.meta.hot?.dispose(dispose);
 if (entryExpired) notify('startup');
-else import('./App').then(async ({ start }) => {
+else import('./workshop').then(({ start }) => {
     if (disposed) return;
-    const cleanup = await start(canvas, notify, () => disposed);
-    if (!cleanup) return;
-    if (disposed) cleanup();
-    else stop = cleanup;
+    stop = start(canvas, notify);
 }).catch(error => {
     console.error(error);
     notify('error');

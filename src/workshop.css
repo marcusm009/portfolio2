@@ -1,0 +1,13 @@
+body:not([data-state="fallback"]) .skip { clip-path: inset(100%); }
+body[data-state="fallback"] .scene { display: none; }
+#renderCanvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    touch-action: none;
+    outline: none;
+    background: #182329;
+}
