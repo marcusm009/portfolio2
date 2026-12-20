@@ -107,7 +107,8 @@ export function buildStudio(scene: Scene, compact: boolean) {
         return card;
     });
 
-    const parcel = group('parcel', compact ? -1.78 : 4.02, .06, compact ? -1.67 : 1.18);
+    const parcel = group('parcel', compact ? -1.78 : 4.02, .06, compact ? -2.55 : 1.18);
+    if (compact) parcel.scaling.setAll(.8);
     box(parcel, kraft, 3, .08, 2.14, 0, .04, 0);
     for (const s of [-1, 1]) {
         box(parcel, kraft, 3, 1.03, .065, 0, .52, s * 1.04);
@@ -141,7 +142,7 @@ export function buildStudio(scene: Scene, compact: boolean) {
     const lamp = group('reading lamp', compact ? -3.49 : -5.74, .06, 2);
     round(lamp, bronze, 1.22, .14, 0, .07, 0, 1.1);
     round(lamp, brass, 1.08, .09, 0, .18, 0, .83);
-    const h = compact ? 7.05 : 4.36;
+    const h = compact ? 8.7 : 4.36;
     round(lamp, brass, .095, h, 0, h / 2, 0);
     const arm = round(lamp, brass, .11, 2.42, .7, h, -.985);
     arm.rotation.z = -Math.PI / 2;

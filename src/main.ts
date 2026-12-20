@@ -1,6 +1,7 @@
 import { Engine, Scene, Vector3 } from './babylon';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { buildStudio } from './studio';
+import { aimCamera, advance } from './studio-camera';
 import { fov, framing, glide, selection } from './studio-layout';
 
 const canvas = document.querySelector('canvas')!;
@@ -74,33 +75,24 @@ canvas.addEventListener('lostpointercapture', event => {
     if (drag?.id === event.pointerId) drag = undefined;
 }, options);
 
+let lastFrame = performance.now();
 engine.runRenderLoop(() => {
-    const dt = Math.min(engine.getDeltaTime() / 1000, .05);
-    const step = reduced.matches ? 1 : dt / .72;
+    const now = performance.now();
+    const elapsed = now - lastFrame;
+    lastFrame = now;
     const { scene, camera, compact, cards } = studio;
     if (active === null) active = selected;
     if (active !== null) {
-        progress = Math.min(1, Math.max(0, progress + (selected === active ? step : -step)));
+        progress = advance(progress, selected === active, elapsed, reduced.matches);
         const { x, y, z } = glide(active, compact, progress);
         cards[active].position.set(x, y, z);
         if (!progress) active = null;
     }
 
-    const ease = 1 - Math.exp(-12 * dt);
+    const ease = 1 - Math.exp(-.012 * elapsed);
     yaw += (targetYaw - yaw) * ease;
     tilt += (targetTilt - tilt) * ease;
-    const wide = framing(aspect(), false);
-    const close = framing(aspect(), true);
-    const t = progress * progress * (3 - 2 * progress);
-    const mix = (a: number, b: number) => a + (b - a) * t;
-    const target = new Vector3(0, mix(wide.y, close.y), mix(wide.z, close.z));
-    const elevation = mix(wide.elevation + tilt, close.elevation);
-    const angle = yaw * (1 - t);
-    const distance = mix(wide.distance, close.distance);
-    const radius = distance * Math.cos(elevation);
-    camera.position.set(radius * Math.sin(angle), target.y + distance * Math.sin(elevation),
-        target.z - radius * Math.cos(angle));
-    camera.setTarget(target);
+    aimCamera(camera, aspect(), progress, active === null ? Vector3.Zero() : cards[active].position, yaw, tilt);
     scene.render();
 });
 
