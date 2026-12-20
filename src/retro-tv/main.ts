@@ -1,0 +1,122 @@
+import { Engine } from '@babylonjs/core/Engines/engine'
+import { Scene } from '@babylonjs/core/scene'
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent'
+import '@babylonjs/core/Culling/ray'
+import { workshop,color } from './workshop'
+import { television } from './television'
+import { dispatch } from './dispatch'
+import { clamp,fov,framing,tune } from './state'
+
+const canvas=document.querySelector('canvas')!
+const engine=new Engine(canvas,true,{limitDeviceRatio:2},true)
+const scene=new Scene(engine)
+scene.skipPointerMovePicking=true
+scene.clearColor=color('#162526').toColor4()
+const camera=new FreeCamera('dispatch',new Vector3(0,4,-14),scene)
+camera.minZ=.08
+camera.fov=fov
+const fill=new HemisphericLight('skylight',Vector3.Up(),scene)
+fill.intensity=.64
+fill.groundColor=color('#997e74')
+const key=new DirectionalLight('window',new Vector3(.52,-1,.63),scene)
+key.position.set(-5,11,-6)
+key.diffuse=color('#ffe2ba')
+key.intensity=1.15
+const rim=new PointLight('backlight',new Vector3(1,5,3),scene)
+rim.diffuse=color('#ffb465')
+rim.intensity=1.7
+rim.range=8
+
+const shop=workshop(scene)
+const tv=television(shop)
+const shadows=new ShadowGenerator(2048,key)
+shadows.usePercentageCloserFiltering=true
+shadows.bias=.0004
+shadows.normalBias=.014
+for(const mesh of scene.meshes) shadows.addShadowCaster(mesh,false)
+dispatch(shop)
+for(const mesh of scene.meshes) {
+  if(mesh.position.z< -1.7 && mesh.position.y>0) shadows.addShadowCaster(mesh,false)
+}
+const pilot=new PointLight('pilot glow',new Vector3(1.73,2,-1.55),scene)
+pilot.diffuse=color('#ff710e')
+pilot.range=.52
+
+const home={yaw:.18,tilt:.205}
+let yaw=home.yaw,tilt=home.tilt,focus=false
+let channel=0,pulse=0
+function command(key:string) {
+  if(['Enter',' ','f','F','focus'].includes(key)) focus=key==='focus'?!focus:true
+  else if(key==='Escape') {
+    focus=false
+    yaw=home.yaw
+    tilt=home.tilt
+  } else {
+    const next=tune(channel,key)
+    if(next===channel) return
+    channel=next
+    tv.broadcast(channel)
+    pulse=1
+  }
+}
+window.addEventListener('keydown',event=>{
+  if(event.altKey || event.metaKey || event.ctrlKey) return
+  if([' ','ArrowLeft','ArrowRight'].includes(event.key)) event.preventDefault()
+  command(event.key)
+})
+
+let pointer:{id:number,x:number,y:number,yaw:number,tilt:number,drag:boolean}|undefined
+canvas.onpointerdown=e=>{
+  if(pointer || e.button!==0) return
+  canvas.setPointerCapture(e.pointerId)
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,tilt,drag:false}
+}
+canvas.onpointermove=e=>{
+  if(!pointer || pointer.id!==e.pointerId) return
+  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
+  if(Math.hypot(dx,dy)>6) pointer.drag=true
+  if(pointer.drag && !focus) {
+    yaw=clamp(pointer.yaw-dx*.004,-.53,.53)
+    tilt=clamp(pointer.tilt+dy*.004,.055,.44)
+  }
+}
+canvas.onlostpointercapture=()=>{pointer=undefined}
+canvas.onpointerup=e=>{
+  if(pointer?.id!==e.pointerId) return
+  if(!pointer.drag) command(scene.pick(e.clientX,e.clientY).pickedMesh?.metadata ?? 'Escape')
+  pointer=undefined
+}
+
+let angle=yaw,elevation=tilt,zoom=0
+function render() {
+  const dt=Math.min(.05,engine.getDeltaTime()/1000)
+  const ease=1-Math.exp(-dt*9)
+  angle+=(yaw-angle)*ease
+  elevation+=(tilt-elevation)*ease
+  zoom+=(Number(focus)-zoom)*ease
+  const aspect=engine.getAspectRatio(camera)
+  const wide=framing(aspect,false,angle,elevation)
+  const close=framing(aspect,true)
+  const target=Vector3.Lerp(new Vector3(wide.x,wide.y,wide.z),new Vector3(close.x,close.y,close.z),zoom)
+  const radius=wide.radius+(close.radius-wide.radius)*zoom
+  const a=angle*(1-zoom),b=elevation*(1-zoom)
+  camera.position.set(Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
+  camera.position.scaleInPlace(radius).addInPlace(target)
+  camera.setTarget(target)
+
+  const delta=-channel*Math.PI/2-tv.knob.rotation.z
+  tv.knob.rotation.z+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*16))
+  pulse*=Math.exp(-dt*7)
+  tv.lamp.emissiveColor.set(1,.36+pulse*.6,.04+pulse*.35)
+  pilot.intensity=.48+pulse*2
+  tv.phosphor.level=1+pulse*.3
+  scene.render()
+}
+window.addEventListener('resize',()=>engine.resize())
+engine.runRenderLoop(render)
