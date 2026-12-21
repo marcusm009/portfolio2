@@ -1,20 +1,27 @@
 import { HtmlMesh } from '@babylonjs/addons/htmlMesh/htmlMesh'
 import { HtmlMeshRenderer } from '@babylonjs/addons/htmlMesh/htmlMeshRenderer'
+import type { Scene } from '@babylonjs/core/scene'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import fragment from '../../content/resume.html?raw'
 import { screen } from './state'
 import { resumeContent,scrollAngle } from './readerState'
 import './reader.css'
 
-// The default cover fit replaces setContentSizePx with the entire viewport.
-class GlassRenderer extends HtmlMeshRenderer {
+export class GlassRenderer extends HtmlMeshRenderer {
+  constructor(scene:Scene) {
+    // Babylon's _setSize skips the in-scene clip and camera if the empty
+    // overlay layer is disabled. Keep both layers for initial layout and resize.
+    super(scene,{_containerId:'crt'})
+  }
+
+  // The default cover fit replaces setContentSizePx with the entire viewport.
   protected override _updateBaseScaleFactor() {}
 }
 
 export function createReader(canvas:HTMLCanvasElement,face:Mesh,exit:()=>void) {
   const scene=face.getScene()
   const background=scene.clearColor.clone()
-  const renderer=new GlassRenderer(scene,{_containerId:'crt',enableOverlayRender:false})
+  const renderer=new GlassRenderer(scene)
   const layer=document.getElementById('crt_in_scene')!
   layer.style.zIndex='0'
   layer.style.pointerEvents='none'
