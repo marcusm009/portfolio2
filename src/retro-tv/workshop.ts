@@ -1,3 +1,4 @@
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -16,6 +17,7 @@ export const color = Color3.FromHexString
 export function workshop(scene: Scene) {
   function finish(name:string, hex:string, shine = .1) {
     const m = new StandardMaterial(name, scene)
+    m.maxSimultaneousLights=5
     m.diffuseColor = color(hex)
     m.specularColor = Color3.White().scale(shine)
     m.specularPower = 42
@@ -49,79 +51,87 @@ export function workshop(scene: Scene) {
     return m
   }
 
-  function place(mesh:Mesh, m:Finish, at:XYZ) {
-    mesh.position.set(...at)
-    mesh.material=m
-    mesh.receiveShadows=true
-    return mesh
-  }
-  function box(m:Finish, at:XYZ, [width,height,depth]:XYZ) {
-    return place(CreateBox(m.name,{width,height,depth},scene),m,at)
-  }
-  function plane(m:Finish, at:XYZ, width:number,height:number) {
-    return place(CreatePlane(m.name,{width,height},scene),m,at)
-  }
-  function rod(m:Finish, from:XYZ, to:XYZ, diameterBottom:number, diameterTop=diameterBottom) {
-    const a=new Vector3(...from), b=new Vector3(...to)
-    const axis=b.subtract(a)
-    const mesh=CreateCylinder(m.name,{height:axis.length(),diameterBottom,diameterTop,tessellation:40},scene)
-    mesh.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis.normalize(),new Quaternion())
-    return place(mesh,m,a.add(b).scale(.5).asArray() as XYZ)
-  }
+  function geometry(parent:TransformNode|null) {
+    function place(mesh:Mesh, m:Finish, at:XYZ) {
+      mesh.position.set(...at)
+      mesh.parent=parent
+      mesh.material=m
+      mesh.receiveShadows=true
+      return mesh
+    }
+    function box(m:Finish, at:XYZ, [width,height,depth]:XYZ) {
+      return place(CreateBox(m.name,{width,height,depth},scene),m,at)
+    }
+    function plane(m:Finish, at:XYZ, width:number,height:number) {
+      return place(CreatePlane(m.name,{width,height},scene),m,at)
+    }
+    function rod(m:Finish, from:XYZ, to:XYZ, diameterBottom:number, diameterTop=diameterBottom) {
+      const a=new Vector3(...from), b=new Vector3(...to)
+      const axis=b.subtract(a)
+      const mesh=CreateCylinder(m.name,{height:axis.length(),diameterBottom,diameterTop,tessellation:40},scene)
+      mesh.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis.normalize(),new Quaternion())
+      return place(mesh,m,a.add(b).scale(.5).asArray() as XYZ)
+    }
 
-  // Loft rounded rectangles from back to front. An open final ring forms a socket.
-  function loft(m:Finish, at:XYZ, rings:[number,number,number,number][], cap=true) {
-    const positions:number[]=[], indices:number[]=[], uvs:number[]=[]
-    const [width,height]=rings[0]
-    const count=44
-    rings.forEach(([w,h,r,z],layer)=>{
-      for(let i=0;i<count;i++) {
-        const corner=Math.floor(i/11)
-        const angle=(corner+i%11/10)*Math.PI/2
-        const x=(corner===0||corner===3 ? 1:-1)*(w/2-r)+r*Math.cos(angle)
-        const y=(corner<2 ? 1:-1)*(h/2-r)+r*Math.sin(angle)
-        positions.push(x,y,z)
-        uvs.push(.5+x/width+z*.09,.5+y/height+z*.17)
-        const a=layer*count+i, b=layer*count+(i+1)%count
-        if(layer) indices.push(a-count,b-count,a, a,b-count,b)
-        if(i>0 && i<count-1) {
-          if(!layer) indices.push(0,i+1,i)
-          if(cap && layer===rings.length-1) indices.push(layer*count,a,b)
+    // Loft rounded rectangles from back to front. An open final ring forms a socket.
+    function loft(m:Finish, at:XYZ, rings:[number,number,number,number][], cap=true) {
+      const positions:number[]=[], indices:number[]=[], uvs:number[]=[]
+      const [width,height]=rings[0]
+      const count=44
+      rings.forEach(([w,h,r,z],layer)=>{
+        for(let i=0;i<count;i++) {
+          const corner=Math.floor(i/11)
+          const angle=(corner+i%11/10)*Math.PI/2
+          const x=(corner===0||corner===3 ? 1:-1)*(w/2-r)+r*Math.cos(angle)
+          const y=(corner<2 ? 1:-1)*(h/2-r)+r*Math.sin(angle)
+          positions.push(x,y,z)
+          uvs.push(.5+x/width+z*.09,.5+y/height+z*.17)
+          const a=layer*count+i, b=layer*count+(i+1)%count
+          if(layer) indices.push(a-count,b-count,a, a,b-count,b)
+          if(i>0 && i<count-1) {
+            if(!layer) indices.push(0,i+1,i)
+            if(cap && layer===rings.length-1) indices.push(layer*count,a,b)
+          }
         }
-      }
-    })
-    const mesh=new Mesh(m.name,scene)
-    const data=new VertexData()
-    data.positions=positions
-    data.indices=indices
-    data.uvs=uvs
-    data.normals=[]
-    VertexData.ComputeNormals(positions,indices,data.normals)
-    data.applyToMesh(mesh)
-    return place(mesh,m,at)
+      })
+      const mesh=new Mesh(m.name,scene)
+      const data=new VertexData()
+      data.positions=positions
+      data.indices=indices
+      data.uvs=uvs
+      data.normals=[]
+      VertexData.ComputeNormals(positions,indices,data.normals)
+      data.applyToMesh(mesh)
+      return place(mesh,m,at)
+    }
+    function rounded(m:Finish, at:XYZ,[w,h,d]:XYZ,r:number) {
+      const b=Math.min(r*.4,d*.35)
+      return loft(m,at,[
+        [w-2*b,h-2*b,r-b,d/2],[w,h,r,d/2-b],[w,h,r,-d/2+b],
+        [w-.5*b,h-.5*b,r-.25*b,-d/2+.3*b],[w-2*b,h-2*b,r-b,-d/2],
+      ])
+    }
+    function label(text:string,at:XYZ,w:number,h:number,bg:string,ink:string) {
+      const m=finish(text,'#ffffff')
+      const {texture,ctx}=print(text,512,Math.round(512*h/w))
+      ctx.fillStyle=bg
+      ctx.fillRect(0,0,512,ctx.canvas.height)
+      ctx.font='bold '+Math.round(ctx.canvas.height*.72)+'px monospace'
+      ctx.textAlign='center'
+      ctx.textBaseline='middle'
+      ctx.fillStyle=ink
+      ctx.fillText(text,256,ctx.canvas.height*.52,476)
+      texture.update()
+      m.diffuseTexture=texture
+      return plane(m,at,w,h)
+    }
+    return {box,plane,rod,loft,rounded,label}
   }
-  function rounded(m:Finish, at:XYZ,[w,h,d]:XYZ,r:number) {
-    const b=Math.min(r*.4,d*.35)
-    return loft(m,at,[
-      [w-2*b,h-2*b,r-b,d/2],[w,h,r,d/2-b],[w,h,r,-d/2+b],
-      [w-.5*b,h-.5*b,r-.25*b,-d/2+.3*b],[w-2*b,h-2*b,r-b,-d/2],
-    ])
+  function group(name:string) {
+    const root=new TransformNode(name,scene)
+    return {root,...geometry(root)}
   }
-  function label(text:string,at:XYZ,w:number,h:number,bg:string,ink:string) {
-    const m=finish(text,'#ffffff')
-    const {texture,ctx}=print(text,512,Math.round(512*h/w))
-    ctx.fillStyle=bg
-    ctx.fillRect(0,0,512,ctx.canvas.height)
-    ctx.font='bold '+Math.round(ctx.canvas.height*.72)+'px monospace'
-    ctx.textAlign='center'
-    ctx.textBaseline='middle'
-    ctx.fillStyle=ink
-    ctx.fillText(text,256,ctx.canvas.height*.52,476)
-    texture.update()
-    m.diffuseTexture=texture
-    return plane(m,at,w,h)
-  }
-  return {finish,print,surface,box,plane,rod,loft,rounded,label,
+  return {finish,print,surface,group,...geometry(null),
     walnut:surface('walnut','#bc6437','grain'), brass:surface('brass','#ffca78','brush'),
     steel:surface('nickel','#dedbd0','brush'), black:finish('bakelite','#211c1b',.26),
     red:finish('vermilion','#d23721',.3), kraft:surface('kraft','#efb875','paper')}

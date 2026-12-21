@@ -1,7 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Matrix,Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
@@ -11,7 +11,7 @@ import '@babylonjs/core/Culling/ray'
 import { workshop,color } from './workshop'
 import { television } from './television'
 import { dispatch } from './dispatch'
-import { clamp,fov,framing,tune } from './state'
+import { arrange,bounds,clamp,deck,fov,focusShot,home,overview,portrait,tune } from './state'
 
 const canvas=document.querySelector('canvas')!
 const engine=new Engine(canvas,true,{limitDeviceRatio:2},true)
@@ -39,16 +39,28 @@ const shadows=new ShadowGenerator(2048,key)
 shadows.usePercentageCloserFiltering=true
 shadows.bias=.0004
 shadows.normalBias=.014
-for(const mesh of scene.meshes) shadows.addShadowCaster(mesh,false)
-dispatch(shop)
-for(const mesh of scene.meshes) {
-  if(mesh.position.z< -1.7 && mesh.position.y>0) shadows.addShadowCaster(mesh,false)
+const room=dispatch(shop)
+tv.root.parent=room.base
+tv.root.position.y=deck.height
+for(const group of [room.base,room.pad,room.task]) {
+  for(const mesh of group.getChildMeshes()) shadows.addShadowCaster(mesh,false)
 }
-const pilot=new PointLight('pilot glow',new Vector3(1.73,2,-1.55),scene)
+const workLight=new PointLight('desk pool',new Vector3(0,-.16,0),scene)
+workLight.parent=room.diffuser
+workLight.diffuse=color('#ffce86')
+workLight.intensity=1.65
+workLight.range=5
+const pilot=new PointLight('pilot glow',new Vector3(0,.14,0),scene)
+pilot.parent=tv.lens
 pilot.diffuse=color('#ff710e')
 pilot.range=.52
 
-const home={yaw:.18,tilt:.205}
+function layout(narrow:boolean) {
+  arrange(room.base,room.pad,narrow)
+  return bounds(tv.root,tv.face,room.base,room.pad,narrow)
+}
+let narrow=portrait(engine.getAspectRatio(camera))
+let frame=layout(narrow)
 let yaw=home.yaw,tilt=home.tilt,focus=false
 let channel=0,pulse=0
 function command(key:string) {
@@ -89,7 +101,16 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=()=>{pointer=undefined}
 canvas.onpointerup=e=>{
   if(pointer?.id!==e.pointerId) return
-  if(!pointer.drag) command(scene.pick(e.clientX,e.clientY).pickedMesh?.metadata ?? 'Escape')
+  if(!pointer.drag) {
+    let action=scene.pick(e.clientX,e.clientY).pickedMesh?.metadata
+    // Preserve direct hits and give the dial a 44 CSS pixel touch diameter.
+    if(!action && narrow && e.pointerType==='touch') {
+      const viewport=camera.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight)
+      const dial=Vector3.Project(tv.knob.getAbsolutePosition(),Matrix.IdentityReadOnly,scene.getTransformMatrix(),viewport)
+      if(Math.hypot(e.clientX-dial.x,e.clientY-dial.y)<=22) action='ArrowRight'
+    }
+    command(action ?? 'Escape')
+  }
   pointer=undefined
 }
 
@@ -101,11 +122,15 @@ function render() {
   elevation+=(tilt-elevation)*ease
   zoom+=(Number(focus)-zoom)*ease
   const aspect=engine.getAspectRatio(camera)
-  const wide=framing(aspect,false,angle,elevation)
-  const close=framing(aspect,true)
-  const target=Vector3.Lerp(new Vector3(wide.x,wide.y,wide.z),new Vector3(close.x,close.y,close.z),zoom)
+  if(narrow!==portrait(aspect)) {
+    narrow=portrait(aspect)
+    frame=layout(narrow)
+  }
+  const wide=overview(frame.wide,aspect,angle,elevation)
+  const close=focusShot(frame.glass,aspect)
+  const target=Vector3.Lerp(wide.target,close.target,zoom)
   const radius=wide.radius+(close.radius-wide.radius)*zoom
-  const a=angle*(1-zoom),b=elevation*(1-zoom)
+  const a=wide.yaw*(1-zoom),b=wide.tilt*(1-zoom)
   camera.position.set(Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
   camera.position.scaleInPlace(radius).addInPlace(target)
   camera.setTarget(target)

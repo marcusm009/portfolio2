@@ -3,13 +3,13 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { channels, screen } from './state'
 import type { Workshop } from './workshop'
 
-function receiver(w:Workshop) {
+function receiver(w:Workshop,plane:Workshop['plane']) {
   const glass=w.finish('CRT.Screen','#000000',0)
   const {texture,ctx}=w.print('phosphor',1024,768)
   glass.disableLighting=true
   glass.emissiveTexture=texture
   const {x,y,z,width,height}=screen
-  const face=w.plane(glass,[x,y,z],width,height)
+  const face=plane(glass,[x,y,z],width,height)
   face.metadata='focus'
 
   function broadcast(index:number) {
@@ -43,26 +43,24 @@ function receiver(w:Workshop) {
     texture.update()
   }
   broadcast(0)
-  return {broadcast,phosphor:texture}
+  return {face,broadcast,phosphor:texture}
 }
 
 export function television(w:Workshop) {
-  const {rounded,box,rod,walnut,black,brass,steel,label}=w
+  const {walnut,black,brass,steel}=w
+  const {root,rounded,box,rod,label,loft,plane}=w.group('receiver')
   rounded(walnut,[0,2.35,0],[5.6,3.7,2.2],.24)
   rounded(black,[0,2.35,-1.1],[5.39,3.49,.05],.19)
   rounded(brass,[0,2.35,-1.14],[5.33,3.43,.06],.18)
   rounded(walnut,[0,2.35,-1.18],[5.25,3.35,.06],.15)
   rounded(steel,[-.57,2.35,-1.24],[4.09,3.22,.12],.42)
-  w.loft(black,[-.57,2.35,0],[
+  loft(black,[-.57,2.35,0],[
     [4.04,3.18,.43,-1.29],[4.04,3.18,.43,-1.39],[3.98,3.12,.43,-1.445],
     [3.8,2.87,.49,-1.45],[3.68,2.75,.51,-1.315]
   ],false)
-  const crt=receiver(w)
+  const crt=receiver(w,plane)
   for(const s of [-1,1]) {
-    for(const z of [-.77,.77]) {
-      rod(walnut,[s*2.32,.07,z],[s*2.08,.56,z],.19,.32)
-      rod(brass,[s*2.36,0,z],[s*2.3,.13,z],.2,.22)
-    }
+    rounded(black,[s*2.14,.46,0],[.54,.12,1.74],.04)
     for(let i=0;i<12;i++) box(black,[s*2.801,3.05,.085*i-.25],[.012,1,.04])
     box(black,[s*2.8,2.35,.87],[.009,3.26,.018])
   }
@@ -76,6 +74,7 @@ export function television(w:Workshop) {
     rod(brass,[s*tip*.58,5.38,.067],[s*tip*.62,5.46,.073],.084)
     const ball=CreateSphere('aerial tip',{diameter:.108},black.getScene())
     ball.position.set(s*tip,6.17,.12)
+    ball.parent=root
     ball.material=black
   }
 
@@ -85,6 +84,7 @@ export function television(w:Workshop) {
   rounded(enamel,[x,2.35,-1.3],[.98,3.16,.055],.07)
   function dial(y:number,name:string) {
     const hub=new TransformNode(name,black.getScene())
+    hub.parent=root
     hub.position.set(x,y,-1.33)
     label(name,[x,y+.407,-1.335],.77,.132,'#382c25','#ffe1a4')
     const parts=[
@@ -108,7 +108,7 @@ export function television(w:Workshop) {
   dial(2.54,'VOLUME').rotation.z=.8
   const lamp=w.finish('pilot','#ff6314')
   rod(brass,[x-.31,2,-1.33],[x-.31,2,-1.39],.175)
-  rod(lamp,[x-.31,2,-1.39],[x-.31,2,-1.425],.14,.11)
+  const lens=rod(lamp,[x-.31,2,-1.39],[x-.31,2,-1.425],.14,.11)
   for(const s of [-1,1]) {
     const at=x+.137+s*.149
     const action=s<0?'ArrowLeft':'ArrowRight'
@@ -117,5 +117,5 @@ export function television(w:Workshop) {
   }
   rounded(black,[x,1.34,-1.35],[.83,.89,.06],.07)
   for(let i=0;i<11;i++) rounded(brass,[x,.98+i*.072,-1.39],[.775,.033,.043],.014)
-  return {...crt,knob,lamp}
+  return {...crt,root,knob,lamp,lens}
 }
