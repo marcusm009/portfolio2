@@ -12,7 +12,7 @@ it('maps the four presets and wraps in either direction',()=>{
   expect(tune(2,'5')).toBe(2)
 })
 
-for(const aspect of [1440/900,390/844,320/568]) {
+for(const aspect of [1440/900,390/844,390/664,375/600,320/568]) {
   it('fits transformed station corners and glass at aspect '+aspect,()=>{
     const engine=new NullEngine()
     try {
@@ -27,16 +27,29 @@ for(const aspect of [1440/900,390/844,320/568]) {
       arrange(base,pad,narrow)
       const frame=bounds(tv,face,base,pad,narrow)
       const shot=focusShot(frame.glass,aspect)
-      const height=2*shot.radius*Math.tan(fov/2)
+      const height=2*shot.radius*Math.tan(shot.fov/2)
       if(narrow) {
         const eye=shot.target.subtract(new Vector3(0,0,shot.radius))
-        const view=Matrix.LookAtLH(eye,shot.target,Vector3.Up()).multiply(Matrix.PerspectiveFovLH(fov,aspect,.08,100))
-        const z=base.position.z
-        for(const point of [...frame.glass,new Vector3(1.38,deck.height+3.41,z-1.6),new Vector3(-3.55,3,z-1.45)]) {
-          const p=Vector3.TransformCoordinates(point,view)
-          expect(Math.max(Math.abs(p.x),Math.abs(p.y))).toBeLessThan(1)
+        const view=Matrix.LookAtLH(eye,shot.target,Vector3.Up()).multiply(Matrix.PerspectiveFovLH(shot.fov,aspect,.08,100))
+        expect(height*aspect).toBeGreaterThan(4.4)
+        expect(height*aspect).toBeLessThan(4.8)
+        // Every corner of the case and pad must clear the right frustum plane.
+        for(const x of [-1,1]) for(const z of [-1,1]) {
+          const corner=new Vector3(x*(sleeve.width/2+.07),0,z*(sleeve.depth/2+.07))
+          const world=Vector3.TransformCoordinates(corner,pad.getWorldMatrix())
+          expect(world.x-eye.x).toBeGreaterThan((world.z-eye.z)*aspect*Math.tan(shot.fov/2))
         }
-        expect(Vector3.TransformCoordinates(new Vector3(-1,0,z-1.5),view).y).toBeLessThan(-1)
+        const center=Vector3.TransformCoordinates(face.getAbsolutePosition(),view)
+        expect(center.x).toBeCloseTo(0)
+        expect(center.y).toBeCloseTo(0)
+        const bezel=[]
+        for(const x of [-1,1]) for(const y of [-1,1]) {
+          bezel.push(face.getAbsolutePosition().add(new Vector3(x*2.045,y*1.61,-.13)))
+        }
+        for(const point of [...bezel,...frame.glass]) {
+          const p=Vector3.TransformCoordinates(point,view)
+          expect(Math.max(Math.abs(p.x),Math.abs(p.y))).toBeLessThan(.94)
+        }
       } else {
         expect(shot.target.x).toBeCloseTo(screen.x-1)
         expect(shot.target.y).toBeCloseTo(screen.y+deck.height)
@@ -61,9 +74,14 @@ for(const aspect of [1440/900,390/844,320/568]) {
               expect(Vector3.Lerp(eye,corner,t).y).toBeLessThan(deckFloor)
             }
           }
-          for(const x of [-3.5,0,3.5]) {
-            const apron=Vector3.TransformCoordinates(new Vector3(x,-.89,benchFront),view)
-            if(Math.abs(apron.x)<=1) expect(apron.y).toBeLessThan(-1)
+          const padView=pad.getWorldMatrix().multiply(view)
+          for(const x of [-1,1]) for(const z of [-1,1]) {
+            for(const [extra,y] of [[.07,-.007],[.05,feltTop],[0,feltTop],[0,feltTop+sleeve.height]]) {
+              const corner=new Vector3(x*(sleeve.width/2+extra),y,z*(sleeve.depth/2+extra))
+              const p=Vector3.TransformCoordinates(corner,padView)
+              expect(Math.abs(p.x)).toBeLessThan(.96)
+              expect(Math.abs(p.y)).toBeLessThan(.9)
+            }
           }
         }
         const xs=frame.wide.map(point=>{
@@ -71,7 +89,7 @@ for(const aspect of [1440/900,390/844,320/568]) {
           expect(Math.max(Math.abs(p.x),Math.abs(p.y))).toBeLessThan(fill+.001)
           return p.x
         })
-        if(narrow) expect(Math.max(...xs)-Math.min(...xs)).toBeCloseTo(2*fill)
+        if(narrow) expect(Math.max(...xs)-Math.min(...xs)).toBeGreaterThan(1.7)
       }
     } finally {
       engine.dispose()

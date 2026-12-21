@@ -47,9 +47,11 @@ export function bounds(tv:TransformNode,face:TransformNode,base:TransformNode,pa
   const wide=[
     ...corners(tv,5.62,4.2,2.7,0,-.25),
     ...corners(base,riser.width,riser.height,riser.depth),
-    ...corners(pad,sleeve.width,sleeve.height,sleeve.depth),
+    ...corners(pad,sleeve.width,sleeve.height,sleeve.depth,narrow?feltTop:0),
   ]
-  if(!narrow) wide.push(...corners(tv,3.84,2.06,.2,4.2,.1),
+  wide.push(...corners(tv,3.84,2.06,.2,4.2,.1))
+  if(narrow) wide.push(...corners(pad,sleeve.width+.14,.014,sleeve.depth+.14,-.007))
+  else wide.push(
     new Vector3(-1.1,-.79,benchFront),new Vector3(1.1,-.79,benchFront))
   return {wide,glass:corners(face,screen.width,screen.height,0,-screen.height/2)}
 }
@@ -59,23 +61,25 @@ export function overview(points:Vector3[],aspect:number,yaw:number,elevation:num
   const tilt=narrow ? clamp(elevation+.21,.27,.46) : elevation
   if(narrow) yaw=clamp(yaw,-.12,.32)
   const fill=narrow ? .955 : .93
-  const shot=framing(points,aspect,yaw,tilt,fill,narrow ? .48 : undefined)
+  // Reserve vertical clearance for the pad without shrinking width-limited shots.
+  const shot=framing(points,aspect,yaw,tilt,fill,narrow ? .88 : fill)
   return {...shot,yaw,tilt,fill}
 }
 
 export function focusShot(glass:Vector3[],aspect:number) {
-  if(!portrait(aspect)) return framing(glass,aspect)
-  // Include the left bezel and the projecting CHANNEL dial.
-  const center=Vector3.Center(glass[0],glass[glass.length-1])
-  return framing([...glass,center.add(new Vector3(-1.99,0,0)),
-    center.add(new Vector3(3.02,1.06,-.28))],aspect,0,0,.97,1.65)
+  if(!portrait(aspect)) return {...framing(glass,aspect),fov}
+  // Move alongside the case so it clears the right edge of the frustum.
+  const target=Vector3.Center(glass[0],glass[glass.length-1])
+  const radius=3.2
+  const halfWidth=2.045/.92 // outer bezel at its nearest edge
+  return {target,radius,fov:2*Math.atan(halfWidth/((radius-.13)*aspect))}
 }
 
-export function framing(points:Vector3[],aspect:number,yaw=0,tilt=0,fill=.9,lowerMargin?:number) {
+export function framing(points:Vector3[],aspect:number,yaw=0,tilt=0,fill=.9,verticalFill=fill) {
   const right=new Vector3(Math.cos(yaw),0,Math.sin(yaw))
   const forward=new Vector3(-Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt))
   const up=Vector3.Cross(forward,right)
-  const vertical=Math.tan(fov/2)*fill,horizontal=vertical*aspect
+  const vertical=Math.tan(fov/2)*verticalFill,horizontal=Math.tan(fov/2)*fill*aspect
   // Solve the four frustum plane constraints in camera space. Center each
   // opposing pair at its tightest fit, so nearby corners get extra clearance.
   let left=-Infinity,rightmost=-Infinity,top=-Infinity,bottom=-Infinity,depth=0
@@ -89,11 +93,5 @@ export function framing(points:Vector3[],aspect:number,yaw=0,tilt=0,fill=.9,lowe
   }
   const target=right.scale((rightmost-left)/2).add(up.scale((top-bottom)/2)).add(forward.scale(depth))
   const radius=depth+Math.max((rightmost+left)/(2*horizontal),(top+bottom)/(2*vertical))
-  // Width-limited portraits can slide up without changing horizontal coverage.
-  // Keep the lowest station corner just above the lower frustum plane.
-  if(lowerMargin!==undefined) {
-    const ceiling=(radius-depth)*vertical-bottom-lowerMargin
-    target.addInPlace(up.scale(Math.max(0,ceiling-(top-bottom)/2)))
-  }
   return {target,radius}
 }

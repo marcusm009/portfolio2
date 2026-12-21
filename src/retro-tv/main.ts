@@ -105,13 +105,15 @@ canvas.onlostpointercapture=()=>{pointer=undefined}
 canvas.onpointerup=e=>{
   if(pointer?.id!==e.pointerId) return
   if(!pointer.drag) {
-    const metadata=scene.pick(e.clientX,e.clientY).pickedMesh?.metadata
+    const rect=canvas.getBoundingClientRect()
+    const x=e.clientX-rect.left,y=e.clientY-rect.top
+    const metadata=scene.pick(x,y).pickedMesh?.metadata
     let action=typeof metadata==='string'?metadata:undefined
     // Preserve direct hits and give the dial a 44 CSS pixel touch diameter.
     if(!action && narrow && e.pointerType==='touch') {
       const viewport=camera.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight)
       const dial=Vector3.Project(tv.knob.getAbsolutePosition(),Matrix.IdentityReadOnly,scene.getTransformMatrix(),viewport)
-      if(Math.hypot(e.clientX-dial.x,e.clientY-dial.y)<=22) action='ArrowRight'
+      if(Math.hypot(x-dial.x,y-dial.y)<=22) action='ArrowRight'
     }
     command(action ?? 'Escape')
   }
@@ -134,6 +136,9 @@ function render() {
   const close=focusShot(frame.glass,aspect)
   const target=Vector3.Lerp(wide.target,close.target,zoom)
   const radius=wide.radius+(close.radius-wide.radius)*zoom
+  // Interpolate visible height to keep the dolly and lens change in sync.
+  camera.fov=narrow ? 2*Math.atan(((1-zoom)*wide.radius*Math.tan(fov/2)
+    +zoom*close.radius*Math.tan(close.fov/2))/radius) : fov
   const a=wide.yaw*(1-zoom),b=wide.tilt*(1-zoom)
   camera.position.set(Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
   camera.position.scaleInPlace(radius).addInPlace(target)
@@ -147,5 +152,19 @@ function render() {
   tv.phosphor.level=1+pulse*.3
   scene.render()
 }
-window.addEventListener('resize',()=>engine.resize())
+const viewport=window.visualViewport
+function resize() {
+  if(viewport && viewport.width>0 && viewport.height>0) {
+    canvas.style.width=viewport.width+'px'
+    canvas.style.height=viewport.height+'px'
+    canvas.style.left=viewport.offsetLeft+'px'
+    canvas.style.top=viewport.offsetTop+'px'
+  }
+  engine.resize()
+}
+window.addEventListener('resize',resize)
+window.addEventListener('orientationchange',()=>requestAnimationFrame(resize))
+viewport?.addEventListener('resize',resize)
+viewport?.addEventListener('scroll',resize)
+resize()
 engine.runRenderLoop(render)
