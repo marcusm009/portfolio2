@@ -3,7 +3,7 @@ import { Vector3,Matrix } from '@babylonjs/core/Maths/math.vector'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { arrange,bounds,deck,overview,portrait,sleeve,benchFront,channels, tune, focusShot,screen,fov } from './state'
+import { arrange,bounds,deck,deckFloor,feltTop,home,overview,portrait,sleeve,benchFront,channels, tune, focusShot,screen,fov } from './state'
 
 it('maps the four presets and wraps in either direction',()=>{
   expect(['1','2','3','4'].map(key=>channels[tune(2,key)][0])).toEqual(['About','Projects','Résumé','Contact'])
@@ -31,11 +31,12 @@ for(const aspect of [1440/900,390/844,320/568]) {
       if(narrow) {
         const eye=shot.target.subtract(new Vector3(0,0,shot.radius))
         const view=Matrix.LookAtLH(eye,shot.target,Vector3.Up()).multiply(Matrix.PerspectiveFovLH(fov,aspect,.08,100))
-        for(const point of [...frame.glass,new Vector3(1.38,deck.height+3.41,-1.6),new Vector3(-3.55,3,-1.45)]) {
+        const z=base.position.z
+        for(const point of [...frame.glass,new Vector3(1.38,deck.height+3.41,z-1.6),new Vector3(-3.55,3,z-1.45)]) {
           const p=Vector3.TransformCoordinates(point,view)
           expect(Math.max(Math.abs(p.x),Math.abs(p.y))).toBeLessThan(1)
         }
-        expect(Vector3.TransformCoordinates(new Vector3(-1,0,-1.5),view).y).toBeLessThan(-1)
+        expect(Vector3.TransformCoordinates(new Vector3(-1,0,z-1.5),view).y).toBeLessThan(-1)
       } else {
         expect(shot.target.x).toBeCloseTo(screen.x-1)
         expect(shot.target.y).toBeCloseTo(screen.y+deck.height)
@@ -51,6 +52,15 @@ for(const aspect of [1440/900,390/844,320/568]) {
         expect(eye.z).toBeLessThan(benchFront)
         const view=Matrix.LookAtLH(eye,target,Vector3.Up()).multiply(Matrix.PerspectiveFovLH(fov,aspect,.08,100))
         if(narrow) {
+          if(yaw===home.yaw && elevation===home.tilt) {
+            // Rays over the case roof must pass below the deck at its front plane.
+            for(const x of [-1,1]) for(const z of [-1,1]) {
+              const corner=Vector3.TransformCoordinates(new Vector3(x*sleeve.width/2,
+                feltTop+sleeve.height,z*sleeve.depth/2),pad.getWorldMatrix())
+              const t=(base.position.z-deck.depth/2-eye.z)/(corner.z-eye.z)
+              expect(Vector3.Lerp(eye,corner,t).y).toBeLessThan(deckFloor)
+            }
+          }
           for(const x of [-3.5,0,3.5]) {
             const apron=Vector3.TransformCoordinates(new Vector3(x,-.89,benchFront),view)
             if(Math.abs(apron.x)<=1) expect(apron.y).toBeLessThan(-1)

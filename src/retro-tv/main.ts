@@ -1,3 +1,5 @@
+import { vcr,seated } from './vcr'
+import { completeReel } from './tapes'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -40,6 +42,7 @@ shadows.usePercentageCloserFiltering=true
 shadows.bias=.0004
 shadows.normalBias=.014
 const room=dispatch(shop)
+completeReel(shop,room.pad,vcr(shop,room.base),seated)
 tv.root.parent=room.base
 tv.root.position.y=deck.height
 for(const group of [room.base,room.pad,room.task]) {
@@ -102,7 +105,8 @@ canvas.onlostpointercapture=()=>{pointer=undefined}
 canvas.onpointerup=e=>{
   if(pointer?.id!==e.pointerId) return
   if(!pointer.drag) {
-    let action=scene.pick(e.clientX,e.clientY).pickedMesh?.metadata
+    const metadata=scene.pick(e.clientX,e.clientY).pickedMesh?.metadata
+    let action=typeof metadata==='string'?metadata:undefined
     // Preserve direct hits and give the dial a 44 CSS pixel touch diameter.
     if(!action && narrow && e.pointerType==='touch') {
       const viewport=camera.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight)

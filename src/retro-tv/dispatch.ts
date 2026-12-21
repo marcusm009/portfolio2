@@ -1,4 +1,4 @@
-import { benchFront,riser,sleeve } from './state'
+import { benchFront,riser,sleeve,deckFloor,feltTop } from './state'
 import { color,type Workshop } from './workshop'
 
 export function dispatch(w:Workshop) {
@@ -20,31 +20,24 @@ export function dispatch(w:Workshop) {
   }
   label('M A I L   D I S P A T C H   /   0 4',[0,-.64,benchFront+.031],2.02,.24,'#d1a565','#251919')
 
-  // Open walnut equipment riser. The clear span stays empty for the deck.
+  // Open walnut equipment riser.
   const base=w.group('deck station')
   const {width,height,depth}=riser
   base.box(walnut,[0,.06,0],[width,.12,depth])
   base.box(black,[0,height/2,depth/2-.06],[width-.36,height-.28,.12])
-  base.box(iron,[0,.125,0],[width-.36,.01,depth-.24])
+  base.box(iron,[0,deckFloor-.005,0],[width-.36,.01,depth-.24])
   base.rounded(walnut,[0,height-.08,0],[width,.16,depth],.055)
   base.box(brass,[0,height-.09,-depth/2],[width-.1,.018,.008])
   for(const sign of [-1,1]) {
-    base.box(walnut,[0,.06,0],[width,.12,depth])
-  base.box(black,[0,height/2,depth/2-.06],[width-.36,height-.28,.12])
-  base.box(iron,[0,.125,0],[width-.36,.01,depth-.24])
-  base.rounded(walnut,[sign*(width/2-.09),(height-.16)/2,.04],[.18,height-.16,depth-.16],.035)
+    base.rounded(walnut,[sign*(width/2-.09),(height-.16)/2,.04],[.18,height-.16,depth-.16],.035)
   }
 
-  // A brass-bound felt inset marks the square-ended case's contact patch.
+  // A brass-bound felt inset extends just past the case.
   // Keep the worktop clear from its leading edge to the apron.
   const pad=w.group('case station')
   const felt=w.finish('bottle green felt','#244443',0)
-  pad.box(brass,[0,0,0],[sleeve.width,.014,sleeve.depth])
-  pad.box(felt,[0,.007,0],[sleeve.width-.05,.012,sleeve.depth-.05])
-  for(const sign of [-1,1]) {
-    pad.box(brass,[0,.014,sign*(sleeve.depth/2-.08)],[sleeve.width-.24,.004,.018])
-    pad.box(brass,[sign*(sleeve.width/2-.13),.014,0],[.018,.004,sleeve.depth-.16])
-  }
+  pad.box(brass,[0,0,0],[sleeve.width+.14,.014,sleeve.depth+.14])
+  pad.box(felt,[0,feltTop-.006,0],[sleeve.width+.1,.012,sleeve.depth+.1])
 
   const task=w.group('bench lamp')
   const shade=w.finish('enamel','#315956',.36)

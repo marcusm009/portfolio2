@@ -60,7 +60,7 @@ export function television(w:Workshop) {
   ],false)
   const crt=receiver(w,plane)
   for(const s of [-1,1]) {
-    rounded(black,[s*2.14,.46,0],[.54,.12,1.74],.04)
+    for(const z of [-.66,.66]) rounded(black,[s*2.14,.46,z],[.54,.12,.42],.04)
     for(let i=0;i<12;i++) box(black,[s*2.801,3.05,.085*i-.25],[.012,1,.04])
     box(black,[s*2.8,2.35,.87],[.009,3.26,.018])
   }

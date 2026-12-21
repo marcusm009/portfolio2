@@ -18,17 +18,19 @@ export function tune(current:number,key:string) {
 }
 
 // Bench coordinates measure from the work surface, with negative Z toward the viewer.
-const inch=.3
+export const inch=.3
 export const deck={width:17*inch,height:3.5*inch,depth:10*inch}
 export const riser={width:deck.width+.48,height:deck.height+.4,depth:deck.depth+.24}
 export const sleeve={width:8.5*inch,height:4.25*inch,depth:4.25*inch}
+export const deckFloor=.13, feltTop=.013
 export const benchFront=-5.1
 export const home={yaw:.18,tilt:.205}
 export const portrait=(aspect:number)=>aspect<1
 
 export function arrange(deckRoot:TransformNode,caseRoot:TransformNode,narrow:boolean) {
-  deckRoot.position.set(-1,0,0)
-  caseRoot.position.set(narrow ? .82 : 3.24,0,narrow?-2.98:-1.5)
+  // Use bench depth to clear the deck face without widening the portrait shot.
+  deckRoot.position.set(-1,0,narrow?1.39:0)
+  caseRoot.position.set(narrow ? .82 : 3.24,0,narrow?-3.03:-1.5)
   caseRoot.rotation.y=narrow?-.12:.09
 }
 
@@ -54,7 +56,7 @@ export function bounds(tv:TransformNode,face:TransformNode,base:TransformNode,pa
 
 export function overview(points:Vector3[],aspect:number,yaw:number,elevation:number) {
   const narrow=portrait(aspect)
-  const tilt=narrow ? clamp(elevation+.15,.27,.46) : elevation
+  const tilt=narrow ? clamp(elevation+.21,.27,.46) : elevation
   if(narrow) yaw=clamp(yaw,-.12,.32)
   const fill=narrow ? .955 : .93
   const shot=framing(points,aspect,yaw,tilt,fill,narrow ? .48 : undefined)
