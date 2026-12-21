@@ -1,23 +1,16 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { inch,sleeve,feltTop } from './state'
+import { inch,sleeve,feltTop,reels,type Reel } from './state'
 import { color,type Workshop } from './workshop'
 
 export const cassette={width:7.4*inch,height:inch,depth:4*inch}
-export const reels=[
-  {number:'01',title:'ABOUT',stripe:'#ffae36'},
-  {number:'02',title:'PROJECTS',stripe:'#e65032'},
-  {number:'03',title:'RÉSUMÉ',stripe:'#27bdb0'},
-  {number:'04',title:'CONTACT',stripe:'#8381df'},
-] as const
-export type Reel=typeof reels[number]
 export const loaded=reels[0]
 const front=-sleeve.depth/2
 const pitch=cassette.height+.006
 export const bays=reels.map((reel,i)=>{
-  const y=.014+cassette.height/2+(3-i)*pitch
+  const y=.015+cassette.height/2+(3-i)*pitch
   return {
-    reel,occupied:reel!==loaded,
+    reel,
     bay:new Vector3(0,y,front+.018+cassette.depth/2),
     extracted:new Vector3(0,y,front-.035-cassette.depth/2),
   }
@@ -96,30 +89,19 @@ export function completeReel(w:Workshop,pad:TransformNode,deckRoot:TransformNode
     return t.root
   }
 
-  return bays.map(({reel,bay,occupied})=>{
+  const copies=bays.map(({reel,bay})=>{
+    const occupied=reel!==loaded
     const copy=tape(reel)
     copy.parent=occupied?shell.root:deckRoot
     copy.position.copyFrom(occupied?bay:seated)
-    if(!occupied) {
-      const lining=w.finish('bay lining','#0b1016',0)
-      const floor=bay.y-cassette.height/2
-      const back=-front-.036
-      const length=back-front-.012
-      const mid=back-length/2
-      shell.box(lining,[0,floor-.0015,mid],[opening,.003,length])
-      shell.box(lining,[0,height-header-.002,mid],[opening,.004,length])
-      for(const side of [-1,1])
-        shell.box(resin,[side*(opening/2-.006),bay.y,mid],[.012,.3,length])
-
-      const mark=spine(w,reel,true)
-      shell.plane(mark,[0,bay.y,back-.001],1.74,.22)
-      // The roof masks the backstop from above. Print the same index on the shelf.
-      shell.plane(mark,[0,floor+.001,front+.29],1.44,.37).rotation.x=Math.PI/2
-      const springX=-.96
-      shell.rod(w.steel,[springX,bay.y,front+.28],[springX,bay.y,back],.042)
-      shell.rounded(resin,[springX,bay.y,front+.25],[.21,.19,.06],.014)
-      shell.box(w.brass,[springX,bay.y,front+.218],[.035,.15,.004])
-    }
+    const floor=bay.y-cassette.height/2
+    const mark=spine(w,reel,true)
+    shell.plane(mark,[0,bay.y,-front-.037],1.74,.22)
+    // A recessed index remains visible from above when the roof masks the backstop.
+    if(reel!==reels[3])
+      shell.box(w.black,[0,floor-.0025,0],[opening-.17,.003,depth-.02])
+    shell.plane(mark,[0,floor-.0005,front+.29],1.44,.37).rotation.x=Math.PI/2
     return copy
   })
+  return {copies,shell:shell.root}
 }

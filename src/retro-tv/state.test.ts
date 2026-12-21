@@ -3,10 +3,10 @@ import { Vector3,Matrix } from '@babylonjs/core/Maths/math.vector'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { arrange,bounds,deck,deckFloor,feltTop,home,overview,portrait,sleeve,benchFront,channels, tune, focusShot,screen,fov } from './state'
+import { arrange,bounds,deck,deckFloor,feltTop,home,overview,portrait,sleeve,benchFront,reels, tune, focusShot,screen,fov } from './state'
 
 it('maps the four presets and wraps in either direction',()=>{
-  expect(['1','2','3','4'].map(key=>channels[tune(2,key)][0])).toEqual(['About','Projects','Résumé','Contact'])
+  expect(['1','2','3','4'].map(key=>reels[tune(2,key)].title)).toEqual(['ABOUT','PROJECTS','RÉSUMÉ','CONTACT'])
   expect(tune(3,'ArrowRight')).toBe(0)
   expect(tune(0,'ArrowLeft')).toBe(3)
   expect(tune(2,'5')).toBe(2)

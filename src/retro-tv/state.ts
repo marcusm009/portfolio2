@@ -1,12 +1,13 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 
-export const channels = [
-  ['About','Marcus Mills','Software Engineer','Charles Schwab  /  Denver, CO','Python · C# · JavaScript · SQL'],
-  ['Projects','Selected work','Political Bias Detector','Chrome extension + GPT-2','3D portfolio  /  Babylon.js'],
-  ['Résumé','Experience','2023–now   Sr. Engineer, Schwab','2021–23    Test Engineer, Schwab','2020–21    Motorola Solutions','2020       B.S. Computer Science'],
-  ['Contact','Get in touch','marcusm009@gmail.com','github.com/marcusm009','linkedin.com/in/mmills926'],
-]
+export const reels=[
+  {number:'01',title:'ABOUT',stripe:'#ffae36'},
+  {number:'02',title:'PROJECTS',stripe:'#e65032'},
+  {number:'03',title:'RÉSUMÉ',stripe:'#27bdb0'},
+  {number:'04',title:'CONTACT',stripe:'#8381df'},
+] as const
+export type Reel=typeof reels[number]
 export const screen = {x:-.57,y:2.35,z:-1.32,width:3.84,height:2.88}
 export const fov=.62
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n))
@@ -14,7 +15,7 @@ export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n
 export function tune(current:number,key:string) {
   if (/^[1-4]$/.test(key)) return Number(key)-1
   const step=key==='ArrowRight'?1:key==='ArrowLeft'?-1:0
-  return (current+step+channels.length)%channels.length
+  return (current+step+reels.length)%reels.length
 }
 
 // Bench coordinates measure from the work surface, with negative Z toward the viewer.

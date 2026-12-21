@@ -1,7 +1,9 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
-import { channels, screen } from './state'
+import { reels, screen } from './state'
 import type { Workshop } from './workshop'
+
+export type Signal=number|'static'|'blank'
 
 function receiver(w:Workshop,plane:Workshop['plane']) {
   const glass=w.finish('CRT.Screen','#000000',0)
@@ -12,26 +14,34 @@ function receiver(w:Workshop,plane:Workshop['plane']) {
   const face=plane(glass,[x,y,z],width,height)
   face.metadata='focus'
 
-  function broadcast(index:number) {
-    const [section,title,...lines]=channels[index]
-    const field=ctx.createRadialGradient(480,345,45,512,384,630)
-    field.addColorStop(0,['#235252','#414868','#524337','#334f45'][index])
-    field.addColorStop(1,'#081318')
-    ctx.fillStyle=field
+  function broadcast(index:Signal) {
+    const reel=typeof index==='number'?reels[index]:undefined
+    ctx.fillStyle='#09171d'
     ctx.fillRect(0,0,1024,768)
-    ctx.shadowColor='#ffb855'
-    ctx.shadowBlur=13
-    ctx.fillStyle='#ffce78'
-    ctx.font='bold 38px monospace'
-    ctx.fillText('CH 0'+(index+1)+'   /   '+section.toUpperCase(),98,149)
-    for(let i=0;i<4;i++) ctx.fillRect(782+i*38,121,i===index?30:7,28)
-    ctx.font='bold 106px Georgia, serif'
-    ctx.fillStyle='#ffedc7'
-    ctx.fillText(title,92,300,842)
-    ctx.fillRect(98,349,828,2)
-    ctx.font='40px monospace'
-    ctx.shadowBlur=6
-    lines.forEach((line,i)=>ctx.fillText(line,98,438+i*69,834))
+    if(reel) {
+      const bars=['#ddd9be','#e7c447','#42baba','#68a467','#ad5881','#c4513e','#424a89']
+      bars.forEach((color,i)=>{
+        ctx.fillStyle=color
+        ctx.fillRect(92+i*120,115,120,322)
+        ctx.fillStyle=bars[bars.length-1-i]
+        ctx.fillRect(92+i*120,437,120,46)
+      })
+      ctx.fillStyle=reel.stripe
+      ctx.fillRect(92,522,840,6)
+      ctx.shadowColor=reel.stripe
+      ctx.shadowBlur=9
+      ctx.font='bold 49px monospace'
+      ctx.fillStyle='#ffedc7'
+      ctx.fillText('VHS  /  '+reel.number+' · '+reel.title,96,616)
+    } else if(index==='static') {
+      const noise=ctx.createImageData(1024,768)
+      for(let i=0;i<noise.data.length;i+=4) {
+        const level=Math.random()*185
+        noise.data[i]=noise.data[i+1]=noise.data[i+2]=level
+        noise.data[i+3]=255
+      }
+      ctx.putImageData(noise,0,0)
+    }
     ctx.shadowBlur=0
     ctx.fillStyle='rgba(0,0,0,.17)'
     for(let y=0;y<768;y+=4) ctx.fillRect(0,y,1024,1)
@@ -59,6 +69,9 @@ export function television(w:Workshop) {
     [3.8,2.87,.49,-1.45],[3.68,2.75,.51,-1.315]
   ],false)
   const crt=receiver(w,plane)
+  const back=rounded(brass,[-.57,.888,-1.46],[.57,.155,.071],.03)
+  const legend=label('RETURN',[-.57,.888,-1.498],.5,.124,'#ffca78','#211c1b')
+  back.metadata=legend.metadata='Escape'
   for(const s of [-1,1]) {
     for(const z of [-.66,.66]) rounded(black,[s*2.14,.46,z],[.54,.12,.42],.04)
     for(let i=0;i<12;i++) box(black,[s*2.801,3.05,.085*i-.25],[.012,1,.04])
@@ -99,13 +112,17 @@ export function television(w:Workshop) {
       ridge.parent=hub
     }
     box(black,[0,.14,-.267],[.042,.165,.015]).parent=hub
-    if(name==='CHANNEL') {
-      for(const mesh of [...parts,...hub.getChildMeshes()]) mesh.metadata='ArrowRight'
-    }
+    for(const mesh of parts) mesh.setParent(hub)
+    for(const mesh of hub.getChildMeshes()) mesh.metadata=name==='CHANNEL'?'channel':'volume'
     return hub
   }
   const knob=dial(3.41,'CHANNEL')
-  dial(2.54,'VOLUME').rotation.z=.8
+  for(let i=0;i<4;i++) {
+    const a=i*Math.PI/2+Math.PI/4
+    label(String(i+1),[x+.39*Math.sin(a),3.41+.39*Math.cos(a),-1.336],.126,.123,'#382c25','#ffe1a4').metadata='channel'
+  }
+  const volume=dial(2.54,'VOLUME')
+  volume.rotation.z=.8
   const lamp=w.finish('pilot','#ff6314')
   rod(brass,[x-.31,2,-1.33],[x-.31,2,-1.39],.175)
   const lens=rod(lamp,[x-.31,2,-1.39],[x-.31,2,-1.425],.14,.11)
@@ -117,5 +134,5 @@ export function television(w:Workshop) {
   }
   rounded(black,[x,1.34,-1.35],[.83,.89,.06],.07)
   for(let i=0;i<11;i++) rounded(brass,[x,.98+i*.072,-1.39],[.775,.033,.043],.014)
-  return {...crt,root,knob,lamp,lens}
+  return {...crt,root,knob,volume,lamp,lens}
 }

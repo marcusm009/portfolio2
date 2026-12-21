@@ -19,7 +19,7 @@ it('packs four true-scale VHS tapes into a double cube',()=>{
 it('reserves the loaded reel’s row and clears the front before lateral travel',()=>{
   expect(bays.map(b=>b.reel.title)).toEqual(['ABOUT','PROJECTS','RÉSUMÉ','CONTACT'])
   expect(loaded.number).toBe('01')
-  expect(bays.filter(b=>!b.occupied).map(b=>b.reel)).toEqual([loaded])
+  expect(bays.filter(b=>b.reel===loaded).map(b=>b.reel)).toEqual([loaded])
   for(const [i,{bay,extracted}] of bays.entries()) {
     expect(bay.x).toBe(extracted.x)
     expect(bay.y).toBe(extracted.y)

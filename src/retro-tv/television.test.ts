@@ -1,3 +1,4 @@
+import { Transport,connectTransport } from './transport'
 import { vcr,seated } from './vcr'
 import { completeReel,cassette,bays } from './tapes'
 import { expect,it,vi } from 'vitest'
@@ -8,7 +9,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { workshop } from './workshop'
 import { television } from './television'
 import { dispatch } from './dispatch'
-import { arrange,bounds,deck,overview,home,portrait,screen,sleeve } from './state'
+import { arrange,bounds,deck,overview,home,portrait,focusShot,screen,sleeve } from './state'
 
 it('exposes the translated screen and both tuning directions through the cabinet',()=>{
   const engine=new NullEngine()
@@ -27,10 +28,11 @@ it('exposes the translated screen and both tuning directions through the cabinet
     const shop=workshop(scene)
     const tv=television(shop)
     const room=dispatch(shop)
-    const player=vcr(shop,room.base)
-    const copies=completeReel(shop,room.pad,player,seated)
+    const machine=vcr(shop,room.base)
+    const player=machine.root
+    const set=completeReel(shop,room.pad,player,seated)
+    const {copies,shell}=set
     expect(copies[0].parent).toBe(player)
-    const shell=copies[1].parent as typeof player
     const outer=shell.getHierarchyBoundingVectors()
     const extent=outer.max.subtract(outer.min)
     expect(extent.x).toBeCloseTo(sleeve.width,5)
@@ -56,21 +58,27 @@ it('exposes the translated screen and both tuning directions through the cabinet
     expect(tv.lens.getAbsolutePosition().x).toBeCloseTo(.73)
     expect(tv.lens.getAbsolutePosition().y).toBeCloseTo(2+deck.height)
     expect(face?.rotation.length()).toBe(0)
-    expect(hit(2.04,3.41)?.metadata).toBe('ArrowRight')
+    expect(hit(2.04,3.41)?.metadata).toBe('channel')
     expect(hit(2.03,2)?.metadata).toBe('ArrowLeft')
     expect(hit(2.33,2)?.metadata).toBe('ArrowRight')
 
-    for(const aspect of [1440/900,390/844,320/568]) {
+    for(const aspect of [1440/900,390/844,390/664,320/568]) {
       const narrow=portrait(aspect)
       arrange(room.base,room.pad,narrow)
       for(const mesh of scene.meshes) mesh.computeWorldMatrix(true)
       const frame=bounds(tv.root,tv.face,room.base,room.pad,narrow)
+      const close=focusShot(frame.glass,aspect)
+      const eyeClose=close.target.subtract(new Vector3(0,0,close.radius))
+      const key=tv.root.getChildMeshes().find(m=>m.name==='RETURN')!
+      const ray=key.getAbsolutePosition().subtract(eyeClose)
+      expect(Math.abs(ray.y)+.062).toBeLessThan(ray.z*Math.tan(close.fov/2))
+      expect(scene.pickWithRay(new Ray(eyeClose,ray.normalize()))?.pickedMesh?.metadata).toBe('Escape')
       for(const yaw of [-.53,home.yaw,.53]) for(const elevation of [.055,home.tilt,.44]) {
         const {target,radius,yaw:heading,tilt}=overview(frame.wide,aspect,yaw,elevation)
         const eye=target.add(new Vector3(Math.sin(heading)*Math.cos(tilt),Math.sin(tilt),-Math.cos(heading)*Math.cos(tilt)).scale(radius))
         const pick=(point:Vector3)=>scene.pickWithRay(new Ray(eye,point.subtract(eye).normalize()))?.pickedMesh
         expect(pick(tv.face.getAbsolutePosition())).toBe(tv.face)
-        expect(pick(tv.knob.getAbsolutePosition())?.metadata).toBe('ArrowRight')
+        expect(pick(tv.knob.getAbsolutePosition())?.metadata).toBe('channel')
         if(yaw===home.yaw && elevation===home.tilt) {
           for(const [i,copy] of copies.entries()) {
             if(!i) continue
@@ -96,6 +104,63 @@ it('exposes the translated screen and both tuning directions through the cabinet
         }
       }
     }
+
+    const broadcast=vi.spyOn(tv,'broadcast')
+    const originals=[...copies]
+    for(const narrow of [true,false]) {
+      arrange(room.base,room.pad,narrow)
+      const inverse=shell.computeWorldMatrix(true).clone().invert()
+      const deckInverse=player.computeWorldMatrix(true).clone().invert()
+      const t=new Transport()
+      const sync=connectTransport(t,machine,set,tv)
+      sync()
+      for(const key of ['3','4','2','1']) {
+        t.request(key)
+        for(let ms=0;ms<1200;ms+=5) {
+          t.advance(5)
+          sync()
+          if(ms===0) expect(broadcast).toHaveBeenLastCalledWith('static')
+          if(ms===600) expect(broadcast).toHaveBeenLastCalledWith('blank')
+          const moving=copies[t.carriage]
+          const world=moving.computeWorldMatrix(true)
+          const inCase=world.multiply(inverse)
+          const inDeck=world.multiply(deckInverse)
+          for(const x of [-1,1]) for(const z of [-1,1]) {
+            const corner=new Vector3(x*cassette.width/2,0,z*cassette.depth/2)
+            const c=Vector3.TransformCoordinates(corner,inCase)
+            if(Math.abs(c.x)<=sleeve.width/2 && c.z>=-sleeve.depth/2 && c.z<=sleeve.depth/2) {
+              expect(Math.abs(c.x)).toBeLessThan(cassette.width/2+.001)
+              expect(c.y).toBeCloseTo(bays[t.carriage].bay.y,5)
+            }
+            const d=Vector3.TransformCoordinates(corner,inDeck)
+            if(d.z>=-deck.depth/2 && Math.abs(d.x)<deck.width/2) {
+              expect(Math.abs(d.x-seated.x)).toBeLessThan(cassette.width/2+.001)
+              expect(d.y).toBeCloseTo(seated.y,5)
+            }
+          }
+          expect(copies.every((copy,i)=>copy===originals[i] && (i===t.carriage || copy.parent===shell))).toBe(true)
+        }
+        expect(broadcast).toHaveBeenLastCalledWith(Number(key)-1)
+        expect(tv.knob.rotation.z).toBeCloseTo(-(Number(key)-.5)*Math.PI/2)
+        const titles=player.getChildMeshes().filter(m=>m.parent===player && m.name.includes(' · ') && m.isEnabled())
+        expect(titles.map(m=>m.name)).toEqual(['0'+key+' · '+bays[Number(key)-1].reel.title])
+        expect(machine.flap.rotation.x).toBeCloseTo(0)
+        expect(copies.filter(c=>c.parent===player).length).toBe(1)
+        expect(copies[Number(key)-1].parent===player).toBe(true)
+        expect(copies[Number(key)-1].position.equals(seated)).toBe(true)
+      }
+    }
+    const t=new Transport()
+    const sync=connectTransport(t,machine,set,tv)
+    t.request('2')
+    t.advance(880)
+    sync()
+    t.request('4',true)
+    sync()
+    expect(copies.map(copy=>copy.parent===player)).toEqual([false,false,false,true])
+    expect(machine.flap.rotation.x).toBeCloseTo(0)
+    expect(tv.knob.rotation.z).toBeCloseTo(-7*Math.PI/4)
+    expect(broadcast).toHaveBeenLastCalledWith(3)
   } finally {
     engine.dispose()
   }

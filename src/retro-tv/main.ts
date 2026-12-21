@@ -1,3 +1,4 @@
+import { Gesture,Transport,connectTransport,type Action } from './transport'
 import { vcr,seated } from './vcr'
 import { completeReel } from './tapes'
 import { Engine } from '@babylonjs/core/Engines/engine'
@@ -13,7 +14,7 @@ import '@babylonjs/core/Culling/ray'
 import { workshop,color } from './workshop'
 import { television } from './television'
 import { dispatch } from './dispatch'
-import { arrange,bounds,clamp,deck,fov,focusShot,home,overview,portrait,tune } from './state'
+import { arrange,bounds,clamp,deck,fov,focusShot,home,overview,portrait } from './state'
 
 const canvas=document.querySelector('canvas')!
 const engine=new Engine(canvas,true,{limitDeviceRatio:2},true)
@@ -42,7 +43,8 @@ shadows.usePercentageCloserFiltering=true
 shadows.bias=.0004
 shadows.normalBias=.014
 const room=dispatch(shop)
-completeReel(shop,room.pad,vcr(shop,room.base),seated)
+const player=vcr(shop,room.base)
+const set=completeReel(shop,room.pad,player.root,seated)
 tv.root.parent=room.base
 tv.root.position.y=deck.height
 for(const group of [room.base,room.pad,room.task]) {
@@ -57,6 +59,8 @@ const pilot=new PointLight('pilot glow',new Vector3(0,.14,0),scene)
 pilot.parent=tv.lens
 pilot.diffuse=color('#ff710e')
 pilot.range=.52
+pilot.intensity=.48
+tv.lamp.emissiveColor.set(1,.36,.04)
 
 function layout(narrow:boolean) {
   arrange(room.base,room.pad,narrow)
@@ -65,20 +69,20 @@ function layout(narrow:boolean) {
 let narrow=portrait(engine.getAspectRatio(camera))
 let frame=layout(narrow)
 let yaw=home.yaw,tilt=home.tilt,focus=false
-let channel=0,pulse=0
-function command(key:string) {
-  if(['Enter',' ','f','F','focus'].includes(key)) focus=key==='focus'?!focus:true
-  else if(key==='Escape') {
-    focus=false
-    yaw=home.yaw
-    tilt=home.tilt
-  } else {
-    const next=tune(channel,key)
-    if(next===channel) return
-    channel=next
-    tv.broadcast(channel)
-    pulse=1
-  }
+const transport=new Transport()
+const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
+let desiredFocus=false,resetHome=false
+const sync=connectTransport(transport,player,set,tv)
+let turn=0,press=0
+function command(action:Action|string) {
+  if(action==='focus') desiredFocus=!desiredFocus
+  else if(action==='Enter' || action===' ' || action==='f' || action==='F') desiredFocus=true
+  else if(action==='Escape') {
+    desiredFocus=false
+    resetHome=true
+  } else if(action==='volume') turn=1
+  else if(action==='send') press=1
+  else transport.request(action,motion.matches)
 }
 window.addEventListener('keydown',event=>{
   if(event.altKey || event.metaKey || event.ctrlKey) return
@@ -86,44 +90,59 @@ window.addEventListener('keydown',event=>{
   command(event.key)
 })
 
-let pointer:{id:number,x:number,y:number,yaw:number,tilt:number,drag:boolean}|undefined
+function pick(e:PointerEvent):Action|undefined {
+  const rect=canvas.getBoundingClientRect()
+  const x=e.clientX-rect.left,y=e.clientY-rect.top
+  const action:Action|undefined=scene.pick(x,y).pickedMesh?.metadata
+  if(action) return action
+  if(narrow && e.pointerType==='touch') {
+    const viewport=camera.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight)
+    const dial=Vector3.Project(tv.knob.getAbsolutePosition(),Matrix.IdentityReadOnly,scene.getTransformMatrix(),viewport)
+    if(Math.hypot(x-dial.x,y-dial.y)<=22) return 'channel'
+  }
+}
+
+let pointer:{id:number,gesture:Gesture,yaw:number,tilt:number}|undefined
 canvas.onpointerdown=e=>{
   if(pointer || e.button!==0) return
   canvas.setPointerCapture(e.pointerId)
-  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,tilt,drag:false}
+  pointer={id:e.pointerId,gesture:new Gesture(e.clientX,e.clientY,pick(e)),yaw,tilt}
 }
 canvas.onpointermove=e=>{
-  if(!pointer || pointer.id!==e.pointerId) return
-  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
-  if(Math.hypot(dx,dy)>6) pointer.drag=true
-  if(pointer.drag && !focus) {
+  if(pointer?.id!==e.pointerId) return
+  const {gesture}=pointer
+  const {dx,dy}=gesture.move(e.clientX,e.clientY)
+  if(gesture.dragged && !gesture.action && !focus) {
     yaw=clamp(pointer.yaw-dx*.004,-.53,.53)
     tilt=clamp(pointer.tilt+dy*.004,.055,.44)
   }
 }
-canvas.onlostpointercapture=()=>{pointer=undefined}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(pointer?.id===e.pointerId) pointer=undefined
+}
 canvas.onpointerup=e=>{
   if(pointer?.id!==e.pointerId) return
-  if(!pointer.drag) {
-    const rect=canvas.getBoundingClientRect()
-    const x=e.clientX-rect.left,y=e.clientY-rect.top
-    const metadata=scene.pick(x,y).pickedMesh?.metadata
-    let action=typeof metadata==='string'?metadata:undefined
-    // Preserve direct hits and give the dial a 44 CSS pixel touch diameter.
-    if(!action && narrow && e.pointerType==='touch') {
-      const viewport=camera.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight)
-      const dial=Vector3.Project(tv.knob.getAbsolutePosition(),Matrix.IdentityReadOnly,scene.getTransformMatrix(),viewport)
-      if(Math.hypot(x-dial.x,y-dial.y)<=22) action='ArrowRight'
-    }
-    command(action ?? 'Escape')
-  }
+  const action=pointer.gesture.release(e.clientX,e.clientY)
   pointer=undefined
+  if(action) command(action)
 }
 
 let angle=yaw,elevation=tilt,zoom=0
 function render() {
-  const dt=Math.min(.05,engine.getDeltaTime()/1000)
-  const ease=1-Math.exp(-dt*9)
+  const dt=engine.getDeltaTime()/1000
+  const reduced=motion.matches
+  if(reduced) transport.snap()
+  else transport.advance(dt*1000)
+  const busy=transport.pending!==null
+  if(!busy) {
+    focus=desiredFocus
+    if(resetHome) {
+      yaw=home.yaw
+      tilt=home.tilt
+      resetHome=false
+    }
+  }
+  const ease=reduced?1:1-Math.exp(-dt*9)
   angle+=(yaw-angle)*ease
   elevation+=(tilt-elevation)*ease
   zoom+=(Number(focus)-zoom)*ease
@@ -144,12 +163,11 @@ function render() {
   camera.position.scaleInPlace(radius).addInPlace(target)
   camera.setTarget(target)
 
-  const delta=-channel*Math.PI/2-tv.knob.rotation.z
-  tv.knob.rotation.z+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*16))
-  pulse*=Math.exp(-dt*7)
-  tv.lamp.emissiveColor.set(1,.36+pulse*.6,.04+pulse*.35)
-  pilot.intensity=.48+pulse*2
-  tv.phosphor.level=1+pulse*.3
+  sync()
+  turn=reduced?0:Math.max(0,turn-dt*3)
+  press=reduced?0:Math.max(0,press-dt*4)
+  tv.volume.rotation.z=.8-.22*Math.sin(turn*Math.PI)
+  player.press(Math.sin(press*Math.PI))
   scene.render()
 }
 const viewport=window.visualViewport

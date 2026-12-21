@@ -1,8 +1,8 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { deck,deckFloor } from './state'
-import { cassette,loaded } from './tapes'
+import { deck,deckFloor,reels } from './state'
+import { cassette } from './tapes'
 import { color,type Workshop } from './workshop'
 
 const front=-deck.depth/2
@@ -19,7 +19,6 @@ export function vcr(w:Workshop,base:TransformNode) {
   const metal=w.surface('brushed champagne','#b8a48d','brush')
   const smoke=w.finish('smoked acrylic','#10181b',.55)
   const amber=w.finish('play lamp','#ffa02a')
-  amber.emissiveColor=color('#ff981e')
   const cream='#ffedcc',ink='#231f1d'
   for(const side of [-1,1]) {
     for(const z of [-1.17,1.17])
@@ -45,9 +44,20 @@ export function vcr(w:Workshop,base:TransformNode) {
   flap.box(w.steel,[0,-.32,-.02],[2.08,.012,.004])
   flap.label('V H S',[0,-.17,-.021],.55,.15,ink,cream)
   rounded(smoke,[1.23,.745,front-.016],[2.15,.36,.032],.035)
-  const display=label(loaded.number+' · '+loaded.title,[1.23,.745,front-.034],1.68,.296,'#10181b',loaded.stripe)
-  const glass=display.material as StandardMaterial
-  glass.emissiveColor=color('#ffdfaa')
+  const strips=reels.map(({number,title,stripe},i)=>{
+    const strip=label(number+' · '+title,[1.23,.745,front-.034],1.68,.296,'#10181b',stripe)
+    const glass=strip.material as StandardMaterial
+    glass.emissiveColor=color('#ffdfaa')
+    strip.setEnabled(i===0)
+    return strip
+  })
+  function indicate(index:number) {
+    strips.forEach((strip,i)=>strip.setEnabled(i===index))
+    const light=color(reels[index].stripe)
+    amber.emissiveColor=light
+    amber.diffuseColor=light
+  }
+  indicate(0)
   box(amber,[.31,.745,front-.035],[.045,.21,.005])
 
   for(const [i,key] of ['REW','PLAY','FWD','STOP','PAUSE'].entries()) {
@@ -59,9 +69,17 @@ export function vcr(w:Workshop,base:TransformNode) {
   }
   for(let i=0;i<9;i++) box(w.black,[.32+i*.064,.28,front-.002],[.023,.158,.005])
   rounded(w.black,[1.69,.28,front-.019],[1.32,.288,.04],.036)
-  rounded(w.red,[1.69,.28,front-.052],[1.12,.215,.04],.024)
-  label('EJECT / SEND',[1.69,.28,front-.074],1.05,.153,'#b62f1d',cream).metadata={eject:true}
+  const send=rounded(w.red,[1.69,.28,front-.052],[1.12,.215,.04],.024)
+  const legend=label('EJECT / SEND',[1.69,.28,front-.074],1.05,.153,'#b62f1d',cream)
+  send.metadata=legend.metadata='send'
   for(const side of [-1,1])
     rounded(w.steel,[1.69+side*.61,.28,front-.055],[.075,.283,.11],.022)
-  return root
+  // A fixed latch limits the key to a short spring travel.
+  rounded(w.steel,[2.382,.28,front-.031],[.118,.195,.066],.016)
+  label('LOCK',[2.382,.28,front-.066],.11,.061,'#dedbd0',ink)
+  function press(depth:number) {
+    send.position.z=front-.052+.016*depth
+    legend.position.z=send.position.z-.022
+  }
+  return {root,flap:flap.root,indicate,press}
 }
