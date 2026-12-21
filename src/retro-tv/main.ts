@@ -17,7 +17,7 @@ import { television } from './television'
 import { dispatch } from './dispatch'
 import { reels,bayPitch,caseShot,controlTargets,quality,arrange,bounds,clamp,deck,fov,focusShot,home,overview,portrait } from './state'
 
-import { liveResume } from './readerState'
+import { resumeMode } from './readerState'
 
 const canvas=document.querySelector('canvas')!
 function profile() {
@@ -92,7 +92,7 @@ function loadReader() {
   if(loading || typeof document==='undefined' || !canvas.isConnected) return
   loading=true
   import('./reader').then(({createReader})=>{
-    if(!scene.isDisposed) reader=createReader(canvas,tv.face)
+    if(!scene.isDisposed) reader=createReader(canvas,tv.face,()=>command('Escape'))
   }).catch(error=>console.error('Unable to load résumé',error))
 }
 let turn=0,press=0
@@ -137,7 +137,6 @@ window.addEventListener('keydown',event=>{
 function pick(e:PointerEvent):Action|undefined {
   const rect=canvas.getBoundingClientRect()
   const x=e.clientX-rect.left,y=e.clientY-rect.top
-  if(reader?.visible) return 'Escape'
   const mesh=scene.pick(x,y).pickedMesh
   const action:Action|undefined=mesh?.metadata
   if(e.pointerType!=='mouse') {
@@ -181,7 +180,7 @@ canvas.onpointermove=e=>{
   if(pointer?.id!==e.pointerId) return
   const {gesture}=pointer
   const {dx,dy}=gesture.move(e.clientX,e.clientY)
-  if(gesture.dragged && !gesture.action && !focus && !caseView) {
+  if(gesture.dragged && (!gesture.action || gesture.action==='focus') && !focus && !caseView) {
     yaw=clamp(pointer.yaw-dx*.004,-.53,.53)
     tilt=clamp(pointer.tilt+dy*.004,.055,.44)
   }
@@ -225,7 +224,6 @@ function render() {
       resetHome=false
     }
   }
-  if(!liveResume(focus,true,transport)) reader?.hide()
   const ease=reduced?1:1-Math.exp(-dt*9)
   angle+=(yaw-angle)*ease
   elevation+=(tilt-elevation)*ease
@@ -249,8 +247,10 @@ function render() {
   camera.position.scaleInPlace(radius).addInPlace(target)
   camera.setTarget(target)
 
-  if(liveResume(focus,zoom===1 && caseZoom===0,transport)) {
-    if(reader) reader.show(frame.glass)
+  const mode=resumeMode(focus,zoom===1 && caseZoom===0,transport)
+  if(mode==='hidden') reader?.hide()
+  else {
+    if(reader) reader.show(mode==='interactive',close)
     else loadReader()
   }
   sync(reader?.rotation)

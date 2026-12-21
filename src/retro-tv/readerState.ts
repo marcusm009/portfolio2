@@ -1,8 +1,9 @@
 import { clamp } from './state'
 import type { Transport } from './transport'
 
-export function liveResume(focused:boolean,settled:boolean,{active,pending}:Pick<Transport,'active'|'pending'>) {
-  return focused && settled && active===2 && pending===null
+export function resumeMode(focused:boolean,settled:boolean,{active,pending}:Pick<Transport,'active'|'pending'>) {
+  if(active!==2 || pending!==null) return 'hidden'
+  return focused && settled ? 'interactive' : 'display'
 }
 
 export function scrollAngle(top:number,height:number,visible:number) {

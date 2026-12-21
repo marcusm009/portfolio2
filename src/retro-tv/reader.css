@@ -1,23 +1,23 @@
 .crt-panel {
-  position: fixed;
-  z-index: 2;
+  position: relative;
+  pointer-events: none;
   border-radius: 14% / 19%;
   overflow: hidden;
   background: #091b20;
   color: #ffedcf;
   font: clamp(16px, 2.15vh, 21px)/1.55 system-ui, sans-serif;
 }
+.crt-panel:not([inert]) { pointer-events: auto; }
 .crt-panel article {
   position: absolute;
-  inset: 6% 6%;
+  inset: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  pointer-events: auto;
   user-select: text;
   -webkit-user-select: text;
   overflow-wrap: anywhere;
-  padding: 3px 10px;
+  padding: 5% 8%;
   scrollbar-width: thin;
   scrollbar-color: #78cbb9 #193638;
 }
@@ -26,7 +26,7 @@
 .crt-panel.more::after {
   content: "";
   position: absolute;
-  inset: auto calc(6% + 10px) 6% 6%;
+  inset: auto 10px 0 0;
   height: 24px;
   background: linear-gradient(transparent,#091b20);
   pointer-events: none;
@@ -39,5 +39,5 @@
 .crt-panel a { color: #87ead6; text-underline-offset: .15em; }
 @media (max-width: 480px), (max-height: 480px) {
   .crt-panel { font-size: 15px; line-height: 1.4; }
-  .crt-panel article { padding-inline: 4px; }
+  .crt-panel article { padding-inline: 7%; }
 }

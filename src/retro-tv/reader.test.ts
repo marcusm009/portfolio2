@@ -1,16 +1,16 @@
 import { expect,it } from 'vitest'
 import fragment from '../../content/resume.html?raw'
-import { liveResume,resumeContent,scrollAngle } from './readerState'
+import { resumeMode,resumeContent,scrollAngle } from './readerState'
 
-it('only shows a seated résumé after focus settles',()=>{
+it('keeps the seated résumé visible through orbit and focus transitions',()=>{
   const seated={active:2,pending:null}
-  expect(liveResume(true,true,seated)).toBe(true)
-  expect(liveResume(false,true,seated)).toBe(false)
-  expect(liveResume(true,false,seated)).toBe(false)
+  expect(resumeMode(true,true,seated)).toBe('interactive')
+  expect(resumeMode(false,true,seated)).toBe('display')
+  expect(resumeMode(true,false,seated)).toBe('display')
   for(const active of [0,1,3]) {
-    expect(liveResume(true,true,{active,pending:null})).toBe(false)
-    expect(liveResume(true,true,{active,pending:2})).toBe(false)
-    expect(liveResume(true,true,{...seated,pending:active})).toBe(false)
+    expect(resumeMode(true,true,{active,pending:null})).toBe('hidden')
+    expect(resumeMode(true,true,{active,pending:2})).toBe('hidden')
+    expect(resumeMode(true,true,{...seated,pending:active})).toBe('hidden')
   }
 })
 
