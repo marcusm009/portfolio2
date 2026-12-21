@@ -17,11 +17,13 @@ import { television } from './television'
 import { dispatch } from './dispatch'
 import { reels,bayPitch,caseShot,controlTargets,quality,arrange,bounds,clamp,deck,fov,focusShot,home,overview,portrait } from './state'
 
+import { liveResume } from './readerState'
+
 const canvas=document.querySelector('canvas')!
 function profile() {
   return quality(canvas.clientWidth,navigator.maxTouchPoints>0,window.devicePixelRatio)
 }
-const engine=new Engine(canvas,true)
+const engine=new Engine(canvas,true,{alpha:true})
 engine.setHardwareScalingLevel(profile().scale)
 const scene=new Scene(engine)
 scene.skipPointerMovePicking=true
@@ -84,6 +86,15 @@ const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
 let desiredFocus=false,resetHome=false,caseView=false,desiredCase=false
 const glow=new Afterglow()
 const sync=connectTransport(transport,player,set,tv)
+let reader:ReturnType<typeof import('./reader').createReader>|undefined
+let loading=false
+function loadReader() {
+  if(loading || typeof document==='undefined' || !canvas.isConnected) return
+  loading=true
+  import('./reader').then(({createReader})=>{
+    if(!scene.isDisposed) reader=createReader(canvas,tv.face,()=>command('focus'))
+  }).catch(error=>console.error('Unable to load résumé',error))
+}
 let turn=0,press=0
 function command(action:Action|string) {
   if(action==='case') {
@@ -116,6 +127,8 @@ function highlight(key='') {
 window.addEventListener('blur',()=>highlight())
 window.addEventListener('keydown',event=>{
   if(event.altKey || event.metaKey || event.ctrlKey) return
+  if(event.target instanceof Element && event.target.closest('.crt-panel') &&
+    event.key!=='Escape' && !/^[1-4]$/.test(event.key)) return
   if([' ','ArrowLeft','ArrowRight'].includes(event.key)) event.preventDefault()
   highlight(event.key)
   command(event.key)
@@ -152,13 +165,14 @@ function pick(e:PointerEvent):Action|undefined {
       if(target) return target.action
     }
   }
-  return action
+  return action??(focus?'Escape':undefined)
 }
 
 let pointer:{id:number,gesture:Gesture,yaw:number,tilt:number}|undefined
 canvas.onpointerdown=e=>{
   if(pointer || e.button!==0) return
   highlight()
+  canvas.focus({preventScroll:true})
   canvas.setPointerCapture(e.pointerId)
   pointer={id:e.pointerId,gesture:new Gesture(e.clientX,e.clientY,pick(e)),yaw,tilt}
 }
@@ -181,9 +195,21 @@ canvas.onpointerup=e=>{
   if(action) command(action)
 }
 
+function releasePointer() {
+  if(pointer && canvas.hasPointerCapture(pointer.id)) canvas.releasePointerCapture(pointer.id)
+  pointer=undefined
+}
+window.addEventListener('blur',releasePointer)
+scene.onDisposeObservable.addOnce(()=>{
+  releasePointer()
+  window.removeEventListener('blur',releasePointer)
+})
+
 let angle=yaw,elevation=tilt,zoom=0,caseZoom=0
 let casePose=caseShot(set.shell,canvas.clientWidth,canvas.clientHeight)
+let pixelRatio=window.devicePixelRatio
 function render() {
+  if(pixelRatio!==window.devicePixelRatio) resize()
   const dt=engine.getDeltaTime()/1000
   const reduced=motion.matches
   if(reduced) transport.snap()
@@ -198,11 +224,16 @@ function render() {
       resetHome=false
     }
   }
+  if(!liveResume(focus,true,transport)) reader?.hide()
   const ease=reduced?1:1-Math.exp(-dt*9)
   angle+=(yaw-angle)*ease
   elevation+=(tilt-elevation)*ease
   zoom+=(Number(focus)-zoom)*ease
   caseZoom+=(Number(caseView)-caseZoom)*ease
+  if(focus && zoom>.999 && caseZoom<.001) {
+    zoom=1
+    caseZoom=0
+  }
   const aspect=engine.getAspectRatio(camera)
   const wide=overview(frame.wide,aspect,angle,elevation)
   const close=focusShot(frame.glass,aspect)
@@ -217,6 +248,10 @@ function render() {
   camera.position.scaleInPlace(radius).addInPlace(target)
   camera.setTarget(target)
 
+  if(liveResume(focus,zoom===1 && caseZoom===0,transport)) {
+    if(reader) reader.show(frame.glass)
+    else loadReader()
+  }
   sync()
   const light=glow.update(busy,dt,reduced)
   pilot.intensity=.48*light.lamp
@@ -225,12 +260,15 @@ function render() {
   tv.phosphor.level=light.phosphor
   turn=reduced?0:Math.max(0,turn-dt*3)
   press=reduced?0:Math.max(0,press-dt*4)
-  tv.volume.rotation.z=.8-.22*Math.sin(turn*Math.PI)
+  if(reader?.rotation!==undefined) turn=0
+  tv.volume.rotation.z=reader?.rotation??(.8-.22*Math.sin(turn*Math.PI))
   player.press(Math.sin(press*Math.PI))
   scene.render()
 }
 const viewport=window.visualViewport
 function resize() {
+  pixelRatio=window.devicePixelRatio
+  reader?.invalidate()
   if(viewport && viewport.width>0 && viewport.height>0) {
     canvas.style.width=viewport.width+'px'
     canvas.style.height=viewport.height+'px'

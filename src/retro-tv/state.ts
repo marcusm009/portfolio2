@@ -70,7 +70,13 @@ export function overview(points:Vector3[],aspect:number,yaw:number,elevation:num
 }
 
 export function focusShot(glass:Vector3[],aspect:number) {
-  if(!portrait(aspect)) return {...framing(glass,aspect),fov}
+  if(!portrait(aspect)) {
+    // Include the right panel and allow for the dials projecting toward the eye.
+    const target=Vector3.Center(glass[0],glass[glass.length-1])
+    target.x+=.55
+    const radius=Math.max(1.65,2.76/aspect)/Math.tan(fov/2)
+    return {target,radius,fov}
+  }
   // Move alongside the case so it clears the right edge of the frustum.
   const target=Vector3.Center(glass[0],glass[glass.length-1])
   const radius=3.2

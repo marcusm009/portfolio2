@@ -51,10 +51,12 @@ for(const aspect of [1440/900,390/844,390/664,375/600,320/568]) {
           expect(Math.max(Math.abs(p.x),Math.abs(p.y))).toBeLessThan(.94)
         }
       } else {
-        expect(shot.target.x).toBeCloseTo(screen.x-1)
+        const halfWidth=(shot.radius-.28)*Math.tan(shot.fov/2)*aspect
+        expect(shot.target.x+halfWidth).toBeGreaterThan(2.56-1)
+        expect(shot.target.x-halfWidth).toBeLessThan(screen.x-1-2.045)
         expect(shot.target.y).toBeCloseTo(screen.y+deck.height)
         expect(shot.target.z).toBeCloseTo(screen.z)
-        expect(Math.max(screen.height/height,screen.width/(height*aspect))).toBeCloseTo(.9)
+        expect(height).toBeGreaterThanOrEqual(3.29)
       }
       const front=pad.position.z-Math.abs(Math.sin(pad.rotation.y))*sleeve.width/2-Math.cos(pad.rotation.y)*sleeve.depth/2
       expect(front-benchFront).toBeGreaterThan(sleeve.depth)
