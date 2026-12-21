@@ -1,3 +1,6 @@
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import { Matrix } from '@babylonjs/core/Maths/math.vector'
+import { caseShot,controlTargets,fov } from './state'
 import { Transport,connectTransport } from './transport'
 import { vcr,seated } from './vcr'
 import { completeReel,cassette,bays } from './tapes'
@@ -32,6 +35,13 @@ it('exposes the translated screen and both tuning directions through the cabinet
     const player=machine.root
     const set=completeReel(shop,room.pad,player,seated)
     const {copies,shell}=set
+    expect(shop.walnut).toBeInstanceOf(PBRMaterial)
+    expect(shop.walnut.metallicTexture).toBeTruthy()
+    expect(shop.steel.albedoTexture).toBe(shop.brass.albedoTexture)
+    expect(shop.casters.some(mesh=>mesh.material===shop.walnut)).toBe(true)
+    expect(shop.casters.includes(tv.face)).toBe(false)
+    expect(shop.casters.filter(mesh=>mesh.material?.name==='molded graphite')).toHaveLength(4)
+    expect(new Set(shop.casters).size).toBe(shop.casters.length)
     expect(copies[0].parent).toBe(player)
     const outer=shell.getHierarchyBoundingVectors()
     const extent=outer.max.subtract(outer.min)
@@ -105,6 +115,36 @@ it('exposes the translated screen and both tuning directions through the cabinet
       }
     }
 
+    for(const [width,height] of [[390,664],[320,568]]) {
+      const shot=caseShot(shell,width,height)
+      const eye=shot.target.add(new Vector3(Math.sin(shot.yaw),0,-Math.cos(shot.yaw)).scale(shot.radius))
+      const lens=Matrix.PerspectiveFovLH(fov,width/height,.08,100)
+      function project(from:Vector3,target:Vector3) {
+        const view=Matrix.LookAtLH(from,target,Vector3.Up()).multiply(lens)
+        return (point:Vector3)=>{
+          const p=Vector3.TransformCoordinates(point,view)
+          return {x:(1+p.x)*width/2,y:(1-p.y)*height/2}
+        }
+      }
+      const near=project(eye,shot.target)
+      const rows=bays.map(({bay})=>Vector3.TransformCoordinates(bay.add(new Vector3(0,0,-cassette.depth/2)),shell.getWorldMatrix()))
+      for(let i=1;i<4;i++) {
+        expect(near(rows[i]).y-near(rows[i-1]).y).toBeGreaterThanOrEqual(44)
+        expect(scene.pickWithRay(new Ray(eye,rows[i].subtract(eye).normalize()))?.pickedMesh?.metadata?.tape).toBe(bays[i].reel.number)
+      }
+      const frame=bounds(tv.root,tv.face,room.base,room.pad,true)
+      const {target,yaw,tilt,radius}=overview(frame.wide,width/height,home.yaw,home.tilt)
+      const wide=project(target.add(new Vector3(Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt)).scale(radius)),target)
+      const points=[tv.knob,tv.volume,...tv.buttons,machine.send,tv.back].map(m=>wide(m.getAbsolutePosition()))
+      const targets=controlTargets(width,points[0],points[1],points[2],points[3],points[4],points[5])
+      targets.forEach(({x,y},i)=>{
+        expect(Math.min(x,width-x,y,height-y)).toBeGreaterThanOrEqual(22)
+        expect(Math.max(Math.abs(points[i].x-x),Math.abs(points[i].y-y))).toBeLessThan(22)
+        for(const other of targets.slice(i+1))
+          expect(Math.max(Math.abs(other.x-x),Math.abs(other.y-y))).toBeGreaterThanOrEqual(43.999)
+      })
+    }
+
     const broadcast=vi.spyOn(tv,'broadcast')
     const originals=[...copies]
     for(const narrow of [true,false]) {
@@ -155,8 +195,18 @@ it('exposes the translated screen and both tuning directions through the cabinet
     t.request('2')
     t.advance(880)
     sync()
+    const old=copies[1].computeWorldMatrix(true).getTranslation()
+    arrange(room.base,room.pad,true)
+    sync()
+    expect(copies[1].computeWorldMatrix(true).getTranslation().equals(old)).toBe(false)
+    expect(t).toMatchObject({active:0,pending:1,carriage:1,distance:320})
+    t.advance(320)
+    sync()
+    expect(copies[1].parent===player).toBe(true)
+    broadcast.mockClear()
     t.request('4',true)
     sync()
+    expect(broadcast).toHaveBeenCalledTimes(1)
     expect(copies.map(copy=>copy.parent===player)).toEqual([false,false,false,true])
     expect(machine.flap.rotation.x).toBeCloseTo(0)
     expect(tv.knob.rotation.z).toBeCloseTo(-7*Math.PI/4)

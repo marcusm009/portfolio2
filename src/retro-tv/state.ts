@@ -22,7 +22,9 @@ export function tune(current:number,key:string) {
 export const inch=.3
 export const deck={width:17*inch,height:3.5*inch,depth:10*inch}
 export const riser={width:deck.width+.48,height:deck.height+.4,depth:deck.depth+.24}
+export const bayPitch=inch+.006
 export const sleeve={width:8.5*inch,height:4.25*inch,depth:4.25*inch}
+export const spineZ=-sleeve.depth/2+.018
 export const deckFloor=.13, feltTop=.013
 export const benchFront=-5.1
 export const home={yaw:.18,tilt:.205}
@@ -95,4 +97,36 @@ export function framing(points:Vector3[],aspect:number,yaw=0,tilt=0,fill=.9,vert
   const target=right.scale((rightmost-left)/2).add(up.scale((top-bottom)/2)).add(forward.scale(depth))
   const radius=depth+Math.max((rightmost+left)/(2*horizontal),(top+bottom)/(2*vertical))
   return {target,radius}
+}
+
+export function quality(width:number,touch:boolean,dpr:number) {
+  const mobile=touch || width<768
+  return {scale:1/Math.min(dpr,mobile?1.5:2),shadow:mobile?1024:2048}
+}
+
+// Square up to the spine plane. Crop end padding before shrinking the row pitch.
+export function caseShot(shell:TransformNode,width:number,height:number) {
+  const matrix=shell.computeWorldMatrix(true)
+  const target=Vector3.TransformCoordinates(new Vector3(0,.015+inch/2+1.5*bayPitch,spineZ),matrix)
+  const pixels=Math.min(width/(sleeve.width+.16),height/1.6)
+  const radius=height/(2*Math.max(45/bayPitch,pixels)*Math.tan(fov/2))
+  return {target,radius,yaw:-Math.atan2(matrix.m[8],matrix.m[10]),tilt:0,fov}
+}
+
+type Point={x:number,y:number}
+export function controlTargets(width:number,channel:Point,volume:Point,minus:Point,plus:Point,send:Point,back:Point) {
+  const split=clamp((minus.x+plus.x)/2,44,width-44)
+  const x=clamp(volume.x,22,width-22)
+  // Share a boundary between adjacent small keys, leaving the dials above it.
+  const buttonY=(minus.y+plus.y)/2
+  const y=Math.min(volume.y,buttonY-23)
+  const row=Math.max(buttonY,y+44)
+  return [
+    {action:'channel',x,y:Math.min(channel.y,y-44)},
+    {action:'volume',x,y},
+    {action:'ArrowLeft',x:Math.min(minus.x,split-22),y:row},
+    {action:'ArrowRight',x:Math.max(plus.x,split+22),y:row},
+    {action:'send',x:clamp(send.x,22,width-22),y:Math.max(send.y,row+44)},
+    {action:'Escape',x:clamp(back.x,22,width-22),y:back.y},
+  ] as const
 }

@@ -3,7 +3,7 @@ import { Vector3,Matrix } from '@babylonjs/core/Maths/math.vector'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { arrange,bounds,deck,deckFloor,feltTop,home,overview,portrait,sleeve,benchFront,reels, tune, focusShot,screen,fov } from './state'
+import { quality,arrange,bounds,deck,deckFloor,feltTop,home,overview,portrait,sleeve,benchFront,reels, tune, focusShot,screen,fov } from './state'
 
 it('maps the four presets and wraps in either direction',()=>{
   expect(['1','2','3','4'].map(key=>reels[tune(2,key)].title)).toEqual(['ABOUT','PROJECTS','RÉSUMÉ','CONTACT'])
@@ -96,3 +96,10 @@ for(const aspect of [1440/900,390/844,390/664,375/600,320/568]) {
     }
   })
 }
+
+it('caps narrow and touch render costs across orientation changes',()=>{
+  expect(quality(390,false,3)).toEqual({scale:1/1.5,shadow:1024})
+  expect(quality(844,true,3)).toEqual(quality(390,true,3))
+  expect(quality(1440,false,3)).toEqual({scale:.5,shadow:2048})
+  expect(quality(1440,false,1).scale).toBe(1)
+})

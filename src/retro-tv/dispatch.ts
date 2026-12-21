@@ -4,7 +4,7 @@ import { color,type Workshop } from './workshop'
 export function dispatch(w:Workshop) {
   const {box,rounded,rod,brass,black,walnut}=w
   const iron=w.finish('painted iron','#234144',.22)
-  const oak=w.surface('worktop','#97603d','grain')
+  const oak=w.surface('cherry heartwood','#a65d40','grain')
   const cherry=w.surface('cherry','#79422f','grain')
   bedroom(w,cherry,oak)
 
@@ -13,25 +13,27 @@ export function dispatch(w:Workshop) {
   }
   box(cherry,[0,-1.75,benchFront+1.6],[13.9,2.9,3])
   rounded(oak,[0,-.34,benchFront+.1],[13.96,.1,.19],.04)
+  let pull:ReturnType<typeof rod>|undefined
   for(const x of [-4.58,0,4.58]) for(let row=0;row<3;row++) {
     const y=-.85-row*.92
     rounded(oak,[x,y,benchFront+.14],[4.5,.84,.16],.06)
     rounded(cherry,[x,y,benchFront+.055],[4.16,.58,.04],.04)
     for(const dx of [-1.35,1.35]) {
-      rod(brass,[x+dx,y,benchFront+.04],[x+dx,y,benchFront-.06],.09,.17)
+      if(pull) pull.createInstance("drawer pull").position.set(x+dx,y,benchFront-.01)
+      else pull=rod(brass,[x+dx,y,benchFront+.04],[x+dx,y,benchFront-.06],.09,.17)
     }
   }
 
   // Open walnut equipment riser.
   const base=w.group('deck station')
   const {width,height,depth}=riser
-  base.box(walnut,[0,.06,0],[width,.12,depth])
+  w.cast(base.box(walnut,[0,.06,0],[width,.12,depth]))
   base.box(black,[0,height/2,depth/2-.06],[width-.36,height-.28,.12])
   base.box(iron,[0,deckFloor-.005,0],[width-.36,.01,depth-.24])
-  base.rounded(walnut,[0,height-.08,0],[width,.16,depth],.055)
+  w.cast(base.rounded(walnut,[0,height-.08,0],[width,.16,depth],.055))
   base.box(brass,[0,height-.09,-depth/2],[width-.1,.018,.008])
   for(const sign of [-1,1]) {
-    base.rounded(walnut,[sign*(width/2-.09),(height-.16)/2,.04],[.18,height-.16,depth-.16],.035)
+    w.cast(base.rounded(walnut,[sign*(width/2-.09),(height-.16)/2,.04],[.18,height-.16,depth-.16],.035))
   }
 
   // A brass-bound felt inset extends just past the case.
@@ -42,18 +44,18 @@ export function dispatch(w:Workshop) {
   pad.box(felt,[0,feltTop-.006,0],[sleeve.width+.1,.012,sleeve.depth+.1])
 
   const task=w.group('bedside lamp')
-  const ceramic=w.finish('oxblood glaze','#843e32',.48)
-  const shade=w.surface('linen','#eab277','paper')
-  shade.emissiveColor=color('#955022')
+  const ceramic=w.pbr('oxblood glaze','#a04738',.24)
+  const shade=w.surface('linen','#eab277','weave')
+  shade.emissiveColor=color('#955022').toLinearSpace()
   const bulb=w.finish('opal glass','#fff2bc')
   bulb.emissiveColor=color('#ffc16b')
   const x=3.38,z=1.15
   task.rod(cherry,[x,0,z],[x,.14,z],1.14,1.04)
   task.rod(brass,[x,.14,z],[x,.2,z],.96)
-  task.rod(ceramic,[x,.2,z],[x,.78,z],.7,1)
-  task.rod(ceramic,[x,.78,z],[x,1.52,z],1,.38)
+  w.cast(task.rod(ceramic,[x,.2,z],[x,.78,z],.7,1))
+  w.cast(task.rod(ceramic,[x,.78,z],[x,1.52,z],1,.38))
   task.rod(brass,[x,1.52,z],[x,2.27,z],.19)
-  task.rod(shade,[x,2.1,z],[x,3.53,z],2.14,1.22)
+  w.cast(task.rod(shade,[x,2.1,z],[x,3.53,z],2.14,1.22))
   task.rod(cherry,[x,3.51,z],[x,3.56,z],1.26)
   task.rod(brass,[x,2.07,z],[x,2.12,z],2.18)
   const diffuser=task.rod(bulb,[x,2.05,z],[x,2.08,z],2.04)
@@ -67,10 +69,10 @@ type Wood=Workshop['walnut']
 function bedroom(w:Workshop,cherry:Wood,oak:Wood) {
   const {box,rounded,rod,finish}=w
   const plaster=finish('rose clay plaster','#ac7963',0)
-  const cream=finish('unbleached cotton','#e6c999',0)
-  const denim=finish('denim quilt','#404866',0)
-  const rust=finish('brick stripe','#a34938',0)
-  const honey=finish('ochre','#cb893f',0)
+  const cream=w.surface('unbleached cotton','#e6c999','weave')
+  const denim=w.surface('denim quilt','#404866','weave')
+  const rust=w.surface('brick stripe','#a34938','weave')
+  const honey=w.surface('ochre','#cb893f','weave')
   box(plaster,[0,3,8],[60,36,.4])
   box(oak,[0,-3.45,0],[60,.2,40])
   box(cherry,[0,-.6,7.72],[60,5.5,.15])
@@ -107,9 +109,9 @@ function bedroom(w:Workshop,cherry:Wood,oak:Wood) {
   }
   for(const dx of [-3.08,0,3.08]) box(oak,[cx+dx,5.87,7.26],[.17,6.2,.22])
   box(oak,[cx,2.77,7.13],[6.9,.2,.86])
-  for(let i=0;i<13;i++) {
-    box(oak,[cx,8.79-i*.43,7.03],[6.17,.066,.36]).rotation.x=-.41
-  }
+  const slat=box(oak,[cx,8.79,7.03],[6.17,.066,.36])
+  slat.rotation.x=-.41
+  for(let i=1;i<13;i++) slat.createInstance('blind').position.y-=i*.43
   for(const dx of [-2.37,2.37]) rod(cream,[cx+dx,3.58,6.88],[cx+dx,8.98,6.88],.033)
 
   // Framed synth-pop sleeve with a setting sun and horizontal cutouts.

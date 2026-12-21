@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { Gesture,Transport,travel } from './transport'
+import { Afterglow,Gesture,Transport,travel } from './transport'
 
 it('holds the active ID through both legs and ignores repeated destinations',()=>{
   const t=new Transport()
@@ -72,4 +72,17 @@ it('latches drag even after returning to the press point or missing the last mov
   expect(new Gesture(10,20,'channel').release(11,20)).toBe('channel')
   expect(new Gesture(10,20,'channel').release(0,20)).toBe('ArrowLeft')
   expect(new Gesture(10,20,'channel').release(18,20)).toBe('ArrowRight')
+})
+
+it('decays once on loss and seating and clears a pulse immediately for reduced motion',()=>{
+  const glow=new Afterglow()
+  const steady={phosphor:1,lamp:1}
+  expect(glow.update(false,0,false)).toEqual(steady)
+  expect(glow.update(true,.016,false).phosphor).toBe(1)
+  expect(glow.update(true,.08,false).phosphor).toBeLessThan(1)
+  expect(glow.update(false,.016,false).lamp).toBeGreaterThan(1)
+  expect(glow.update(false,.4,false)).toEqual(steady)
+  glow.update(true,0,false)
+  expect(glow.update(false,0,true)).toEqual(steady)
+  expect(glow.update(false,.016,false)).toEqual(steady)
 })

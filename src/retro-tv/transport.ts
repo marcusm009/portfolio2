@@ -4,7 +4,7 @@ import { clamp,reels,tune } from './state'
 import { bays,type completeReel } from './tapes'
 import { seated,type vcr } from './vcr'
 
-export type Action='focus'|'Escape'|'channel'|'volume'|'send'|'ArrowLeft'|'ArrowRight'|{tape:string}
+export type Action='case'|'focus'|'Escape'|'channel'|'volume'|'send'|'ArrowLeft'|'ArrowRight'|{tape:string}
 
 export function selection(current:number,action:Action|string) {
   if(typeof action==='object') {
@@ -111,6 +111,20 @@ export function connectTransport(state:Transport,player:ReturnType<typeof vcr>,
     }
     if(next!==signal) tv.broadcast(next)
     signal=next
+  }
+}
+
+// Light envelopes settle exactly, with no idle oscillation or texture uploads.
+export class Afterglow {
+  private busy=false
+  private decay=0
+  update(busy:boolean,dt:number,reduced:boolean) {
+    if(reduced) this.decay=0
+    else if(busy!==this.busy) this.decay=1
+    else this.decay=Math.max(0,this.decay-dt*3.6)
+    this.busy=busy
+    const tail=this.decay**2
+    return {lamp:1+.26*tail,phosphor:busy?.12+.88*tail:1+.065*tail}
   }
 }
 

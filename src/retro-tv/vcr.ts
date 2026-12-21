@@ -17,17 +17,20 @@ export function vcr(w:Workshop,base:TransformNode) {
   root.position.y=deckFloor
   const {width,height,depth}=deck
   const metal=w.surface('brushed champagne','#b8a48d','brush')
+  const charcoal=w.surface('charcoal aluminum','#343338','brush',.73)
   const smoke=w.finish('smoked acrylic','#10181b',.55)
   const amber=w.finish('play lamp','#ffa02a')
   const cream='#ffedcc',ink='#231f1d'
   for(const side of [-1,1]) {
-    for(const z of [-1.17,1.17])
-      rod(w.black,[side*2.15,0,z],[side*2.15,.1,z],.44,.49)
+    for(const z of [-1.17,1.17]) {
+      w.cast(rod(w.black,[side*2.15,0,z],[side*2.15,.1,z],.44,.49))
+      rod(w.black,[side*2.15,0,z],[side*2.15,.002,z],.53)
+    }
     box(w.walnut,[side*(width/2-.05),(height+.1)/2,0],[.1,height-.1,depth])
     box(w.black,[slotX+side*(slot.width/2-.018),.63,front+1.005],[.036,.36,1.91])
   }
   // Open transport tunnel between the lower chassis and lid.
-  box(metal,[0,.275,0],[width-.2,.35,depth])
+  w.cast(box(charcoal,[0,.275,0],[width-.2,.35,depth]))
   box(metal,[0,(height+slot.top)/2,0],[width-.2,height-slot.top,depth])
   box(w.black,[0,.67,.98],[width-.2,.44,1.04])
   const left=slotX-slot.width/2,right=slotX+slot.width/2
@@ -40,14 +43,17 @@ export function vcr(w:Workshop,base:TransformNode) {
   const flap=w.group('spring door')
   flap.root.parent=root
   flap.root.position.set(slotX,slot.top-.023,front+.064)
-  flap.rounded(w.black,[0,-slot.flap/2,0],[slot.width-.09,slot.flap,.038],.016)
+  flap.rounded(charcoal,[0,-slot.flap/2,0],[slot.width-.09,slot.flap,.038],.016)
   flap.box(w.steel,[0,-.32,-.02],[2.08,.012,.004])
   flap.label('V H S',[0,-.17,-.021],.55,.15,ink,cream)
   rounded(smoke,[1.23,.745,front-.016],[2.15,.36,.032],.035)
-  const strips=reels.map(({number,title,stripe},i)=>{
-    const strip=label(number+' · '+title,[1.23,.745,front-.034],1.68,.296,'#10181b',stripe)
+  const strips=reels.map(({number,title},i)=>{
+    const strip=label(number+' · '+title,[1.23,.745,front-.034],1.68,.296,'#10181b','#ffbe62')
     const glass=strip.material as StandardMaterial
-    glass.emissiveColor=color('#ffdfaa')
+    glass.disableLighting=true
+    glass.emissiveTexture=glass.diffuseTexture
+    glass.diffuseTexture=null
+    glass.diffuseColor.setAll(0)
     strip.setEnabled(i===0)
     return strip
   })
@@ -81,5 +87,5 @@ export function vcr(w:Workshop,base:TransformNode) {
     send.position.z=front-.052+.016*depth
     legend.position.z=send.position.z-.022
   }
-  return {root,flap:flap.root,indicate,press}
+  return {root,send,flap:flap.root,indicate,press}
 }
