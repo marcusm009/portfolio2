@@ -14,3 +14,9 @@ export function scrollAngle(top:number,height:number,visible:number) {
 export function resumeContent(fragment:string,base:string) {
   return fragment.split('%BASE_URL%').join(base)
 }
+
+export function focusedTransform(panel:Pick<DOMRect,'left'|'top'|'width'|'height'>,
+  layer:Pick<DOMRect,'left'|'top'>,width:number,height:number) {
+  if(!(width>0 && height>0 && panel.width>0 && panel.height>0)) return
+  return `translate(${panel.left-layer.left}px, ${panel.top-layer.top}px) scale(${panel.width/width}, ${panel.height/height})`
+}

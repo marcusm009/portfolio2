@@ -4,7 +4,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import fragment from '../../content/resume.html?raw'
 import { screen } from './state'
-import { resumeContent,scrollAngle } from './readerState'
+import { focusedTransform,resumeContent,scrollAngle } from './readerState'
 import './reader.css'
 
 export class GlassRenderer extends HtmlMeshRenderer {
@@ -59,7 +59,10 @@ export function createReader(canvas:HTMLCanvasElement,face:Mesh,exit:()=>void) {
     panel.inert=!enabled
     canvas.style.pointerEvents=enabled?'none':''
     layer.style.pointerEvents=enabled?'auto':'none'
-    if(!enabled) canvas.focus({preventScroll:true})
+    if(!enabled) {
+      layer.classList.remove('reading')
+      canvas.focus({preventScroll:true})
+    }
   }
   function scroll() {
     if(!visible) return
@@ -103,6 +106,17 @@ export function createReader(canvas:HTMLCanvasElement,face:Mesh,exit:()=>void) {
     // Babylon attaches the element in onBeforeRender.
     scene.onAfterRenderObservable.addOnce(()=>{
       if(!visible) return
+      if(interactive) {
+        // At rest the glass is parallel to the viewport. Measure Babylon's
+        // projection before replacing the perspective chain on this same mesh.
+        layer.classList.remove('reading')
+        const transform=focusedTransform(panel.getBoundingClientRect(),layer.getBoundingClientRect(),
+          parseFloat(panel.style.width),parseFloat(panel.style.height))
+        if(transform) {
+          layer.style.setProperty('--glass-transform',transform)
+          layer.classList.add('reading')
+        }
+      }
       if(entering) article.scrollTop=savedTop
       if(focusArticle && interactive) article.focus({preventScroll:true})
       scroll()

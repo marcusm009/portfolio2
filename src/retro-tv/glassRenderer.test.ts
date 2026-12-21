@@ -25,6 +25,7 @@ it('sizes the in-scene clip and CSS camera to the canvas on mount and resize',()
   })
   try {
     const renderer=new GlassRenderer(scene)
+    expect(layers.get("crt_overlay")!.style).toMatchObject({pointerEvents:"none"})
     const clip=layers.get('crt_in_scene')!.child!
     function checkSize() {
       const size={width:rect.width+'px',height:rect.height+'px'}

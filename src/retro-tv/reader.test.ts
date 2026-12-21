@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import fragment from '../../content/resume.html?raw'
-import { resumeMode,resumeContent,scrollAngle } from './readerState'
+import { focusedTransform,resumeMode,resumeContent,scrollAngle } from './readerState'
 
 it('keeps the seated résumé visible through orbit and focus transitions',()=>{
   const seated={active:2,pending:null}
@@ -31,4 +31,11 @@ it('resolves the real PDF at root and under a deployment prefix',()=>{
     expect(html).toContain(`href="${base}resume.pdf"`)
     expect(html).not.toContain('%BASE_URL%')
   }
+})
+
+it('preserves the projected glass bounds relative to the viewport layer',()=>{
+  const panel={left:232.5,top:45.25,width:624,height:468}
+  const layer={left:10,top:5}
+  expect(focusedTransform(panel,layer,640,480)).toBe('translate(222.5px, 40.25px) scale(0.975, 0.975)')
+  expect(focusedTransform({...panel,width:0},layer,640,480)).toBeUndefined()
 })

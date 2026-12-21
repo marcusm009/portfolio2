@@ -41,3 +41,20 @@
   .crt-panel { font-size: 15px; line-height: 1.4; }
   .crt-panel article { padding-inline: 7%; }
 }
+
+/* Override Babylon's inline clip, camera and mesh transforms only while
+   reading. Keep the native scroll surface out of the preserve-3d context. */
+#crt_in_scene.reading > div { perspective: none !important; }
+#crt_in_scene.reading > div > div {
+  position: relative;
+  transform: none !important;
+  transform-style: flat !important;
+}
+#crt_in_scene.reading #crt-glass {
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transform: var(--glass-transform) !important;
+  backface-visibility: visible !important;
+  pointer-events: auto !important;
+}
