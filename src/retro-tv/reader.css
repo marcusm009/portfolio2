@@ -1,17 +1,21 @@
 .crt-panel {
+  --body: system-ui, sans-serif;
+  --display: Georgia, serif;
+  --action: #17665f;
   position: relative;
   pointer-events: none;
   border-radius: 14% / 19%;
   overflow: hidden;
   background: #091b20;
   color: #ffedcf;
-  font: clamp(16px, 2.15vh, 21px)/1.55 system-ui, sans-serif;
+  font: clamp(17px, 2.15vh, 21px)/1.55 system-ui, sans-serif;
 }
 .crt-panel:not([inert]) { pointer-events: auto; }
-.crt-panel article {
+.crt-panel > article {
   position: absolute;
   inset: 0;
   overflow: hidden auto;
+  scroll-padding-block: 12%;
   overscroll-behavior: contain;
   touch-action: pan-y;
   user-select: text;
@@ -31,15 +35,49 @@
   background: linear-gradient(transparent,#091b20);
   pointer-events: none;
 }
-.crt-panel :focus-visible { outline: 2px solid #ffc877; outline-offset: -2px; }
+.crt-panel > article:focus { outline: none; }
+.crt-panel :is(h1,a,button):focus-visible { outline: 2px solid #87ead6; outline-offset: 2px; }
+.crt-panel h1 { font-size: 1.6em; width: fit-content; margin: 0 0 .3em; }
+.crt-panel img { max-width: 100%; height: auto; }
+.crt-panel :is(.portrait,.logo) { float: none; display: block; margin: .6em 0; }
+.crt-panel .portrait { width: 7em; }
+.crt-panel button.preview { max-width: 100%; }
+.crt-panel .gallery[open] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  z-index: 1;
+  background: #091b20;
+  color: white;
+}
+.crt-panel .gallery :is(header,footer) {
+  display: flex;
+  justify-content: center;
+  padding: 2px 9%;
+  gap: 3px;
+  min-height: 0;
+  border: 0;
+  font-size: 13px;
+}
+.crt-panel .gallery strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crt-panel .gallery button { min-width: 0; min-height: 36px; padding: 0 5px; font-size: 12px; }
+.crt-panel .gallery div { min-height: 0; height: auto; overflow: auto; touch-action: pan-x pan-y; }
+.crt-panel .gallery p { display: none; }
 .crt-panel h2 { font-size: 1.4em; margin: 0; }
 .crt-panel h3 { margin: 1em 0 .3em; color: #ffc877; }
 .crt-panel p, .crt-panel ul { margin: .3em 0; }
 .crt-panel ul { padding-left: 1.3em; }
-.crt-panel a { color: #87ead6; text-underline-offset: .15em; }
+.crt-panel a { color: #87ead6; text-decoration-color: currentColor; text-underline-offset: .15em; }
 @media (max-width: 480px), (max-height: 480px) {
-  .crt-panel { font-size: 15px; line-height: 1.4; }
-  .crt-panel article { padding-inline: 7%; }
+  .crt-panel { font-size: 17px; line-height: 1.4; }
+  .crt-panel > article { padding-inline: 7%; }
 }
 
 /* Override Babylon's inline clip, camera and mesh transforms only while

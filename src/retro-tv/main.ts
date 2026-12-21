@@ -17,7 +17,9 @@ import { television } from './television'
 import { dispatch } from './dispatch'
 import { reels,bayPitch,caseShot,controlTargets,quality,arrange,bounds,clamp,deck,fov,focusShot,home,overview,portrait } from './state'
 
-import { resumeMode } from './readerState'
+import { fallback } from '../main'
+import { readRoute,selectRoute } from './routes'
+import { readerMode } from './readerState'
 
 const canvas=document.querySelector('canvas')!
 function profile() {
@@ -87,13 +89,26 @@ let desiredFocus=false,resetHome=false,caseView=false,desiredCase=false
 const glow=new Afterglow()
 const sync=connectTransport(transport,player,set,tv)
 let reader:ReturnType<typeof import('./reader').createReader>|undefined
+const instructions=canvas.getAttribute('aria-label')
+function announce(index:number) {
+  canvas.setAttribute('aria-label',reels[index].title+'. '+instructions)
+}
+function replay() {
+  if(!canvas.isConnected) return
+  releasePointer()
+  const index=readRoute()
+  transport.request(String((index??0)+1),true)
+  desiredFocus=index!==undefined
+  desiredCase=false
+  announce(transport.active)
+}
 let loading=false
 function loadReader() {
   if(loading || typeof document==='undefined' || !canvas.isConnected) return
   loading=true
   import('./reader').then(({createReader})=>{
     if(!scene.isDisposed) reader=createReader(canvas,tv.face,()=>command('Escape'))
-  }).catch(error=>console.error('Unable to load résumé',error))
+  }).catch(fail)
 }
 let turn=0,press=0
 function command(action:Action|string) {
@@ -111,14 +126,19 @@ function command(action:Action|string) {
   } else if(action==='volume') turn=1
   else if(action==='send') press=1
   else transport.request(action,motion.matches)
+  if(desiredFocus || typeof action==='object' || /^(channel|ArrowLeft|ArrowRight|[1-4])$/.test(action)) {
+    const next=transport.pending??transport.active
+    selectRoute(next)
+    announce(next)
+  }
 }
 // Overlay tint is per mesh, so shared trim materials stay untouched.
 const channel=tv.knob.getChildMeshes()
-const edge=tv.root.getChildMeshes().filter(mesh=>mesh.material===tv.bezel)
+
 function highlight(key='') {
   const selected:typeof channel=/^[1-4]$/.test(key)?channel:key==='Escape'?[tv.back]:
-    ['Enter',' ','f','F'].includes(key)?edge:tv.buttons.filter(button=>button.metadata===key)
-  for(const mesh of [...channel,...edge,tv.back,...tv.buttons]) {
+    tv.buttons.filter(button=>button.metadata===key)
+  for(const mesh of [...channel,tv.back,...tv.buttons]) {
     mesh.renderOverlay=selected.includes(mesh)
     mesh.overlayColor=color('#ffca72')
     mesh.overlayAlpha=.32
@@ -127,8 +147,9 @@ function highlight(key='') {
 window.addEventListener('blur',()=>highlight())
 window.addEventListener('keydown',event=>{
   if(event.altKey || event.metaKey || event.ctrlKey) return
-  if(event.target instanceof Element && event.target.closest('.crt-panel') &&
-    event.key!=='Escape' && !/^[1-4]$/.test(event.key)) return
+  if(!canvas.isConnected || event.defaultPrevented) return
+  if(desiredFocus && event.key!=='Escape') return
+  if(event.key==='Escape' && reader?.closeGallery()) return
   if([' ','ArrowLeft','ArrowRight'].includes(event.key)) event.preventDefault()
   highlight(event.key)
   command(event.key)
@@ -205,7 +226,10 @@ scene.onDisposeObservable.addOnce(()=>{
   window.removeEventListener('blur',releasePointer)
 })
 
-let angle=yaw,elevation=tilt,zoom=0,caseZoom=0
+replay()
+window.addEventListener('popstate',replay)
+window.addEventListener('hashchange',replay)
+let angle=yaw,elevation=tilt,zoom=Number(desiredFocus),caseZoom=0
 let casePose=caseShot(set.shell,canvas.clientWidth,canvas.clientHeight)
 let pixelRatio=window.devicePixelRatio
 function render() {
@@ -247,10 +271,10 @@ function render() {
   camera.position.scaleInPlace(radius).addInPlace(target)
   camera.setTarget(target)
 
-  const mode=resumeMode(focus,zoom===1 && caseZoom===0,transport)
+  const mode=readerMode(focus,zoom===1 && caseZoom===0,transport)
   if(mode==='hidden') reader?.hide()
   else {
-    if(reader) reader.show(mode==='interactive',close)
+    if(reader) reader.show(transport.active,mode==='interactive',close)
     else loadReader()
   }
   sync(reader?.rotation)
@@ -289,4 +313,10 @@ window.addEventListener('orientationchange',()=>requestAnimationFrame(resize))
 viewport?.addEventListener('resize',resize)
 viewport?.addEventListener('scroll',resize)
 resize()
-engine.runRenderLoop(render)
+function fail(error:unknown) {
+  engine.stopRenderLoop()
+  fallback(error)
+}
+engine.runRenderLoop(()=>{
+  try { render() } catch(error) { fail(error) }
+})
