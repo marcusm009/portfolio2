@@ -98,14 +98,15 @@ export function positionTransport(state:Transport,player:ReturnType<typeof vcr>,
 export function connectTransport(state:Transport,player:ReturnType<typeof vcr>,
   set:ReturnType<typeof completeReel>,tv:ReturnType<typeof television>) {
   let signal:Signal|undefined
-  return ()=>{
+  return (readerAngle?:number)=>{
+    // Restore the seated channel even when the broadcast itself hasn't changed.
+    tv.knob.rotation.z=readerAngle??(-(state.active+.5)*Math.PI/2)
     if(signal===state.active && state.pending===null) return
     positionTransport(state,player,set)
     let next:Signal
     if(state.pending===null) {
       next=state.active
       player.indicate(next)
-      tv.knob.rotation.z=-(next+.5)*Math.PI/2
     } else {
       next=state.distance<110 && signal!=='blank'?'static':'blank'
     }

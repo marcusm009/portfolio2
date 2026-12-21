@@ -182,6 +182,16 @@ it('exposes the translated screen and both tuning directions through the cabinet
         }
         expect(broadcast).toHaveBeenLastCalledWith(Number(key)-1)
         expect(tv.knob.rotation.z).toBeCloseTo(-(Number(key)-.5)*Math.PI/2)
+        if(key==='3') {
+          const idle=tv.volume.rotation.z
+          for(const angle of [.8,-1.5,-3.9]) {
+            sync(angle)
+            expect(tv.knob.rotation.z).toBe(angle)
+            expect(tv.volume.rotation.z).toBe(idle)
+          }
+          sync()
+          expect(tv.knob.rotation.z).toBeCloseTo(-5*Math.PI/4)
+        }
         const titles=player.getChildMeshes().filter(m=>m.parent===player && m.name.includes(' · ') && m.isEnabled())
         expect(titles.map(m=>m.name)).toEqual(['0'+key+' · '+bays[Number(key)-1].reel.title])
         expect(machine.flap.rotation.x).toBeCloseTo(0)

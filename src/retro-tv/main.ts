@@ -92,7 +92,7 @@ function loadReader() {
   if(loading || typeof document==='undefined' || !canvas.isConnected) return
   loading=true
   import('./reader').then(({createReader})=>{
-    if(!scene.isDisposed) reader=createReader(canvas,tv.face,()=>command('focus'))
+    if(!scene.isDisposed) reader=createReader(canvas,tv.face)
   }).catch(error=>console.error('Unable to load résumé',error))
 }
 let turn=0,press=0
@@ -137,6 +137,7 @@ window.addEventListener('keydown',event=>{
 function pick(e:PointerEvent):Action|undefined {
   const rect=canvas.getBoundingClientRect()
   const x=e.clientX-rect.left,y=e.clientY-rect.top
+  if(reader?.visible) return 'Escape'
   const mesh=scene.pick(x,y).pickedMesh
   const action:Action|undefined=mesh?.metadata
   if(e.pointerType!=='mouse') {
@@ -252,7 +253,7 @@ function render() {
     if(reader) reader.show(frame.glass)
     else loadReader()
   }
-  sync()
+  sync(reader?.rotation)
   const light=glow.update(busy,dt,reduced)
   pilot.intensity=.48*light.lamp
   tv.lamp.emissiveColor.set(1,.36,.04).scaleInPlace(light.lamp)
@@ -260,8 +261,7 @@ function render() {
   tv.phosphor.level=light.phosphor
   turn=reduced?0:Math.max(0,turn-dt*3)
   press=reduced?0:Math.max(0,press-dt*4)
-  if(reader?.rotation!==undefined) turn=0
-  tv.volume.rotation.z=reader?.rotation??(.8-.22*Math.sin(turn*Math.PI))
+  tv.volume.rotation.z=.8-.22*Math.sin(turn*Math.PI)
   player.press(Math.sin(press*Math.PI))
   scene.render()
 }
