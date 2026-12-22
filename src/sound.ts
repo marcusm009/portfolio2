@@ -285,3 +285,34 @@ export function effects(settings: ReturnType<typeof preferences>, options: AddEv
     options.signal?.addEventListener('abort', close, { once: true });
     return Object.assign(play, { render, ambient: session.ambient });
 }
+
+// The deck has no music bus controls. Zero is the silent detent.
+export function deckEffects(settings: ReturnType<typeof preferences>) {
+    const session = audioSession(() => new AudioContext(), () => !document.hidden);
+    let volume = settings.volume('sfx');
+    let muted = !settings.enabled || !volume;
+    const level = () => muted ? 0 : volume;
+    session.volume('sfx', level());
+    function activate() {
+        if (!muted && window.AudioContext) session.activate();
+    }
+    function play(cue: Cue) {
+        if (!muted) {
+            try { session.play(cue); } catch { /* Audio is optional. */ }
+        }
+    }
+    function set(next: number) {
+        muted = next === 0;
+        if (!muted) volume = next;
+        settings.saveSound(!muted);
+        settings.saveVolume('sfx', volume);
+        session.volume('sfx', level());
+        activate();
+        play('tick');
+    }
+    return {
+        activate, play, level, close: session.close,
+        turn: () => set(level() >= 100 ? 0 : Math.min(100, level() + 25)),
+        mute: () => set(muted ? volume || 100 : 0),
+    };
+}

@@ -1,4 +1,7 @@
 import '@babylonjs/core/Rendering/outlineRenderer'
+import { delivery } from './delivery'
+import { deckEffects } from '../sound'
+import { preferences } from '../preferences'
 import { Afterglow,Gesture,Transport,connectTransport,type Action } from './transport'
 import { vcr,seated } from './vcr'
 import { cassette,completeReel } from './tapes'
@@ -90,11 +93,32 @@ const glow=new Afterglow()
 const sync=connectTransport(transport,player,set,tv)
 let reader:ReturnType<typeof import('./reader').createReader>|undefined
 const instructions=canvas.getAttribute('aria-label')
+const audio=deckEffects(preferences(()=>localStorage))
+const packing=delivery(shop,camera,tv,player,set,audio.play)
+type Game=Awaited<ReturnType<typeof import('./game').createGame>>
+let game:Game|undefined
+let owner:'bench'|'packing'|'board'='bench'
+let routePending=false
+let keyboard=false
+function inputMode(event:Event) {
+  keyboard=event.type==='keydown'
+  reader?.keyboard(keyboard)
+  audio.activate()
+}
+window.addEventListener('pointerdown',inputMode,true)
+window.addEventListener('keydown',inputMode,true)
+scene.onDisposeObservable.addOnce(audio.close)
+
 function announce(index:number) {
   canvas.setAttribute('aria-label',reels[index].title+'. '+instructions)
 }
 function replay() {
   if(!canvas.isConnected) return
+  if(owner!=='bench') {
+    routePending=true
+    game?.requestPause()
+    return
+  }
   releasePointer()
   const index=readRoute()
   transport.request(String((index??0)+1),true)
@@ -107,11 +131,59 @@ function loadReader() {
   if(loading || typeof document==='undefined' || !canvas.isConnected) return
   loading=true
   import('./reader').then(({createReader})=>{
-    if(!scene.isDisposed) reader=createReader(canvas,tv.face,()=>command('Escape'))
+    if(scene.isDisposed) return
+    reader=createReader(canvas,tv.face,()=>command('Escape'))
+    reader.keyboard(keyboard)
   }).catch(fail)
 }
-let turn=0,press=0
+let turn=0
+let landed=false
+function restoreDeck() {
+  packing.restore()
+  casePose=caseShot(set.shell,canvas.clientWidth,canvas.clientHeight)
+}
+function send() {
+  if(owner!=='bench' || transport.pending!==null || document.querySelector('dialog[open]')) return
+  releasePointer()
+  highlight()
+  reader?.hide()
+  canvas.focus({preventScroll:true})
+  if(game) {
+    owner='board'
+    game.start()
+    return
+  }
+  owner='packing'
+  landed=false
+  packing.start(transport.active)
+  import('./game').then(({createGame})=>createGame(engine,audio.play)).then(created=>{
+    game=created
+    if(routePending) game.requestPause()
+  }).catch(error=>{
+    console.error('Delivery unavailable',error)
+    restoreDeck()
+    owner='bench'
+    if(routePending) replay()
+    routePending=false
+  })
+}
+function returnToBench() {
+  owner='bench'
+  player.ready(true)
+  announce(transport.active)
+  if(routePending) replay()
+  routePending=false
+}
+
 function command(action:Action|string) {
+  if(owner!=='bench') return
+  if(action==='send' || action==='e' || action==='E') return send()
+  if(action==='volume' || action==='v' || action==='V' || action==='m' || action==='M') {
+    if(action==='m' || action==='M') audio.mute()
+    else audio.turn()
+    turn=1
+    return
+  }
   if(action==='case') {
     desiredCase=true
     desiredFocus=false
@@ -123,9 +195,14 @@ function command(action:Action|string) {
   else if(action==='Escape') {
     desiredFocus=false
     resetHome=true
-  } else if(action==='volume') turn=1
-  else if(action==='send') press=1
-  else transport.request(action,motion.matches)
+  } else {
+    const before=transport.pending??transport.active
+    transport.request(action,motion.matches)
+    if(before!==(transport.pending??transport.active)) {
+      audio.play('tick')
+      if(!motion.matches) audio.play('motor')
+    }
+  }
   if(desiredFocus || typeof action==='object' || /^(channel|ArrowLeft|ArrowRight|[1-4])$/.test(action)) {
     const next=transport.pending??transport.active
     selectRoute(next)
@@ -148,6 +225,16 @@ window.addEventListener('blur',()=>highlight())
 window.addEventListener('keydown',event=>{
   if(event.altKey || event.metaKey || event.ctrlKey) return
   if(!canvas.isConnected || event.defaultPrevented) return
+  if(event.isComposing || (event.repeat && event.key==='Escape')) return
+  if(owner==='board') {
+    if(event.key.toLowerCase()==='m' && !event.repeat) audio.mute()
+    return game!.key(event)
+  }
+  if(owner!=='bench') return
+  if(/^[evm]$/i.test(event.key)) {
+    if(!event.repeat && !document.querySelector('dialog[open]')) command(event.key)
+    return
+  }
   if(desiredFocus && event.key!=='Escape') return
   if(event.key==='Escape' && reader?.closeGallery()) return
   if([' ','ArrowLeft','ArrowRight'].includes(event.key)) event.preventDefault()
@@ -191,7 +278,7 @@ function pick(e:PointerEvent):Action|undefined {
 
 let pointer:{id:number,gesture:Gesture,yaw:number,tilt:number}|undefined
 canvas.onpointerdown=e=>{
-  if(pointer || e.button!==0) return
+  if(owner!=='bench' || pointer || e.button!==0) return
   highlight()
   canvas.focus({preventScroll:true})
   canvas.setPointerCapture(e.pointerId)
@@ -236,9 +323,29 @@ function render() {
   if(pixelRatio!==window.devicePixelRatio) resize()
   const dt=engine.getDeltaTime()/1000
   const reduced=motion.matches
+  if(owner==='board') {
+    if(!game!.render()) return
+    returnToBench()
+  }
+  if(owner==='packing') {
+    if(!landed) landed=reduced || packing.advance(Math.min(dt*1000,80))
+    bounce.intensity=.62*tv.phosphor.level
+    if(!landed || !game) {
+      scene.render()
+      return
+    }
+    restoreDeck()
+    owner='board'
+    game.start()
+    audio.play('thud')
+    if(!game.render()) return
+    returnToBench()
+  }
+  const swapping=transport.pending!==null
   if(reduced) transport.snap()
   else transport.advance(dt*1000)
   const busy=transport.pending!==null
+  if(swapping && !busy) audio.play('latch')
   if(!busy) {
     focus=desiredFocus
     caseView=desiredCase
@@ -284,9 +391,9 @@ function render() {
   bounce.intensity=.62*light.phosphor
   tv.phosphor.level=light.phosphor
   turn=reduced?0:Math.max(0,turn-dt*3)
-  press=reduced?0:Math.max(0,press-dt*4)
-  tv.volume.rotation.z=.8-.22*Math.sin(turn*Math.PI)
-  player.press(Math.sin(press*Math.PI))
+  tv.muted.setEnabled(audio.level()===0)
+  tv.volume.rotation.z=2.35-audio.level()*.047-.22*Math.sin(turn*Math.PI)
+
   scene.render()
 }
 const viewport=window.visualViewport

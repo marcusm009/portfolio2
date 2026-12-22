@@ -88,6 +88,9 @@ function sound(ms: number, voice: Voice, peak = auditionPeak) {
 const pressurePlate = sound(125, contact(860,.6,128,2.3,-.35));
 const rail = sound(350, slide(550,3100,145));
 const sounds = {
+    motor: sound(620, slide(380,920,95), .018),
+    powerDown: sound(360, rush(4200,180,2,.08,1.6,.85), .023),
+    latch: sound(110, contact(2100,1.3,160,2), .027),
     roll: sound(36, contact(6500,1.2,1180,.38)), // Flint
     fall: sound(730, rush(5200,550,1,.2,1,.54)), // Freefall
     complete: sound(970, brass([[62],[65],[69]],.18,2100,.028)), // Victory call

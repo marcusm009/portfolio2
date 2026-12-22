@@ -31,6 +31,7 @@ export class TileGrid {
     private pulses = new Map<Network, number>();
 
     sync(state: State, reset = false, fired: Network[] = []) {
+        if (reset) this.openSlot(0);
         const instant = reset || matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (instant) {
             for (const id of this.pulses.keys()) {
@@ -247,7 +248,43 @@ export class TileGrid {
         }
     }
 
-    build(level: typeof levels[number]) {
+    accepts(state: State) {
+        const { x, z } = this.level.goal;
+        const [piece] = state.pieces;
+        return state.pieces.length === 1 && piece.y === 1 && piece.x === x && piece.z === z;
+    }
+
+    openSlot: (fraction: number) => void = () => {};
+
+    private screeningSlot(cover: BABYLON.AbstractMesh, stone: BABYLON.Material) {
+        const { x, z } = cover.position;
+        const part = (name: string, width: number, height: number, depth: number,
+            dx: number, y: number, dz: number, material = this.materials.dark) => {
+            const mesh = BABYLON.CreateBox(name, {width,height,depth}, this.scene);
+            mesh.position.set(x+dx,y,z+dz);
+            mesh.material = material;
+            mesh.isPickable = false;
+            this.meshes.push(mesh);
+            return mesh;
+        };
+        cover.material = stone;
+        part('shaft floor',1,.04,1,0,-2.5,0);
+        for (const side of [-1,1]) {
+            part('shaft',1,2.48,.02,0,-1.26,.51*side);
+            part('shaft',.02,2.48,1,.51*side,-1.26,0);
+            part('screening light',1.04,.035,.053,0,.006,.49*side,this.materials.G);
+            part('screening light',.053,.035,1.04,.49*side,.006,0,this.materials.G);
+        }
+        const slot = part('screening slot',.74,.01,.16,0,.006,0,this.materials.G);
+        this.openSlot = fraction => {
+            cover.scaling.z = .96*(1-fraction);
+            cover.position.z = z+.48*fraction;
+            cover.isVisible = fraction < 1;
+            slot.isVisible = fraction === 0;
+        };
+    }
+
+    build(level: typeof levels[number], finish?: BABYLON.Material) {
         this.level = level;
         this.updates = [];
         this.motions.clear();
@@ -269,7 +306,7 @@ export class TileGrid {
         const sources = new Map<BABYLON.Material, BABYLON.Mesh>();
         for (const { x, z, tile, network } of level.cells) {
             const { variant, turns } = stoneCut(x, z);
-            const stone = this.stones[variant];
+            const stone = finish ?? this.stones[variant];
             const material = network ? this.accent(network) : this.materials[tile] ?? stone;
             const name = 'tile_' + x + ',' + z;
             const source = sources.get(material);
@@ -288,14 +325,7 @@ export class TileGrid {
             // Dynamic support is resolved by step(). A static collider here
             // would catch the falling piece after the floor retracts.
             if (tile !== 'B' && tile !== 'F') new BABYLON.PhysicsAggregate(mesh, BABYLON.PhysicsShapeType.BOX, { mass: 0 }, this.scene);
-            if (tile === 'G') {
-                const inset = BABYLON.CreateBox('goal inset', { width: .65, depth: .65, height: .004 }, this.scene);
-                inset.position.set(x, 0, z);
-                inset.material = stone;
-                inset.rotation.y = turns * Math.PI / 2;
-                inset.isPickable = false;
-                this.meshes.push(inset);
-            }
+            if (tile === 'G') this.screeningSlot(mesh, stone);
         }
         this.showLetters(this.lettersEnabled);
     }

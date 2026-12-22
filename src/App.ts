@@ -15,11 +15,10 @@ import { guide } from './reveal';
 import { revealCamera } from './reveal-camera';
 import { createPanels, readerFor, showProgress } from './reader';
 import { qualityPreference } from './quality';
-import { navigatorFor, home, maxBeta } from './navigation';
+import { navigatorFor, home } from './navigation';
 import * as BABYLON from './babylon';
 import HavokPhysics from '@babylonjs/havok';
-import { HtmlRectangularPrism } from './shapes/HtmlRectangularPrism';
-import { TileGrid } from './ground/TileGrid';
+import { boardScene, boardKey, acceptsBoardKey } from './board';
 import { hud, type Phase } from './gameState';
 import { frame, follow, hardwareScale } from './viewport';
 
@@ -117,31 +116,13 @@ export async function start(canvas: HTMLCanvasElement, notify: (event: 'frame' |
 }
 
 function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
-    const camera = new BABYLON.ArcRotateCamera('camera', home.alpha, home.beta, home.radius, new BABYLON.Vector3(0, 1, 0), scene);
-    camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
-    camera.wheelDeltaPercentage = .01;
-    camera.minZ = 0.1;
-    camera.maxZ = 1000;
-    camera.upperRadiusLimit = 15;
-    camera.upperBetaLimit = maxBeta;
-    camera.panningSensibility = 0;
-    scene.onDisposeObservable.addOnce(() => camera.detachControl());
-
-    // The transparent canvas reveals a static CSS horizon behind the board.
-    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    const light = new BABYLON.HemisphericLight("light",
-        new BABYLON.Vector3(.4, 1, -.3),
-        scene
-    );
-    light.intensity = .88;
-    light.groundColor = new BABYLON.Color3(.25, .22, .22);
-
+    const { camera, tileGrid, createPiece } = boardScene(scene);
     const counters = recordHud();
     const settings = preferences(() => window.localStorage);
     const sound = effects(settings, options);
     let cleared = settings.cleared;
     let level = resumeState(cleared).index;
-    const tileGrid = new TileGrid(scene);
+
     const colorBlind = document.getElementById('color-blind')!;
     function showLetters(enabled: boolean) {
         colorBlind.setAttribute('aria-pressed', String(enabled));
@@ -270,7 +251,7 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
         }
     }
     const reader = readerFor(panels, cameraInput, options);
-    const box = new HtmlRectangularPrism(scene, panels, tileGrid, update, sound, pause.now);
+    const box = createPiece(panels, update, sound, pause.now);
     const canvas = scene.getEngine().getRenderingCanvas()!;
     // Count from release, including Babylon's inertia in the quiet period.
     const held = new Set<number>();
@@ -571,14 +552,13 @@ function createScene(scene: BABYLON.Scene, options: AddEventListenerOptions) {
     }, { ...options, capture: true });
 
     window.addEventListener('keydown', event => {
-        if (!playing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
-            (event.target instanceof HTMLElement && event.target.closest('.face,input,select,textarea,[contenteditable]'))) return;
+        if (!playing() || !acceptsBoardKey(event)) return;
         const key = event.key.toLowerCase();
         if (key === ' ' && box.split && (event.target === canvas || event.target === document.body)) {
             event.preventDefault();
             if (!event.repeat) box.swap();
         }
-        const direction = directions.find(id => key === id || event.key === arrowKeys[id]);
+        const direction = boardKey(event);
         if (direction) {
             event.preventDefault();
             roll(direction);

@@ -1,3 +1,8 @@
+import { attachCase } from './shapes/case';
+import { workshop } from './retro-tv/workshop';
+import { boardScene } from './board';
+import { solve } from './solver';
+import type { Direction } from './Utilities';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import HavokPhysics from '@babylonjs/havok';
@@ -59,10 +64,70 @@ it('drops a half-supported block as quickly as a full miss and honors reduced mo
         expect(Math.abs(fall('a') - full)).toBeLessThan(250);
         motion.matches = true;
         expect(fall('a')).toBe(dt);
+        const cover = scene.getMeshByName('tile_1,-3')!;
         block.drop();
+        expect(block.mesh.isEnabled()).toBe(true);
+        expect(cover.isVisible).toBe(true);
+        expect(grid.accepts({ ...block.state, pieces: [{ x: 1, z: -2.5, y: .5 }] })).toBe(false);
+        expect(grid.accepts({ ...block.state, pieces: [{ x: 1, z: -3, y: .5 }, { x: 0, z: 0, y: .5 }] })).toBe(false);
+        for (const key of ['d','w','d'] as const) {
+            block.move(key);
+            tick();
+        }
+        block.drop();
+        block.drop();
+        expect(change.mock.calls.filter(([phase]) => phase === 'dropping')).toHaveLength(1);
+        expect(cover.isVisible).toBe(false);
         expect(block.mesh.isEnabled()).toBe(false);
         block.reset();
+        expect(cover.isVisible).toBe(true);
         expect(block.mesh.isEnabled()).toBe(true);
+    } finally {
+        engine.dispose();
+        vi.unstubAllGlobals();
+    }
+});
+
+it('replays the campaign with the sealed case and awards one drop per board', async () => {
+    const havok = await HavokPhysics({
+        wasmBinary: readFileSync('node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm'),
+    });
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const engine = new NullEngine();
+    vi.spyOn(engine, 'createCanvas').mockImplementation((width,height) => {
+        const context = { canvas: {width,height}, fillRect() {}, fillText() {} };
+        return { width,height,getContext: () => context } as unknown as ReturnType<typeof engine.createCanvas>;
+    });
+    try {
+        const scene = new Scene(engine);
+        scene.enablePhysics(new Vector3(0,-9.81,0), new HavokPlugin(true,havok));
+        const { tileGrid, createPiece } = boardScene(scene);
+        tileGrid.build(levels[0]);
+        let now = 0, deliveries = 0;
+        const box = createPiece(attachCase.bind(null, workshop(scene)), phase => {
+            if (phase === 'ready' && tileGrid.accepts(box.state)) box.drop();
+            if (phase === 'complete') deliveries++;
+            expect(phase).not.toBe('falling');
+        }, vi.fn(), () => now);
+        const tick = () => scene.onBeforeAnimationsObservable.notifyObservers(scene);
+        const {min,max} = box.mesh.getHierarchyBoundingVectors();
+        expect(max.y-min.y).toBeCloseTo(2,4);
+        expect(max.x-min.x).toBeCloseTo(1,4);
+        expect(max.z-min.z).toBeCloseTo(1,4);
+        for (const [index,level] of levels.entries()) {
+            tileGrid.build(level);
+            box.reset();
+            for (const key of solve(index)!) {
+                if (key === ' ') box.swap();
+                else box.move(key as Direction);
+                tick();
+            }
+            expect(box.mesh.isEnabled()).toBe(false);
+            now += 1600;
+            tick();
+            tick();
+            expect(deliveries).toBe(index+1);
+        }
     } finally {
         engine.dispose();
         vi.unstubAllGlobals();

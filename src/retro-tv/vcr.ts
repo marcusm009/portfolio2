@@ -77,15 +77,23 @@ export function vcr(w:Workshop,base:TransformNode) {
   rounded(w.black,[1.69,.28,front-.019],[1.32,.288,.04],.036)
   const send=rounded(w.red,[1.69,.28,front-.052],[1.12,.215,.04],.024)
   const legend=label('EJECT / SEND',[1.69,.28,front-.074],1.05,.153,'#b62f1d',cream)
-  send.metadata=legend.metadata='send'
+  const resume=label('RESUME',[1.69,.28,front-.074],1.05,.153,'#a02112',cream)
+  resume.setEnabled(false)
+  send.metadata=legend.metadata=resume.metadata='send'
+  const led=w.finish('delivery lamp','#ff5319')
+  rounded(led,[2.382,.28,front-.031],[.118,.195,.066],.016)
+  function ready(paused:boolean) {
+    legend.setEnabled(!paused)
+    resume.setEnabled(paused)
+    led.emissiveColor=color(paused?'#50ffbf':'#ff5319')
+    led.diffuseColor=led.emissiveColor
+  }
+  ready(false)
   for(const side of [-1,1])
     rounded(w.steel,[1.69+side*.61,.28,front-.055],[.075,.283,.11],.022)
-  // A fixed latch limits the key to a short spring travel.
-  rounded(w.steel,[2.382,.28,front-.031],[.118,.195,.066],.016)
-  label('LOCK',[2.382,.28,front-.066],.11,.061,'#dedbd0',ink)
   function press(depth:number) {
     send.position.z=front-.052+.016*depth
-    legend.position.z=send.position.z-.022
+    resume.position.z=legend.position.z=send.position.z-.022
   }
-  return {root,send,flap:flap.root,indicate,press}
+  return {root,send,ready,flap:flap.root,indicate,press}
 }

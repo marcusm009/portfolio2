@@ -40,6 +40,9 @@ export function createReader(canvas:HTMLCanvasElement,face:Mesh,exit:()=>void) {
   }
   const panel=document.createElement('div')
   panel.className='crt-panel'
+  function keyboard(enabled:boolean) {
+    panel.classList.toggle('keyboard',enabled)
+  }
   const article=document.createElement('article')
   article.setAttribute('aria-labelledby','crt-title')
   const styles=document.createElement('style')
@@ -176,5 +179,5 @@ export function createReader(canvas:HTMLCanvasElement,face:Mesh,exit:()=>void) {
     renderer.dispose()
     canvas.style.zIndex=''
   })
-  return {show,hide,invalidate,closeGallery:()=>viewer?.dismiss(),get rotation(){return interactive ? rotation : undefined}}
+  return {show,hide,keyboard,invalidate,closeGallery:()=>viewer?.dismiss(),get rotation(){return interactive ? rotation : undefined}}
 }

@@ -1,0 +1,31 @@
+.dispatch-game:not([hidden]) {
+  position: fixed;
+  inset: auto 0 max(8px, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: #ffedcf;
+  font: bold 14px/1.4 monospace;
+  pointer-events: none;
+}
+.dispatch-game output, .dispatch-game button {
+  background: #10181b;
+  border-radius: 5px;
+  padding: 6px 12px;
+}
+.dispatch-game button {
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  border: 1px solid #b8a48d;
+  touch-action: manipulation;
+}
+.dispatch-game button:disabled { opacity: .6; }
+.dispatch-game button:focus-visible { outline: 2px solid #87ead6; }
+@media (max-width: 560px) {
+  .dispatch-game output { width: 100%; text-align: center; }
+}

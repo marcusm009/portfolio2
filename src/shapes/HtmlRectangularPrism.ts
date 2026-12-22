@@ -9,6 +9,8 @@ import { applyRoll, planRoll, type Direction } from '../Utilities';
 import type { TileGrid } from '../ground/TileGrid';
 import { attachHtmlFace } from './faces/HtmlFace';
 
+export type PieceVisual = HTMLElement[] | ((mesh: B.Mesh, halves: B.Mesh[]) => void);
+
 export class HtmlRectangularPrism {
     readonly mesh: B.Mesh;
     private readonly faces: B.TransformNode[] = [];
@@ -31,7 +33,7 @@ export class HtmlRectangularPrism {
 
     private readonly cue: (cue: TileCue) => void;
 
-    constructor(scene: B.Scene, elements: HTMLElement[], grid: TileGrid, onChange: (phase: Phase, message?: string) => void,
+    constructor(scene: B.Scene, visual: PieceVisual, grid: TileGrid, onChange: (phase: Phase, message?: string) => void,
         cue: (cue: TileCue) => void,
         now = () => performance.now()) {
         this.now = now;
@@ -61,7 +63,8 @@ export class HtmlRectangularPrism {
             cube.setEnabled(false);
             return cube;
         });
-        elements.forEach((element, index) => {
+        if (typeof visual === 'function') visual(mesh, this.cubes);
+        else visual.forEach((element, index) => {
             const plane = new B.TransformNode('face', scene);
             this.faces.push(plane);
             plane.parent = mesh;
@@ -81,6 +84,7 @@ export class HtmlRectangularPrism {
         scene.onBeforeAnimationsObservable.add(() => {
             if (this.phase === 'dropping') {
                 const drop = goalDrop(this.now() - this.dropStart, this.reduced.matches);
+                grid.openSlot(this.reduced.matches ? 1 : Math.min(1, (this.now() - this.dropStart) / 125));
                 mesh.position.y = drop.y;
                 mesh.setEnabled(drop.visible);
                 if (drop.complete) this.setPhase('complete');
@@ -154,7 +158,9 @@ export class HtmlRectangularPrism {
     }
 
     drop() {
+        if (!hud(this.phase).canRoll || !this.grid.accepts(this.state)) return;
         this.dropStart = this.now();
+        if (this.reduced.matches) this.grid.openSlot(1);
         // The winning roll already ran this frame's animation callback.
         if (this.reduced.matches) this.mesh.setEnabled(false);
         this.setPhase('dropping');

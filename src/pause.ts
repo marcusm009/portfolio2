@@ -46,3 +46,26 @@ export function pauseMenu(canOpen: () => boolean, changed: (paused: boolean) => 
         now: () => (menu.open ? started : performance.now()) - pausedMs,
     };
 }
+
+// A request closes input immediately. Only a stable landing can yield the
+// canvas, so a goal drop and its completion callback always finish together.
+export function benchPause() {
+    let pending = false;
+    let stopped: number | undefined;
+    let excluded = 0;
+    return {
+        request() { pending = true; },
+        get locked() { return pending || stopped !== undefined; },
+        settle(ready: boolean) {
+            if (!pending || !ready) return false;
+            pending = false;
+            stopped = performance.now();
+            return true;
+        },
+        resume() {
+            if (stopped !== undefined) excluded += performance.now() - stopped;
+            stopped = undefined;
+        },
+        now: () => (stopped ?? performance.now()) - excluded,
+    };
+}

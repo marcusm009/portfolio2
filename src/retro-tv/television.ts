@@ -135,6 +135,9 @@ export function television(w:Workshop) {
   }
   const volume=dial(2.54,'VOLUME')
   volume.rotation.z=.8
+  const muted=label('MUTE',[x,2.54,-1.607],.37,.126,'#291c15','#ffb771')
+  muted.metadata='volume'
+  muted.setEnabled(false)
   const lamp=w.finish('pilot','#ff6314')
   rod(brass,[x-.31,2,-1.33],[x-.31,2,-1.39],.175)
   const lens=rod(lamp,[x-.31,2,-1.39],[x-.31,2,-1.425],.14,.11)
@@ -149,5 +152,5 @@ export function television(w:Workshop) {
   }
   rounded(black,[x,1.34,-1.35],[.83,.89,.06],.07)
   for(let i=0;i<11;i++) rounded(brass,[x,.98+i*.072,-1.39],[.775,.033,.043],.014)
-  return {...crt,root,knob,volume,lamp,lens,buttons,back,bezel}
+  return {...crt,root,knob,volume,muted,lamp,lens,buttons,back,bezel}
 }

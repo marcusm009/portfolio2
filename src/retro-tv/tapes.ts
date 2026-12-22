@@ -128,5 +128,11 @@ export function completeReel(w:Workshop,pad:TransformNode,deckRoot:TransformNode
     spine(shell,reel,[0,floor-.0005,front+.29],1.44,.37,true).rotation.x=Math.PI/2
     return copy
   })
-  return {copies,shell:shell.root}
+  const lip=shell.box(w.brass,[0,height,front+.006],[width,.052,.012])
+  function latch(progress:number) {
+    lip.setEnabled(progress>0)
+    lip.position.y=height-.026-progress*(height-.082)
+  }
+  latch(0)
+  return {copies,shell:shell.root,latch}
 }

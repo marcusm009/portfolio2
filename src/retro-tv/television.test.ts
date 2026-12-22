@@ -1,3 +1,5 @@
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { delivery } from './delivery'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Matrix } from '@babylonjs/core/Maths/math.vector'
 import { caseShot,controlTargets,fov } from './state'
@@ -221,6 +223,28 @@ it('exposes the translated screen and both tuning directions through the cabinet
     expect(machine.flap.rotation.x).toBeCloseTo(0)
     expect(tv.knob.rotation.z).toBeCloseTo(-7*Math.PI/4)
     expect(broadcast).toHaveBeenLastCalledWith(3)
+    const camera=new FreeCamera('packing',new Vector3(0,3,-12),scene)
+    const sound=vi.fn()
+    const pack=delivery(shop,camera,tv,machine,set,sound)
+    for(const index of [0,1,2,3]) {
+      t.request(String(index+1),true)
+      sync()
+      pack.start(index)
+      expect(pack.advance(220)).toBe(false)
+      expect(scene.getMeshByName('shutdown')!.scaling.y).toBeLessThan(.02)
+      expect(pack.advance(800)).toBe(false)
+      expect(copies.every(copy=>copy.parent===shell)).toBe(true)
+      expect(pack.advance(1520)).toBe(true)
+      const {min,max}=shell.getHierarchyBoundingVectors()
+      expect(max.y-min.y).toBeCloseTo(sleeve.width,4)
+      expect(min.y).toBeCloseTo(6,4)
+      expect(sound.mock.calls.map(([cue])=>cue)).toEqual(['powerDown','motor','latch'])
+      sound.mockClear()
+      pack.restore()
+      expect(copies.filter(copy=>copy.parent===player)).toEqual([copies[index]])
+      expect(copies[index].position.equals(seated)).toBe(true)
+      expect(shell.parent).toBe(room.pad)
+    }
   } finally {
     engine.dispose()
   }
